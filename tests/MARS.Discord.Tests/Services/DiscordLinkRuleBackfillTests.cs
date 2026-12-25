@@ -1,10 +1,11 @@
+using System.Globalization;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.Gateway;
 using MARS.Discord.Infrastructure.Services.LinkRules;
 using MARS.Shared.Kernel.Observability;
 using MARS.Shared.Kernel.Text;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 using Moq;
 
 namespace MARS.Discord.Tests.Services;
@@ -372,7 +373,289 @@ public class DiscordLinkRuleBackfillTests
         );
     }
 
+    [Fact]
+    public async Task WaitsForUnavailableRulesThenBackfillsMessage()
+    {
+        var provider = StubLinkRuleProvider.Sequence(null, null, View(Rule()));
+        var context = new Harness(provider);
+        context.MessagesByChannel[ChannelId] = [History(MessageId)];
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
+        Assert.Equal(3, provider.LoadAttempts);
+        context.VerifyReply();
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Category == "link-rules"
+                        && entry.Action == "discord-backfill-completed"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                        && entry.Summary == "завершил догон сообщений замены ссылок"
+                    )
+                ),
+            Times.Once
+        );
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-rules-unavailable"
+                        && entry.Outcome == BusinessActivityOutcome.Failed
+                    )
+                ),
+            Times.Once
+        );
+        Assert.Contains(
+            context.Logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("недоступны", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public async Task EmptyRulesCompleteBackfillAsNoOp()
+    {
+        var provider = new StubLinkRuleProvider(View());
+        var context = new Harness(provider);
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(0, 0, 0), report);
+        Assert.Equal(1, provider.LoadAttempts);
+        Assert.Contains(
+            context.Logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Information
+                && entry.Message.Contains("пусты или выключены", StringComparison.Ordinal)
+        );
+        context.VerifyNothing();
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-completed"
+                        && entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task UnavailableRulesDoNotCompleteBackfill()
+    {
+        var provider = StubLinkRuleProvider.Unavailable();
+        var context = new Harness(provider);
+        context.Replacer.RulesRetryInitialDelay = TimeSpan.FromSeconds(5);
+        context.Replacer.RulesRetryMaxDelay = TimeSpan.FromSeconds(5);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken
+        );
+
+        var backfill = context.Replacer.BackfillAsync(cts.Token);
+        await WaitUntilAsync(() => provider.LoadAttempts >= 1);
+        Assert.False(backfill.IsCompleted);
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => backfill);
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-completed"
+                        || entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Never
+        );
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-rules-unavailable"
+                        && entry.Outcome == BusinessActivityOutcome.Failed
+                    )
+                ),
+            Times.Once
+        );
+        context.VerifyNothing();
+    }
+
+    [Fact]
+    public async Task RunBackfillStopsQuietlyWhenCancelledWhileRulesUnavailable()
+    {
+        var provider = StubLinkRuleProvider.Unavailable();
+        var context = new Harness(provider);
+        context.Replacer.RulesRetryInitialDelay = TimeSpan.FromSeconds(5);
+        context.Replacer.RulesRetryMaxDelay = TimeSpan.FromSeconds(5);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken
+        );
+
+        var run = context.Replacer.RunBackfillWhenConnectedAsync(cts.Token);
+        await WaitUntilAsync(() => provider.LoadAttempts >= 1);
+        Assert.False(run.IsCompleted);
+        await cts.CancelAsync();
+        await run;
+
+        Assert.True(run.IsCompletedSuccessfully);
+        context.Activity.Verify(
+            activity =>
+                activity.Log(
+                    It.Is<BusinessActivity>(entry =>
+                        entry.Action == "discord-backfill-completed"
+                        || entry.Outcome == BusinessActivityOutcome.Succeeded
+                    )
+                ),
+            Times.Never
+        );
+        context.VerifyNothing();
+    }
+
+    [Fact]
+    public async Task WaitsForReconnectDuringRulesWaitThenBackfills()
+    {
+        var provider = StubLinkRuleProvider.Sequence(null, View(Rule()));
+        var context = new Harness(provider);
+        context.MessagesByChannel[ChannelId] = [History(MessageId)];
+        provider.OnAttempt = attempt =>
+        {
+            if (attempt == 1)
+            {
+                context.IsConnected = false;
+            }
+        };
+
+        var backfill = context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() =>
+            context.Logger.Entries.Any(entry =>
+                entry.Message.Contains("ожидает подключения Discord", StringComparison.Ordinal)
+            )
+        );
+        context.IsConnected = true;
+
+        var report = await backfill;
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
+        Assert.Equal(2, provider.LoadAttempts);
+        context.VerifyReply();
+        Assert.Contains(
+            context.Logger.Entries,
+            entry =>
+                entry.Level == LogLevel.Warning
+                && entry.Message.Contains("ожидает подключения Discord", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public async Task BackfillsTikTokMessageAndDoesNotDuplicateIt()
+    {
+        const ulong tiktokChannelId = 1524029812459573348;
+        const ulong tiktokMessageId = 1585866271482716252;
+        const string tiktokLink = "https://vt.tiktok.com/ZSsqtPHcL/";
+
+        var rule = new LinkRuleDefinition(
+            Guid.NewGuid(),
+            20,
+            true,
+            "(?is)^(?:<@!?\\d+> : )?(.*?)https?://([A-Za-z0-9-]+\\.)?tiktok\\.com/([^\\s<>()]*)(.*)$",
+            "{userMention} : $1[Tiktok](https://$2tnktok.com/$3)$4",
+            LinkRuleAction.DeleteAndPost,
+            LinkRulePlatform.Discord,
+            LinkRuleChatScope.Whitelist,
+            true,
+            [
+                new LinkRuleChatRef(
+                    LinkRulePlatform.Discord,
+                    tiktokChannelId.ToString(CultureInfo.InvariantCulture),
+                    "tiktouk"
+                ),
+            ]
+        );
+        var context = new Harness(View(rule));
+        context.MessagesByChannel[tiktokChannelId] =
+        [
+            History(
+                tiktokMessageId,
+                text: "<@252845192107786240> " + tiktokLink,
+                channelId: tiktokChannelId
+            ),
+        ];
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 1), report);
+        context.Gateway.Verify(
+            gateway =>
+                gateway.DeleteMessageAsync(
+                    tiktokChannelId,
+                    tiktokMessageId,
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+        context.Gateway.Verify(
+            gateway =>
+                gateway.SendMessageAsync(
+                    tiktokChannelId,
+                    It.Is<string>(text =>
+                        text.Contains(
+                            "[Tiktok](https://vt.tnktok.com/ZSsqtPHcL/)",
+                            StringComparison.Ordinal
+                        )
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+
+        var repeated = new Harness(View(rule)) { HasOwnReply = true };
+        repeated.MessagesByChannel[tiktokChannelId] = context.MessagesByChannel[tiktokChannelId];
+
+        var repeatReport = await repeated.Replacer.BackfillAsync(
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(1, 1, 0), repeatReport);
+        repeated.Gateway.Verify(
+            gateway =>
+                gateway.SendMessageAsync(
+                    It.IsAny<ulong>(),
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+        repeated.Gateway.Verify(
+            gateway =>
+                gateway.DeleteMessageAsync(
+                    It.IsAny<ulong>(),
+                    It.IsAny<ulong>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
     private static LinkRulesView View(params LinkRuleDefinition[] rules) => new(true, rules);
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("Условие не наступило за отведённое время.");
+            }
+
+            await Task.Delay(5, TestContext.Current.CancellationToken);
+        }
+    }
 
     private static LinkRuleChatRef Chat(string externalId) =>
         new(LinkRulePlatform.Discord, externalId, "general");
@@ -426,7 +709,11 @@ public class DiscordLinkRuleBackfillTests
     private sealed class Harness
     {
         public Harness(LinkRulesView view)
+            : this(new StubLinkRuleProvider(view)) { }
+
+        public Harness(ILinkRuleProvider provider)
         {
+            Gateway.SetupGet(gateway => gateway.IsConnected).Returns(() => IsConnected);
             Gateway
                 .Setup(gateway =>
                     gateway.GetChannelMessagesAsync(
@@ -494,16 +781,23 @@ public class DiscordLinkRuleBackfillTests
 
             Replacer = new DiscordLinkRuleReplacer(
                 Gateway.Object,
-                new StubLinkRuleProvider(view),
+                provider,
                 Clock,
                 Activity.Object,
-                NullLogger<DiscordLinkRuleReplacer>.Instance
-            );
+                Logger
+            )
+            {
+                ConnectionPollInterval = TimeSpan.FromMilliseconds(5),
+                RulesRetryInitialDelay = TimeSpan.FromMilliseconds(5),
+                RulesRetryMaxDelay = TimeSpan.FromMilliseconds(20),
+            };
         }
 
         public Mock<IDiscordGatewayService> Gateway { get; } = new();
 
         public Mock<IBusinessActivityLogger> Activity { get; } = new();
+
+        public RecordingLogger<DiscordLinkRuleReplacer> Logger { get; } = new();
 
         public DiscordLinkRuleReplacer Replacer { get; }
 
@@ -513,6 +807,8 @@ public class DiscordLinkRuleBackfillTests
         [];
 
         public IReadOnlyList<DiscordChannelOption> GuildChannels { get; set; } = [];
+
+        public bool IsConnected { get; set; } = true;
 
         public bool ListChannelsFailure { get; set; }
 
@@ -567,9 +863,38 @@ public class DiscordLinkRuleBackfillTests
         }
     }
 
-    private sealed class StubLinkRuleProvider(LinkRulesView view) : ILinkRuleProvider
+    private sealed class StubLinkRuleProvider : ILinkRuleProvider
     {
+        private readonly Queue<LinkRulesView?> _responses;
+        private readonly LinkRulesView? _fallback;
+
+        private StubLinkRuleProvider(IEnumerable<LinkRulesView?> responses, LinkRulesView? fallback)
+        {
+            _responses = new Queue<LinkRulesView?>(responses);
+            _fallback = fallback;
+        }
+
+        public StubLinkRuleProvider(LinkRulesView view)
+            : this([], view) { }
+
+        public int LoadAttempts { get; private set; }
+
+        public Action<int>? OnAttempt { get; set; }
+
+        public static StubLinkRuleProvider Unavailable() => new([], null);
+
+        public static StubLinkRuleProvider Sequence(params LinkRulesView?[] responses) =>
+            new(responses, responses.LastOrDefault());
+
         public Task<LinkRulesView> GetAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(view);
+            Task.FromResult(_fallback ?? LinkRulesView.Empty);
+
+        public Task<LinkRulesView?> TryLoadAsync(CancellationToken cancellationToken = default)
+        {
+            LoadAttempts++;
+            var result = _responses.Count > 0 ? _responses.Dequeue() : _fallback;
+            OnAttempt?.Invoke(LoadAttempts);
+            return Task.FromResult(result);
+        }
     }
 }

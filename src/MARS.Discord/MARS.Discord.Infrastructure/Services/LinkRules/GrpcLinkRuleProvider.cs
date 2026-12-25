@@ -31,10 +31,16 @@ public sealed class GrpcLinkRuleProvider(
                 return _cached;
             }
 
-            _cached = await FetchAsync(cancellationToken);
-            _expiresAt = timeProvider.GetUtcNow() + CacheLifetime;
+            var fetched = await FetchAsync(cancellationToken);
+            if (fetched is null)
+            {
+                // Ошибка не продлевает кэш и не закрепляет пустой снимок как
+                // успешный: следующее сообщение снова попробует MARS.Settings.
+                return _cached ?? LinkRulesView.Empty;
+            }
 
-            return _cached;
+            Cache(fetched);
+            return fetched;
         }
         finally
         {
@@ -42,7 +48,33 @@ public sealed class GrpcLinkRuleProvider(
         }
     }
 
-    private async Task<LinkRulesView> FetchAsync(CancellationToken cancellationToken)
+    public async Task<LinkRulesView?> TryLoadAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            var fetched = await FetchAsync(cancellationToken);
+            if (fetched is null)
+            {
+                return null;
+            }
+
+            Cache(fetched);
+            return fetched;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private void Cache(LinkRulesView view)
+    {
+        _cached = view;
+        _expiresAt = timeProvider.GetUtcNow() + CacheLifetime;
+    }
+
+    private async Task<LinkRulesView?> FetchAsync(CancellationToken cancellationToken)
     {
         try
         {
@@ -61,7 +93,7 @@ public sealed class GrpcLinkRuleProvider(
                 exception,
                 "Не удалось получить правила замены ссылок из MARS.Settings"
             );
-            return _cached ?? LinkRulesView.Empty;
+            return null;
         }
     }
 }
