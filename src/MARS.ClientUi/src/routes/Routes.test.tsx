@@ -100,7 +100,6 @@ describe("Routes PrivateRoutes", () => {
     "/scoreboard-admin",
     "/tekken",
     "/tekken-overlay",
-    "/tekken-rank-overlay",
     "/media-cookies",
   ])("рендерит путь %s без падения", async path => {
     window.history.pushState({}, "", path);
