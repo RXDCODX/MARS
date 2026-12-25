@@ -20,6 +20,7 @@ public sealed class SteamSettingsService(
     ISteamStreamerRepository streamers,
     ISteamTargetRepository targets,
     ISteamProfileResolver profiles,
+    ISteamSession session,
     TimeProvider timeProvider,
     IBusinessActivityLogger businessActivity,
     ILogger<SteamSettingsService> logger
@@ -249,6 +250,8 @@ public sealed class SteamSettingsService(
             }
         );
 
+        ScheduleFriendInvite(saved);
+
         return OperationResult<SteamTargetDto>.Ok(SteamDtoMapper.ToDto(saved));
     }
 
@@ -271,6 +274,12 @@ public sealed class SteamSettingsService(
                 "SteamID64 цели должен состоять из 17 цифр: разрешите ссылку через resolve."
             );
         }
+
+        var steamIdChanged = !string.Equals(
+            target.SteamId64,
+            request.SteamId64,
+            StringComparison.Ordinal
+        );
 
         target.SteamId64 = request.SteamId64;
         target.DiscordUserId = request.DiscordUserId;
@@ -298,7 +307,63 @@ public sealed class SteamSettingsService(
             }
         );
 
+        if (steamIdChanged)
+        {
+            ScheduleFriendInvite(target);
+        }
+
         return OperationResult<SteamTargetDto>.Ok(SteamDtoMapper.ToDto(target));
+    }
+
+    public async Task<OperationResult<string>> InviteTargetAsync(
+        long id,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var target = await targets.GetAsync(id, cancellationToken);
+
+        if (target is null)
+        {
+            return OperationResult<string>.Fail("Цель не найдена.");
+        }
+
+        try
+        {
+            var result = await session.InviteFriendAsync(target.SteamId64, cancellationToken);
+            LogFriendInvite(target, result, "admin");
+
+            return result.Success
+                ? OperationResult<string>.Ok(result.Message)
+                : OperationResult<string>.Fail(result.Message);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(
+                ex,
+                "Не удалось отправить запрос в друзья Steam для цели {TargetId}",
+                target.Id
+            );
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "steam-settings",
+                    Action = "target-friend-invite",
+                    Outcome = BusinessActivityOutcome.Failed,
+                    Level = BusinessActivityLevel.Error,
+                    ActorType = "admin",
+                    SubjectType = "target",
+                    SubjectId = target.Id.ToString(CultureInfo.InvariantCulture),
+                    Summary = "не удалось отправить запрос в друзья Steam для цели",
+                },
+                ex
+            );
+
+            return OperationResult<string>.Fail("Не удалось отправить запрос в друзья.");
+        }
     }
 
     public async Task<OperationResult> DeleteTargetAsync(
@@ -325,6 +390,100 @@ public sealed class SteamSettingsService(
         );
 
         return OperationResult.Ok();
+    }
+
+    private void ScheduleFriendInvite(SteamTarget target)
+    {
+        var steamId64 = target.SteamId64;
+        var targetId = target.Id;
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var result = await session.InviteFriendAsync(steamId64, CancellationToken.None);
+                LogFriendInvite(targetId, steamId64, result, "system");
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(
+                    ex,
+                    "Не удалось отправить запрос в друзья Steam для цели {TargetId}",
+                    targetId
+                );
+                businessActivity.Log(
+                    new BusinessActivity
+                    {
+                        Category = "steam-settings",
+                        Action = "target-friend-invite",
+                        Outcome = BusinessActivityOutcome.Failed,
+                        Level = BusinessActivityLevel.Error,
+                        ActorType = "system",
+                        SubjectType = "target",
+                        SubjectId = targetId.ToString(CultureInfo.InvariantCulture),
+                        Summary = "не удалось отправить запрос в друзья Steam для цели",
+                    },
+                    ex
+                );
+            }
+        });
+    }
+
+    private void LogFriendInvite(
+        SteamTarget target,
+        SteamFriendInviteResult result,
+        string actorType
+    ) => LogFriendInvite(target.Id, target.SteamId64, result, actorType);
+
+    private void LogFriendInvite(
+        long targetId,
+        string steamId64,
+        SteamFriendInviteResult result,
+        string actorType
+    )
+    {
+        if (result.Success)
+        {
+            logger.LogInformation(
+                "Запрос в друзья Steam для цели {TargetId} ({SteamId64}): {Message}",
+                targetId,
+                steamId64,
+                result.Message
+            );
+            businessActivity.Log(
+                new BusinessActivity
+                {
+                    Category = "steam-settings",
+                    Action = "target-friend-invite",
+                    Outcome = BusinessActivityOutcome.Succeeded,
+                    ActorType = actorType,
+                    SubjectType = "target",
+                    SubjectId = targetId.ToString(CultureInfo.InvariantCulture),
+                    Summary = $"запрос в друзья Steam для цели: {result.Message}",
+                }
+            );
+
+            return;
+        }
+
+        logger.LogWarning(
+            "Запрос в друзья Steam для цели {TargetId} ({SteamId64}) не отправлен: {Message}",
+            targetId,
+            steamId64,
+            result.Message
+        );
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "target-friend-invite",
+                Outcome = BusinessActivityOutcome.Rejected,
+                ActorType = actorType,
+                SubjectType = "target",
+                SubjectId = targetId.ToString(CultureInfo.InvariantCulture),
+                Summary = $"запрос в друзья Steam для цели не отправлен: {result.Message}",
+            }
+        );
     }
 
     private static bool IsSteamId64(string? value) =>

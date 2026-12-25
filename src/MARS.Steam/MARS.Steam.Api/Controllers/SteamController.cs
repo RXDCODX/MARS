@@ -202,6 +202,17 @@ public class SteamController(
         return Ok(result);
     }
 
+    [HttpPost("targets/{id:long}/invite-friend")]
+    public async Task<ActionResult<OperationResult<string>>> InviteFriend(
+        long id,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = await settings.InviteTargetAsync(id, cancellationToken);
+
+        return Ok(result);
+    }
+
     [HttpGet("state")]
     public async Task<ActionResult<OperationResult<IReadOnlyList<SteamTargetStateDto>>>> GetState(
         CancellationToken cancellationToken = default
