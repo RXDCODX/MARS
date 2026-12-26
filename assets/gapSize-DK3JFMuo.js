@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{S as t,T as n}from"./color-DS3Yi5M0.js";function r(e){return[`small`,`middle`,`medium`,`large`].includes(e)}function i(e){return e?n(e):!1}function a(){return(a=e((()=>{t()})))()}export{r as n,i as r,a as t};

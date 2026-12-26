@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";function t(){let e=null,t=new Set;return{set:n=>{if(e!==n){e=n;for(let e of t)e()}},subscribe:e=>(t.add(e),()=>{t.delete(e)}),get:()=>e}}function n(e){r.set(e)}var r;function i(){return(i=e((()=>{r=t()})))()}export{n,i as t};

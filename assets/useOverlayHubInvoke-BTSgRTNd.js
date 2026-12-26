@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{n as t,t as n}from"./overlayHubStore-BgbpCbBp.js";function r(){return t(e=>e.invoke)}function i(){return(i=e((()=>{n()})))()}export{r as n,i as t};

@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{n as t,t as n}from"./createLucideIcon-MaJuDMtq.js";var r,i;function a(){return(a=e((()=>{t(),r=[[`circle`,{cx:`8`,cy:`18`,r:`4`,key:`1fc0mg`}],[`path`,{d:`M12 18V2l7 4`,key:`g04rme`}]],i=n(`music-2`,r)})))()}export{a as n,i as t};
