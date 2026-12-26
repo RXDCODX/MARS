@@ -70,6 +70,10 @@ describe("MediaCookieUserscriptLoaderCard", () => {
       })
     ).toBeTruthy();
     expect(screen.getAllByText(/Tampermonkey/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Violentmonkey/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/активное тело скрипта/)).toBeTruthy();
+    expect(screen.getAllByText(/@updateURL/).length).toBeGreaterThan(0);
+    expect(screen.getByText(/не применяются автоматически/)).toBeTruthy();
     expect(screen.getByText(/GM_cookie/)).toBeTruthy();
     expect(screen.getByText(/Allow User/)).toBeTruthy();
     expect(screen.getByText(/ServiceApiKey/)).toBeTruthy();
@@ -81,7 +85,7 @@ describe("MediaCookieUserscriptLoaderCard", () => {
     expect(api.getUserscriptLoader).not.toHaveBeenCalled();
   });
 
-  it("загружает исходный код загрузчика при раскрытии details с loading и ошибкой", async () => {
+  it("загружает исходный код userscript при раскрытии details с loading и ошибкой", async () => {
     const pending = Promise.withResolvers<string>();
     const api = createApi(
       vi
@@ -99,25 +103,25 @@ describe("MediaCookieUserscriptLoaderCard", () => {
     fireEvent(details, new Event("toggle"));
 
     expect(
-      await screen.findByText("Загрузка исходного кода загрузчика...")
+      await screen.findByText("Загрузка исходного кода userscript...")
     ).toBeTruthy();
 
     pending.reject(new Error("Источник недоступен"));
 
     expect(
-      await screen.findByText("Не удалось загрузить исходный код загрузчика")
+      await screen.findByText("Не удалось загрузить исходный код userscript")
     ).toBeTruthy();
     expect(screen.getByText("Источник недоступен")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Повторить" }));
 
     expect(
-      await screen.findByLabelText("Исходный код загрузчика userscript")
+      await screen.findByLabelText("Исходный код userscript")
     ).toHaveTextContent("// ==UserScript== // loader");
     expect(api.getUserscriptLoader).toHaveBeenCalledTimes(2);
   });
 
-  it("скачивает загрузчик через API и сообщает об успехе", async () => {
+  it("скачивает userscript через API и сообщает об успехе", async () => {
     const api = createApi(async () => "// ==UserScript==\n// loader\n");
     const createObjectURL = vi.fn(() => "blob:loader");
     const revokeObjectURL = vi.fn();
@@ -133,7 +137,7 @@ describe("MediaCookieUserscriptLoaderCard", () => {
     });
 
     renderWithProviders(<MediaCookieUserscriptLoaderCard api={api} />);
-    fireEvent.click(screen.getByRole("button", { name: "Скачать загрузчик" }));
+    fireEvent.click(screen.getByRole("button", { name: "Скачать userscript" }));
 
     expect(
       await screen.findByText("Файл mars-cookies-userscript.user.js скачан.")
@@ -143,18 +147,18 @@ describe("MediaCookieUserscriptLoaderCard", () => {
     expect(click).toHaveBeenCalledTimes(1);
   });
 
-  it("копирует загрузчик и показывает статус в aria-live", async () => {
+  it("копирует userscript и показывает статус в aria-live", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     const api = createApi(async () => "// ==UserScript==\n// loader\n");
 
     setClipboard(writeText);
     renderWithProviders(<MediaCookieUserscriptLoaderCard api={api} />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Скопировать загрузчик" })
+      screen.getByRole("button", { name: "Скопировать userscript" })
     );
 
     expect(
-      await screen.findByText("Загрузчик скопирован в буфер обмена.")
+      await screen.findByText("Userscript скопирован в буфер обмена.")
     ).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith("// ==UserScript==\n// loader\n");
     expect(
@@ -174,25 +178,26 @@ describe("MediaCookieUserscriptLoaderCard", () => {
 
     renderWithProviders(<MediaCookieUserscriptLoaderCard api={api} />);
     fireEvent.click(
-      screen.getByRole("button", { name: "Скопировать загрузчик" })
+      screen.getByRole("button", { name: "Скопировать userscript" })
     );
 
     expect(
       await screen.findByText(/Не удалось скопировать автоматически/)
     ).toBeTruthy();
+    expect(screen.getByText(/исходный код userscript/)).toBeTruthy();
     expect(document.execCommand).toHaveBeenCalledWith("copy");
   });
 
-  it("показывает ошибку получения загрузчика", async () => {
+  it("показывает ошибку получения userscript", async () => {
     const api = createApi(async () => {
       throw new Error("Сеть недоступна");
     });
 
     renderWithProviders(<MediaCookieUserscriptLoaderCard api={api} />);
-    fireEvent.click(screen.getByRole("button", { name: "Скачать загрузчик" }));
+    fireEvent.click(screen.getByRole("button", { name: "Скачать userscript" }));
 
     expect(
-      await screen.findByText("Не удалось получить загрузчик")
+      await screen.findByText("Не удалось получить userscript")
     ).toBeTruthy();
     expect(screen.getByText("Сеть недоступна")).toBeTruthy();
   });

@@ -111,13 +111,13 @@ const loaderVersionView = (
     return {
       badgeColor: "green",
       badgeText: "актуальна",
-      description: `Версия загрузчика: ${loaderVersion}.`,
+      description: `Версия userscript: ${loaderVersion}.`,
     };
   }
 
   return {
     badgeText: "версия не сообщается",
-    description: "Версия загрузчика не сообщается.",
+    description: "Версия userscript не сообщается.",
   };
 };
 
@@ -313,7 +313,7 @@ const UserscriptProviderCard = ({
               role="alert"
               data-testid={`media-cookie-userscript-revision-warning-${provider}`}
               title="Ревизия скрипта устарела"
-              description={`Установлена #${scriptRevision}, активная #${activeScriptRevision} — обновите userscript или перезагрузите страницу провайдера.`}
+              description={`Установлена #${scriptRevision}, активная #${activeScriptRevision} — обновите userscript в Tampermonkey/Violentmonkey.`}
             />
           )}
         </div>
@@ -567,7 +567,7 @@ const MediaCookieUserscriptPanel = ({
         >
           Userscript в браузере синхронизирует cookies, проверяет связь и права.
           Здесь можно запросить немедленную синхронизацию и проверить
-          актуальность версии загрузчика и необходимые разрешения.
+          актуальность версии userscript и необходимые разрешения.
         </p>
       </header>
 

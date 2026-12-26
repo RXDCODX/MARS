@@ -104,120 +104,186 @@ public class UserscriptTemplateTests
     }
 
     [Fact]
-    public void LoaderSendsHeartbeatWithVersionAndThrottlesFocus()
+    public void UserscriptSendsHeartbeatWithVersionAndThrottlesFocus()
     {
-        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/", "Production");
+        var script = UserscriptTemplate.BuildUserscript(
+            "https://mars.example.com/",
+            "Production",
+            UserscriptTemplateConstants.DefaultBody,
+            4
+        );
 
-        Assert.Contains("var scriptRevision = null;", loader, StringComparison.Ordinal);
-        Assert.Contains("loaderVersion: loaderVersion", loader, StringComparison.Ordinal);
-        Assert.Contains("scriptRevision: scriptRevision", loader, StringComparison.Ordinal);
-        Assert.Contains("action: 'heartbeat'", loader, StringComparison.Ordinal);
-        Assert.Contains("heartbeatIntervalMs = 300000", loader, StringComparison.Ordinal);
-        Assert.Contains("function sendHeartbeat(reason)", loader, StringComparison.Ordinal);
-        Assert.Contains("sendHeartbeat('startup');", loader, StringComparison.Ordinal);
-        Assert.Contains("sendHeartbeat('interval');", loader, StringComparison.Ordinal);
-        Assert.Contains("sendHeartbeat('focus');", loader, StringComparison.Ordinal);
+        Assert.Contains("var scriptRevision = 4;", script, StringComparison.Ordinal);
+        Assert.Contains("loaderVersion: loaderVersion", script, StringComparison.Ordinal);
+        Assert.Contains("scriptRevision: scriptRevision", script, StringComparison.Ordinal);
+        Assert.Contains("action: 'heartbeat'", script, StringComparison.Ordinal);
+        Assert.Contains("heartbeatIntervalMs = 300000", script, StringComparison.Ordinal);
+        Assert.Contains("function sendHeartbeat(reason)", script, StringComparison.Ordinal);
+        Assert.Contains("sendHeartbeat('startup');", script, StringComparison.Ordinal);
+        Assert.Contains("sendHeartbeat('interval');", script, StringComparison.Ordinal);
+        Assert.Contains("sendHeartbeat('focus');", script, StringComparison.Ordinal);
         Assert.Contains(
             "Date.now() - lastHeartbeatAt >= heartbeatIntervalMs",
-            loader,
-            StringComparison.Ordinal
-        );
-        Assert.Contains(
-            "scriptRevision = Number(runtime.revision);",
-            loader,
+            script,
             StringComparison.Ordinal
         );
     }
 
     [Fact]
-    public void LoaderHasRequiredMetadataAndRuntimeContract()
+    public void UserscriptHasRequiredMetadataAndPreamble()
     {
-        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/", "Production");
+        var script = UserscriptTemplate.BuildUserscript(
+            "https://mars.example.com/",
+            "Production",
+            UserscriptTemplateConstants.DefaultBody,
+            0
+        );
 
-        Assert.Contains("@version      1.1.5", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      2.0.0.0", script, StringComparison.Ordinal);
         Assert.Contains(
             "@name         MARS Cookies Sync Loader (prod · mars.example.com)",
-            loader,
+            script,
             StringComparison.Ordinal
         );
         Assert.Contains(
             "@namespace    https://github.com/RXDCODX/MARS/mars.example.com",
-            loader,
+            script,
             StringComparison.Ordinal
         );
-        Assert.Contains("@match        https://*.youtube.com/*", loader, StringComparison.Ordinal);
-        Assert.Contains("@match        https://*.google.com/*", loader, StringComparison.Ordinal);
+        Assert.Contains(
+            "@description  Синхронизирует cookies MARS с выбранным провайдером",
+            script,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("@match        https://*.youtube.com/*", script, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.google.com/*", script, StringComparison.Ordinal);
         Assert.Contains(
             "@match        https://*.googlevideo.com/*",
-            loader,
+            script,
             StringComparison.Ordinal
         );
-        Assert.Contains("@match        https://*.yandex.ru/*", loader, StringComparison.Ordinal);
-        Assert.Contains("@match        https://*.yandex.com/*", loader, StringComparison.Ordinal);
-        Assert.Contains("@match        https://*.yandex.net/*", loader, StringComparison.Ordinal);
-        Assert.Contains("@match        https://*.yandex.kz/*", loader, StringComparison.Ordinal);
-        Assert.Contains("@match        https://*.yandex.by/*", loader, StringComparison.Ordinal);
-        Assert.Contains("@match        https://*.yandex.ua/*", loader, StringComparison.Ordinal);
-        Assert.Contains("yandexMusicHosts.indexOf(hostname)", loader, StringComparison.Ordinal);
-        Assert.Contains("@grant        GM_cookie", loader, StringComparison.Ordinal);
-        Assert.Contains("@grant        GM_xmlhttpRequest", loader, StringComparison.Ordinal);
-        Assert.Contains("@grant        GM_getValue", loader, StringComparison.Ordinal);
-        Assert.Contains("@grant        GM_setValue", loader, StringComparison.Ordinal);
-        Assert.Contains("@grant        GM_notification", loader, StringComparison.Ordinal);
-        Assert.Contains("@grant        GM_registerMenuCommand", loader, StringComparison.Ordinal);
-        Assert.Contains("@grant        unsafeWindow", loader, StringComparison.Ordinal);
-        Assert.Contains("@connect      mars.example.com", loader, StringComparison.Ordinal);
-        Assert.Contains("@run-at       document-idle", loader, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.ru/*", script, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.com/*", script, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.net/*", script, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.kz/*", script, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.by/*", script, StringComparison.Ordinal);
+        Assert.Contains("@match        https://*.yandex.ua/*", script, StringComparison.Ordinal);
+        Assert.Contains("yandexMusicHosts.indexOf(hostname)", script, StringComparison.Ordinal);
+        Assert.Contains("@grant        GM_cookie", script, StringComparison.Ordinal);
+        Assert.Contains("@grant        GM_xmlhttpRequest", script, StringComparison.Ordinal);
+        Assert.Contains("@grant        GM_getValue", script, StringComparison.Ordinal);
+        Assert.Contains("@grant        GM_setValue", script, StringComparison.Ordinal);
+        Assert.Contains("@grant        GM_notification", script, StringComparison.Ordinal);
+        Assert.Contains("@grant        GM_registerMenuCommand", script, StringComparison.Ordinal);
+        Assert.Contains("@grant        unsafeWindow", script, StringComparison.Ordinal);
+        Assert.Contains("@connect      mars.example.com", script, StringComparison.Ordinal);
+        Assert.Contains("@run-at       document-idle", script, StringComparison.Ordinal);
         Assert.Contains(
             "@updateURL    https://mars.example.com/api/YouTube/cookies/userscript.user.js",
-            loader,
+            script,
             StringComparison.Ordinal
         );
         Assert.Contains(
             "@downloadURL  https://mars.example.com/api/YouTube/cookies/userscript.user.js",
-            loader,
+            script,
             StringComparison.Ordinal
         );
         Assert.Contains(
             "var baseUrl = \"https://mars.example.com\";",
-            loader,
+            script,
             StringComparison.Ordinal
         );
-        Assert.Contains("providerRoots", loader, StringComparison.Ordinal);
-        Assert.Contains("yandex-music", loader, StringComparison.Ordinal);
-        Assert.Contains("googlevideo.com", loader, StringComparison.Ordinal);
-        Assert.Contains("gm-cookie-unavailable", loader, StringComparison.Ordinal);
-        Assert.Contains("runtime-cache-fallback", loader, StringComparison.Ordinal);
-        Assert.Contains("runtime-exec-failed", loader, StringComparison.Ordinal);
-        Assert.Contains("userscript-runtime", loader, StringComparison.Ordinal);
-        Assert.Contains("userscript/client-log", loader, StringComparison.Ordinal);
-        Assert.Contains("timeout: 30000", loader, StringComparison.Ordinal);
-        Assert.Contains("'GM_cookie'", loader, StringComparison.Ordinal);
-        Assert.Contains("'baseUrl'", loader, StringComparison.Ordinal);
-        Assert.Contains("'loaderVersion'", loader, StringComparison.Ordinal);
-        Assert.Contains("'scriptRevision'", loader, StringComparison.Ordinal);
-        Assert.Contains("'provider'", loader, StringComparison.Ordinal);
-        Assert.Contains("'hostname'", loader, StringComparison.Ordinal);
-        Assert.Contains("'providerRoots'", loader, StringComparison.Ordinal);
-        Assert.Contains("'reportClientLog'", loader, StringComparison.Ordinal);
-        Assert.Contains("trustedTypes.createPolicy", loader, StringComparison.Ordinal);
-        Assert.Contains("createScript", loader, StringComparison.Ordinal);
+        Assert.Contains("var loaderVersion = '2.0.0';", script, StringComparison.Ordinal);
+        Assert.Contains("var scriptRevision = 0;", script, StringComparison.Ordinal);
+        Assert.Contains("providerRoots", script, StringComparison.Ordinal);
+        Assert.Contains("yandex-music", script, StringComparison.Ordinal);
+        Assert.Contains("googlevideo.com", script, StringComparison.Ordinal);
+        Assert.Contains("function sanitizeLogText(", script, StringComparison.Ordinal);
+        Assert.Contains("function reportClientLog(", script, StringComparison.Ordinal);
+        Assert.Contains("function notify(text)", script, StringComparison.Ordinal);
         Assert.Contains(
-            "factory = eval(toTrustedScript(wrapper))",
-            loader,
+            "function reportGmCookieUnavailable(reason)",
+            script,
             StringComparison.Ordinal
         );
-        Assert.Contains("pageEval", loader, StringComparison.Ordinal);
-        Assert.Contains("trustedTypesDiagnostics", loader, StringComparison.Ordinal);
-        Assert.Contains("new Function(", loader, StringComparison.Ordinal);
+        Assert.Contains("gm-cookie-unavailable", script, StringComparison.Ordinal);
+        Assert.Contains("userscript/client-log", script, StringComparison.Ordinal);
+        Assert.Contains("function __marsRunBody() {", script, StringComparison.Ordinal);
+
+        var gmCookieCheck = script.IndexOf(
+            "typeof GM_cookie === 'undefined'",
+            StringComparison.Ordinal
+        );
+        var bodyCall = script.IndexOf("__marsRunBody();", StringComparison.Ordinal);
+        Assert.True(gmCookieCheck >= 0);
+        Assert.True(bodyCall > gmCookieCheck);
+
+        Assert.DoesNotContain("new Function", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("eval", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("trustedTypes", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("userscript-runtime", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("mars_cookies_runtime_cache", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("runtime-exec-failed", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("runtime-cache-fallback", script, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void LoaderIdentitySeparatesEnvironmentsAndHosts()
+    public void UserscriptEmbedsBodyVerbatimInStaticFunction()
     {
-        var dev = UserscriptTemplate.BuildLoader("http://localhost:6001/", "Development");
-        var prod = UserscriptTemplate.BuildLoader("https://mars.example.com/", "Production");
-        var prodLocal = UserscriptTemplate.BuildLoader("http://localhost:7001/", "Production");
+        var content =
+            "  // __NAME__ __VERSION__ __BASE_URL__ __HOST__ __SCRIPT_REVISION__ __MARS_BODY__\n"
+            + "  var marker = '__NAMESPACE__';\n"
+            + "  return;\n";
+        var script = UserscriptTemplate.BuildUserscript(
+            "https://mars.example.com/",
+            "Production",
+            content,
+            7
+        );
+
+        Assert.Contains("@version      2.0.0.7", script, StringComparison.Ordinal);
+        Assert.Contains("var scriptRevision = 7;", script, StringComparison.Ordinal);
+        Assert.Contains("var loaderVersion = '2.0.0';", script, StringComparison.Ordinal);
+        Assert.Contains(
+            "// @name         MARS Cookies Sync Loader (prod · mars.example.com)",
+            script,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "  function __marsRunBody() {\n" + content + "\n  }",
+            script,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "  // __NAME__ __VERSION__ __BASE_URL__ __HOST__ __SCRIPT_REVISION__ __MARS_BODY__",
+            script,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("  var marker = '__NAMESPACE__';", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("// @name         __NAME__", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UserscriptIdentitySeparatesEnvironmentsAndHosts()
+    {
+        var dev = UserscriptTemplate.BuildUserscript(
+            "http://localhost:6001/",
+            "Development",
+            UserscriptTemplateConstants.DefaultBody,
+            0
+        );
+        var prod = UserscriptTemplate.BuildUserscript(
+            "https://mars.example.com/",
+            "Production",
+            UserscriptTemplateConstants.DefaultBody,
+            0
+        );
+        var prodLocal = UserscriptTemplate.BuildUserscript(
+            "http://localhost:7001/",
+            "Production",
+            UserscriptTemplateConstants.DefaultBody,
+            0
+        );
 
         Assert.Contains(
             "// @name         MARS Cookies Sync Loader (dev · localhost:6001)",
@@ -265,58 +331,72 @@ public class UserscriptTemplateTests
     [InlineData("Staging", "staging")]
     [InlineData("", "unknown")]
     [InlineData("   ", "unknown")]
-    public void LoaderEnvironmentLabelIsNormalized(string environmentName, string expected)
+    public void UserscriptEnvironmentLabelIsNormalized(string environmentName, string expected)
     {
-        var loader = UserscriptTemplate.BuildLoader("https://mars.example.com/", environmentName);
+        var script = UserscriptTemplate.BuildUserscript(
+            "https://mars.example.com/",
+            environmentName,
+            UserscriptTemplateConstants.DefaultBody,
+            0
+        );
 
         Assert.Contains(
             $"// @name         MARS Cookies Sync Loader ({expected} · mars.example.com)",
-            loader,
+            script,
             StringComparison.Ordinal
         );
     }
 
     [Fact]
-    public void LoaderEnvironmentLabelIsTruncatedAndSanitized()
+    public void UserscriptEnvironmentLabelIsTruncatedAndSanitized()
     {
         var label = "qa-lab-stage2026-" + new string('x', 15);
-        var loader = UserscriptTemplate.BuildLoader(
+        var script = UserscriptTemplate.BuildUserscript(
             "https://mars.example.com/",
-            "QA Lab/Stage2026 " + new string('x', 40)
+            "QA Lab/Stage2026 " + new string('x', 40),
+            UserscriptTemplateConstants.DefaultBody,
+            0
         );
 
         Assert.Contains(
             $"// @name         MARS Cookies Sync Loader ({label} · mars.example.com)",
-            loader,
+            script,
             StringComparison.Ordinal
         );
     }
 
     [Fact]
-    public void LoaderEnvironmentLabelCannotInjectMetadataLines()
+    public void UserscriptEnvironmentLabelCannotInjectMetadataLines()
     {
-        var loader = UserscriptTemplate.BuildLoader(
+        var script = UserscriptTemplate.BuildUserscript(
             "https://mars.example.com/",
-            "QA\n// @match https://evil/*"
+            "QA\n// @match https://evil/*",
+            UserscriptTemplateConstants.DefaultBody,
+            0
         );
 
         Assert.Matches(
             new Regex(
                 @"// @name         MARS Cookies Sync Loader \(qa[a-z0-9._-]* · mars\.example\.com\)\r?\n"
             ),
-            loader
+            script
         );
-        Assert.DoesNotContain("// @match https://evil", loader, StringComparison.Ordinal);
+        Assert.DoesNotContain("// @match https://evil", script, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("not-a-url")]
     [InlineData("ftp://mars.example.com")]
     [InlineData("file:///etc/passwd")]
-    public void BuildLoaderRejectsInvalidBaseUrl(string baseUrl)
+    public void BuildUserscriptRejectsInvalidBaseUrl(string baseUrl)
     {
         Assert.Throws<ArgumentException>(() =>
-            UserscriptTemplate.BuildLoader(baseUrl, "Production")
+            UserscriptTemplate.BuildUserscript(
+                baseUrl,
+                "Production",
+                UserscriptTemplateConstants.DefaultBody,
+                0
+            )
         );
     }
 }

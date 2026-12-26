@@ -1,19 +1,22 @@
+using System.Globalization;
 using System.Text.Json;
 using static MARS.Shared.Constants.YouTube.UserscriptTemplateConstants;
 
 namespace MARS.YouTube.Application.Cookies;
 
 /// <summary>
-/// Встроенный редактируемый скрипт синхронизации cookies и загрузчик для Tampermonkey.
+/// Встроенный редактируемый скрипт синхронизации cookies и генератор пользовательского скрипта для Tampermonkey.
 /// </summary>
 public static class UserscriptTemplate
 {
-    private const string LoaderTemplate = """
+    private const string BodyPlaceholder = "__MARS_BODY__";
+
+    private const string UserscriptTemplateText = """
 // ==UserScript==
 // @name         __NAME__
 // @namespace    __NAMESPACE__
-// @version      __VERSION__
-// @description  Загружает редактируемый скрипт синхронизации cookies MARS
+// @version      __METADATA_VERSION__
+// @description  Синхронизирует cookies MARS с выбранным провайдером
 // @match        https://*.youtube.com/*
 // @match        https://*.google.com/*
 // @match        https://*.googlevideo.com/*
@@ -38,14 +41,14 @@ public static class UserscriptTemplate
 (function () {
   'use strict';
   var baseUrl = __BASE_URL_JSON__;
-  var loaderVersion = '__VERSION__';
+  var loaderVersion = '__LOADER_VERSION__';
   var providerRoots = {
     "youtube": ["youtube.com", "google.com", "googlevideo.com"],
     "yandex-music": ["yandex.ru", "yandex.com", "yandex.net", "yandex.kz", "yandex.by", "yandex.ua"]
   };
   var hostname = String(location.hostname || '').toLowerCase();
   var provider = null;
-  var scriptRevision = null;
+  var scriptRevision = __SCRIPT_REVISION__;
   var yandexMusicHosts = ['music.yandex.ru', 'music.yandex.com', 'music.yandex.kz', 'music.yandex.by', 'music.yandex.ua'];
 
   function matchesRoot(host, root) {
@@ -158,197 +161,8 @@ public static class UserscriptTemplate
     notify('MARS: GM_cookie недоступен или запрещён. Скрипт синхронизации cookies не запущен.');
   }
 
-  function loadRuntime() {
-    try {
-      GM_xmlhttpRequest({
-        method: 'GET',
-        url: baseUrl + '/api/YouTube/cookies/userscript-runtime',
-        headers: { 'Accept': 'application/json' },
-        timeout: 30000,
-        onload: function (response) {
-          try {
-            if (response.status < 200 || response.status >= 300) {
-              fallbackRuntime('HTTP ' + response.status);
-              return;
-            }
-            var envelope = JSON.parse(response.responseText || '{}');
-            if (
-              !envelope ||
-              !envelope.success ||
-              !envelope.result ||
-              typeof envelope.result.content !== 'string' ||
-              typeof envelope.result.revision !== 'number'
-            ) {
-              fallbackRuntime('некорректный ответ');
-              return;
-            }
-            writeCache(envelope.result);
-            executeBody(envelope.result);
-          } catch (e) {
-            fallbackRuntime('ошибка разбора ответа');
-          }
-        },
-        onerror: function () {
-          fallbackRuntime('сетевая ошибка');
-        },
-        ontimeout: function () {
-          fallbackRuntime('таймаут');
-        }
-      });
-    } catch (e) {
-      fallbackRuntime('ошибка запроса');
-    }
-  }
-
-  function readCache() {
-    try {
-      var raw = GM_getValue('mars_cookies_runtime_cache_v1', null);
-      if (!raw) {
-        return null;
-      }
-      var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (parsed && typeof parsed.content === 'string' && typeof parsed.revision === 'number') {
-        return { revision: parsed.revision, content: parsed.content };
-      }
-    } catch (e) {}
-    return null;
-  }
-
-  function writeCache(runtime) {
-    try {
-      GM_setValue('mars_cookies_runtime_cache_v1', JSON.stringify({
-        revision: runtime.revision,
-        content: runtime.content
-      }));
-    } catch (e) {}
-  }
-
-  function fallbackRuntime(reason) {
-    var cached = readCache();
-    if (cached) {
-      reportClientLog('warning', 'runtime-cache-fallback', 'Не удалось загрузить актуальный скрипт: ' + reason + '. Использована сохранённая копия.');
-      executeBody(cached);
-      return;
-    }
-    reportClientLog('error', 'runtime-unavailable', 'Не удалось загрузить скрипт и нет кэша: ' + reason);
-    notify('MARS: не удалось загрузить скрипт синхронизации cookies и нет сохранённой копии.');
-  }
-
-  var trustedScriptPolicy = null;
-  var trustedTypesDiagnostics = 'tt=not-checked';
-
-  function errorBrief(error) {
-    var text = String(error && error.message ? error.message : error);
-    return sanitizeLogText(text, 160);
-  }
-
-  function toTrustedScript(source) {
-    var text = String(source);
-    var api = null;
-    try {
-      if (typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.trustedTypes && typeof unsafeWindow.trustedTypes.createPolicy === 'function') {
-        api = unsafeWindow.trustedTypes;
-        trustedTypesDiagnostics = 'source=unsafeWindow';
-      }
-    } catch (e) {
-      trustedTypesDiagnostics = 'unsafeWindow-failed:' + errorBrief(e);
-    }
-    if (!api) {
-      try {
-        if (typeof trustedTypes !== 'undefined' && trustedTypes && typeof trustedTypes.createPolicy === 'function') {
-          api = trustedTypes;
-          trustedTypesDiagnostics += ',source=global';
-        }
-      } catch (e) {
-        trustedTypesDiagnostics += ',global-failed:' + errorBrief(e);
-      }
-    }
-    if (!api) {
-      trustedTypesDiagnostics += ',api=absent,uw=' + (typeof unsafeWindow);
-      return text;
-    }
-    try {
-      if (!trustedScriptPolicy) {
-        trustedScriptPolicy = api.createPolicy('mars-cookies-userscript-' + Date.now(), {
-          createScript: function (value) {
-            return String(value);
-          }
-        });
-        trustedTypesDiagnostics += ',policy=created';
-      }
-      var trusted = trustedScriptPolicy.createScript(text);
-      trustedTypesDiagnostics += ',script=' + (typeof trusted === 'string' ? 'string' : typeof trusted);
-      return trusted;
-    } catch (e) {
-      trustedTypesDiagnostics += ',policy-failed:' + errorBrief(e);
-      return text;
-    }
-  }
-
-  function executeBody(runtime) {
-    scriptRevision = Number(runtime.revision);
-    var source = String(runtime.content);
-    var stage = 'newFunction';
-    try {
-      var parameterNames = [
-        'GM_cookie',
-        'GM_xmlhttpRequest',
-        'GM_getValue',
-        'GM_setValue',
-        'GM_notification',
-        'GM_registerMenuCommand',
-        'baseUrl',
-        'loaderVersion',
-        'scriptRevision',
-        'provider',
-        'hostname',
-        'providerRoots',
-        'reportClientLog'
-      ];
-      var factory;
-      try {
-        factory = new Function(
-          ...parameterNames,
-          toTrustedScript(source)
-        );
-      } catch (createError) {
-        // CSP YouTube требует TrustedScript для eval/Function; новый Function
-        // может быть недоступен в песочнице, тогда собираем его через eval.
-        stage = 'eval';
-        var wrapper = '(function(' + parameterNames.join(',') + '){\n' + source + '\n})';
-        try {
-          factory = eval(toTrustedScript(wrapper));
-        } catch (evalError) {
-          stage = 'pageEval';
-          var pageWindow = typeof unsafeWindow !== 'undefined' ? unsafeWindow : null;
-          var pageEval = pageWindow && pageWindow.eval;
-          if (typeof pageEval !== 'function') {
-            throw new Error('newFunction=' + errorBrief(createError) + '; eval=' + errorBrief(evalError) + '; pageEval=unavailable');
-          }
-          factory = pageEval(toTrustedScript(wrapper));
-        }
-      }
-      stage = 'factoryCall';
-      factory(
-        GM_cookie,
-        GM_xmlhttpRequest,
-        GM_getValue,
-        GM_setValue,
-        GM_notification,
-        GM_registerMenuCommand,
-        baseUrl,
-        loaderVersion,
-        scriptRevision,
-        provider,
-        hostname,
-        providerRoots,
-        reportClientLog
-      );
-    } catch (error) {
-      var detail = sanitizeLogText(errorBrief(error) + ' [' + stage + '; ' + trustedTypesDiagnostics + ']', 1000);
-      reportClientLog('error', 'runtime-exec-failed', detail);
-      notify('MARS: ошибка выполнения скрипта синхронизации cookies: ' + detail);
-    }
+  function __marsRunBody() {
+__MARS_BODY__
   }
 
   function start() {
@@ -376,7 +190,7 @@ public static class UserscriptTemplate
           return;
         }
         started = true;
-        loadRuntime();
+        __marsRunBody();
       });
     } catch (e) {
       if (!settled) {
@@ -391,8 +205,15 @@ public static class UserscriptTemplate
 })();
 """;
 
-    public static string BuildLoader(string baseUrl, string environmentName)
+    public static string BuildUserscript(
+        string baseUrl,
+        string environmentName,
+        string content,
+        int revision
+    )
     {
+        ArgumentNullException.ThrowIfNull(content);
+
         if (
             !Uri.TryCreate(baseUrl.Trim().TrimEnd('/'), UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
@@ -410,14 +231,23 @@ public static class UserscriptTemplate
             $"MARS Cookies Sync Loader ({BuildEnvironmentLabel(environmentName)} · {uri.Authority})";
         var scriptNamespace = $"https://github.com/RXDCODX/MARS/{uri.Authority}";
         var baseUrlJson = JsonSerializer.Serialize(normalizedBaseUrl);
+        var revisionText = revision.ToString(CultureInfo.InvariantCulture);
+        var metadataVersion = $"{LoaderVersion}.{revisionText}";
 
-        return LoaderTemplate
+        var template = UserscriptTemplateText
             .Replace("__NAME__", name, StringComparison.Ordinal)
             .Replace("__NAMESPACE__", scriptNamespace, StringComparison.Ordinal)
-            .Replace("__VERSION__", LoaderVersion, StringComparison.Ordinal)
+            .Replace("__METADATA_VERSION__", metadataVersion, StringComparison.Ordinal)
             .Replace("__HOST__", host, StringComparison.Ordinal)
             .Replace("__BASE_URL_JSON__", baseUrlJson, StringComparison.Ordinal)
-            .Replace("__BASE_URL__", normalizedBaseUrl, StringComparison.Ordinal);
+            .Replace("__BASE_URL__", normalizedBaseUrl, StringComparison.Ordinal)
+            .Replace("__LOADER_VERSION__", LoaderVersion, StringComparison.Ordinal)
+            .Replace("__SCRIPT_REVISION__", revisionText, StringComparison.Ordinal);
+
+        // Тело вставляем после подстановок, чтобы его маркеры и текст не искажались.
+        var bodyIndex = template.IndexOf(BodyPlaceholder, StringComparison.Ordinal);
+
+        return template[..bodyIndex] + content + template[(bodyIndex + BodyPlaceholder.Length)..];
     }
 
     private static string BuildEnvironmentLabel(string? environmentName)

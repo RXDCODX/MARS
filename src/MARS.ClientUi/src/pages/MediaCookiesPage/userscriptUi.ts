@@ -2,7 +2,7 @@
 export const MAX_USERSCRIPT_BYTES = 131_072;
 
 /**
- * Имена параметров, с которыми загрузчик вызывает тело userscript.
+ * Имена параметров, с которыми userscript вызывает активное тело скрипта.
  * Список совпадает с контрактом userscript-рантайма.
  */
 export const USERSCRIPT_CONTEXT_PARAMETERS = [

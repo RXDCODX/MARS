@@ -31,8 +31,8 @@ type PreviewState =
 const LOADER_FILE_NAME = "mars-cookies-userscript.user.js";
 
 /**
- * Блок установки userscript-загрузчика: инструкции, ссылка установки,
- * скачивание/копирование и предпросмотр исходного текста загрузчика.
+ * Блок установки userscript: инструкции, ссылка установки/переустановки,
+ * скачивание/копирование и предпросмотр исходного текста userscript.
  */
 const MediaCookieUserscriptLoaderCard = ({
   api,
@@ -96,7 +96,7 @@ const MediaCookieUserscriptLoaderCard = ({
     } catch (error) {
       setLoaderStatus({
         kind: "error",
-        message: messageOf(error, "Не удалось скачать загрузчик userscript."),
+        message: messageOf(error, "Не удалось скачать userscript."),
       });
     } finally {
       setBusy(undefined);
@@ -119,18 +119,18 @@ const MediaCookieUserscriptLoaderCard = ({
         copied
           ? {
               kind: "copied",
-              message: "Загрузчик скопирован в буфер обмена.",
+              message: "Userscript скопирован в буфер обмена.",
             }
           : {
               kind: "copy-failed",
               message:
-                "Не удалось скопировать автоматически — раскройте исходный код загрузчика и выделите его вручную.",
+                "Не удалось скопировать автоматически — раскройте исходный код userscript и выделите его вручную.",
             }
       );
     } catch (error) {
       setLoaderStatus({
         kind: "error",
-        message: messageOf(error, "Не удалось получить загрузчик userscript."),
+        message: messageOf(error, "Не удалось получить userscript."),
       });
     } finally {
       setBusy(undefined);
@@ -145,29 +145,33 @@ const MediaCookieUserscriptLoaderCard = ({
             Userscript сбора cookies
           </h2>
           <p className="mt-1 mb-0 max-w-[860px] text-sm leading-relaxed text-[var(--site-text-secondary)]">
-            Userscript работает в Tampermonkey на страницах YouTube и
-            Яндекс.Музыки и собирает cookies через GM_cookie. Загрузчик при
-            каждом открытии страницы провайдера запрашивает редактируемое тело
-            скрипта из MARS, поэтому изменения из редактора применяются при
-            следующей загрузке страницы провайдера. Сервисный ключ
-            (ServiceApiKey) в userscript не передаётся.
+            Userscript работает в Tampermonkey и Violentmonkey на страницах
+            YouTube и Яндекс.Музыки и собирает cookies через GM_cookie.
+            Userscript содержит активное тело скрипта ревизии: после сохранения
+            правок в редакторе обновите userscript в Tampermonkey или
+            Violentmonkey — автообновление по @updateURL или вручную кнопкой
+            установки/переустановки на этой странице. Изменения не применяются
+            автоматически при следующей загрузке страницы провайдера. Сервисный
+            ключ (ServiceApiKey) в userscript не передаётся.
           </p>
         </header>
 
         <ol className="m-0 flex list-decimal flex-col gap-1.5 pl-5 text-sm leading-relaxed text-[var(--site-text-primary)]">
           <li>
-            Установите Tampermonkey и разрешите пользовательские скрипты: в
-            Chrome откройте настройки расширения и включите «Allow User
-            Scripts».
+            Установите Tampermonkey или Violentmonkey и разрешите
+            пользовательские скрипты: в Chrome откройте настройки расширения и
+            включите «Allow User Scripts».
           </li>
           <li>Войдите в нужный аккаунт на YouTube или Яндекс.Музыке.</li>
           <li>
-            Установите загрузчик кнопкой «Установить userscript» или скачайте
-            файл и добавьте его в Tampermonkey.
+            Установите userscript кнопкой «Установить userscript» или скачайте
+            файл и добавьте его в Tampermonkey или Violentmonkey.
           </li>
           <li>
-            Открывайте страницу провайдера после сохранения правок в редакторе
-            ниже — загрузчик сам получит актуальное тело скрипта.
+            После сохранения правок в редакторе обновите userscript в
+            Tampermonkey или Violentmonkey: он обновится автоматически по
+            @updateURL или вручную кнопкой установки/переустановки на этой
+            странице.
           </li>
         </ol>
 
@@ -191,7 +195,7 @@ const MediaCookieUserscriptLoaderCard = ({
               )
             }
           >
-            Скачать загрузчик
+            Скачать userscript
           </Button>
           <Button
             size="sm"
@@ -205,7 +209,7 @@ const MediaCookieUserscriptLoaderCard = ({
               )
             }
           >
-            Скопировать загрузчик
+            Скопировать userscript
           </Button>
         </div>
 
@@ -232,7 +236,7 @@ const MediaCookieUserscriptLoaderCard = ({
               variant="danger"
               showIcon
               role="alert"
-              title="Не удалось получить загрузчик"
+              title="Не удалось получить userscript"
               description={loaderStatus.message}
             />
           </div>
@@ -244,20 +248,20 @@ const MediaCookieUserscriptLoaderCard = ({
           className="rounded-lg border border-[var(--site-border-primary)] bg-[var(--site-bg-card)]"
         >
           <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium text-[var(--site-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring)]">
-            Исходный код загрузчика (только чтение)
+            Исходный код userscript (только чтение)
           </summary>
           <div className="border-t border-[var(--site-border-primary)] p-3">
             {preview.status === "idle" && (
               <p className="m-0 text-xs text-[var(--site-text-secondary)]">
-                Раскройте блок, чтобы загрузить текст загрузчика.
+                Раскройте блок, чтобы загрузить текст userscript.
               </p>
             )}
             {preview.status === "loading" && (
-              <StateBlock.Loading description="Загрузка исходного кода загрузчика..." />
+              <StateBlock.Loading description="Загрузка исходного кода userscript..." />
             )}
             {preview.status === "error" && (
               <StateBlock.Error
-                title="Не удалось загрузить исходный код загрузчика"
+                title="Не удалось загрузить исходный код userscript"
                 subTitle={messageOf(
                   preview.error,
                   "Не удалось выполнить запрос к сервису cookies."
@@ -272,7 +276,7 @@ const MediaCookieUserscriptLoaderCard = ({
             {preview.status === "loaded" && (
               <pre
                 tabIndex={0}
-                aria-label="Исходный код загрузчика userscript"
+                aria-label="Исходный код userscript"
                 className="m-0 max-h-[340px] overflow-auto rounded-md border border-[var(--site-border-primary)] bg-[var(--site-bg-secondary)] p-3 font-mono text-xs leading-relaxed whitespace-pre text-[var(--site-text-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring)]"
               >
                 <code>{preview.text}</code>
