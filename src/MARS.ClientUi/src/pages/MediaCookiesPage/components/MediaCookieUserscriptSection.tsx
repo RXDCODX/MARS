@@ -134,7 +134,7 @@ const MediaCookieUserscriptSection = ({
       setFeedback({
         kind: "success",
         title: "Userscript сохранён",
-        message: `Создана ревизия ${saved.revision}. Изменения применятся при следующей загрузке страницы провайдера.`,
+        message: `Создана ревизия ${saved.revision}. Обновите userscript в Tampermonkey/Violentmonkey, чтобы применить изменения.`,
       });
     } catch (error) {
       setFeedback({

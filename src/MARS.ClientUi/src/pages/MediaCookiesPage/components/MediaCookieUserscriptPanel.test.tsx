@@ -202,7 +202,7 @@ describe("MediaCookieUserscriptPanel", () => {
     ).not.toBeNull();
     expect(within(youtube).getAllByText(/heartbeat/)).toHaveLength(2);
     expect(within(youtube).getByText("актуальна")).toBeTruthy();
-    expect(within(youtube).getByText("Версия загрузчика: 1.1.3.")).toBeTruthy();
+    expect(within(youtube).getByText("Версия userscript: 1.1.3.")).toBeTruthy();
     expect(
       within(youtube).getByText("Ревизия скрипта #2 совпадает с активной.")
     ).toBeTruthy();
@@ -262,7 +262,7 @@ describe("MediaCookieUserscriptPanel", () => {
     ).toBeTruthy();
   });
 
-  it("показывает офлайн, устаревший загрузчик, расхождение ревизии и нехватку прав", () => {
+  it("показывает офлайн, устаревший userscript, расхождение ревизии и нехватку прав", () => {
     renderPanel({
       health: healthDto([
         providerHealth("youtube"),
@@ -343,7 +343,7 @@ describe("MediaCookieUserscriptPanel", () => {
     ).toBeTruthy();
     expect(within(youtube).getByText("версия не сообщается")).toBeTruthy();
     expect(
-      within(youtube).getByText("Версия загрузчика не сообщается.")
+      within(youtube).getByText("Версия userscript не сообщается.")
     ).toBeTruthy();
     expect(
       within(youtube).getByText("Ревизия скрипта не сообщается.")

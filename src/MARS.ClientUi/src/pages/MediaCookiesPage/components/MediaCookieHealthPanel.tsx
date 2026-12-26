@@ -78,11 +78,11 @@ const UserscriptStage = ({
   let loaderText: string;
 
   if (!loaderVersion) {
-    loaderText = "Версия загрузчика не сообщается.";
+    loaderText = "Версия userscript не сообщается.";
   } else if (userscript.loaderOutdated) {
     loaderText = `Установлена ${loaderVersion}, актуальная ${latestLoaderVersion || "не сообщается"}`;
   } else {
-    loaderText = `Версия загрузчика: ${loaderVersion}.`;
+    loaderText = `Версия userscript: ${loaderVersion}.`;
   }
 
   return (
