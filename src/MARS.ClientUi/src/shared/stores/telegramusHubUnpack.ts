@@ -67,6 +67,15 @@ const asRecord = (payload: unknown): Record<string, unknown> =>
 const asString = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
+const firstNonEmpty = (...values: unknown[]): string => {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value;
+    }
+  }
+  return "";
+};
+
 /** Распаковка ветки, где зритель назван по имени. */
 export function unpackWaifuRoll(payload: unknown): WaifuRollUnpacked {
   const branch = asRecord(payload);
@@ -104,13 +113,15 @@ export function unpackWaifuRoll(payload: unknown): WaifuRollUnpacked {
         : null,
     // AddNewWaifuEvent несёт displayName/color наверху и user; WaifuRollEvent —
     // под husband.twitchUser. Берём первое непустое, чтобы оба сценария работали.
-    displayName: asString(
-      branch.displayName ??
-        twitchUserRecord.displayName ??
-        userRecord.displayName
+    displayName: firstNonEmpty(
+      branch.displayName,
+      twitchUserRecord.displayName,
+      userRecord.displayName
     ),
-    color: asString(
-      branch.color ?? twitchUserRecord.chatColor ?? userRecord.chatColor
+    color: firstNonEmpty(
+      branch.color,
+      twitchUserRecord.chatColor,
+      userRecord.chatColor
     ),
   };
 }

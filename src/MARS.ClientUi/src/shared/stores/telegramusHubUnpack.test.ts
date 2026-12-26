@@ -154,4 +154,42 @@ describe("распаковка вайфу-событий", () => {
     expect(unpacked.displayName).toBe("Стример");
     expect(unpacked.color).toBe("#ff8800");
   });
+
+  it("AddNewWaifuEvent: пустые displayName/color наверху не блокируют user", () => {
+    const user = {
+      displayName: "Стример",
+      profileImageUrl: "https://cdn.example/avatar.png",
+      chatColor: "#ff8800",
+    };
+    const unpacked = unpackWaifuRoll({
+      waifu: waifuRollWire.waifu,
+      displayName: "",
+      color: "",
+      user,
+    });
+
+    expect(unpacked.displayName).toBe("Стример");
+    expect(unpacked.color).toBe("#ff8800");
+    expect(unpacked.user).toEqual(user);
+  });
+
+  it("WaifuRollEvent: пустые displayName/color не блокируют husband.twitchUser", () => {
+    const unpacked = unpackWaifuRoll({
+      waifu: waifuRollWire.waifu,
+      displayName: "",
+      color: "",
+      husband: {
+        id: "husband-1",
+        displayName: "Муж",
+        twitchUser: {
+          displayName: "Стример",
+          profileImageUrl: "https://cdn.example/avatar.png",
+          chatColor: "#ff8800",
+        },
+      },
+    });
+
+    expect(unpacked.displayName).toBe("Стример");
+    expect(unpacked.color).toBe("#ff8800");
+  });
 });
