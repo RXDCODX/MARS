@@ -201,6 +201,11 @@
       "name": "Tekken оверлей"
     },
     {
+      "path": "/predictions",
+      "type": "obs",
+      "name": "Предсказания"
+    },
+    {
       "path": "/root-state",
       "type": "control panel",
       "name": "RootState"

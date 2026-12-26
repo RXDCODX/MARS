@@ -452,7 +452,7 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     title: "Прогноз Channel Points",
     description:
       "Активный прогноз: исходы, баллы, таймер до блокировки и победитель.",
-    overlayRoutes: [],
+    overlayRoutes: ["/predictions"],
     buildPayload: () => ({
       id: uid(),
       title: "Кто победит?",

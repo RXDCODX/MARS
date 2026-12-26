@@ -3900,7 +3900,9 @@ exports[`OverlayTestPanel templates > снимок метаданных и paylo
   {
     "description": "Активный прогноз: исходы, баллы, таймер до блокировки и победитель.",
     "event": "Prediction",
-    "overlayRoutes": [],
+    "overlayRoutes": [
+      "/predictions",
+    ],
     "payload": {
       "endedAt": null,
       "id": "00000000-0000-4000-8000-000000000000",
@@ -4662,7 +4664,9 @@ exports[`OverlayTestPanel templates > снимок свежего импорта
   {
     "description": "Активный прогноз: исходы, баллы, таймер до блокировки и победитель.",
     "event": "Prediction",
-    "overlayRoutes": [],
+    "overlayRoutes": [
+      "/predictions",
+    ],
     "payload": {
       "endedAt": null,
       "id": "00000000-0000-4000-8000-000000000000",
