@@ -110,6 +110,7 @@ const sampleHusbandInfo = () => ({
   displayName: pick(names),
   avatarUrl:
     "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+  twitchUser: sampleTwitchUser(),
 });
 
 const sampleFumo = () => ({
@@ -150,6 +151,7 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     overlayRoutes: ["/waifu"],
     buildPayload: () => ({
       waifu: sampleWaifuInfo(),
+      husband: sampleHusbandInfo(),
       displayName: pick(names),
       color: pick(colors),
     }),
@@ -163,6 +165,7 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
       waifu: { ...sampleWaifuInfo(), isAdded: true },
       displayName: pick(names),
       color: pick(colors),
+      user: sampleTwitchUser(),
     }),
   },
   {

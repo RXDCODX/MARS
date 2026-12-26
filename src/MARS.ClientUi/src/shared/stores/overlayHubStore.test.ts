@@ -282,6 +282,61 @@ describe("useOverlayHubStore", () => {
     });
   });
 
+  it("AddNewWaifu сохраняет user, color и displayName", async () => {
+    const adapter = new FakeHubAdapter();
+
+    await useOverlayHubStore.getState().start(adapter);
+
+    adapter.emit("AddNewWaifu", {
+      waifu: waifuPayload,
+      displayName: displayNamePayload,
+      color: "#ff8800",
+      user: {
+        displayName: "Зритель",
+        profileImageUrl: "https://cdn.example/avatar.png",
+        chatColor: "#00ff00",
+      },
+    } as never);
+
+    const message = useOverlayHubStore.getState().currentMessage;
+
+    expect(message?.displayName).toBe("стример");
+    expect(message?.color).toBe("#ff8800");
+    expect(message?.waifuHusband?.twitchUser).toMatchObject({
+      displayName: "Зритель",
+      profileImageUrl: "https://cdn.example/avatar.png",
+      chatColor: "#00ff00",
+    });
+  });
+
+  it("WaifuRoll переносит husband.twitchUser в waifuHusband", async () => {
+    const adapter = new FakeHubAdapter();
+
+    await useOverlayHubStore.getState().start(adapter);
+
+    adapter.emit("WaifuRoll", {
+      waifu: waifuPayload,
+      husband: {
+        id: "husband-1",
+        displayName: "Муж",
+        avatarUrl: "https://cdn.example/husband.png",
+        twitchUser: {
+          displayName: "Зритель",
+          profileImageUrl: "https://cdn.example/avatar.png",
+          chatColor: "#00ff00",
+        },
+      },
+    } as never);
+
+    const message = useOverlayHubStore.getState().currentMessage;
+
+    expect(message?.displayName).toBe("Зритель");
+    expect(message?.color).toBe("#00ff00");
+    expect(message?.waifuHusband?.twitchUser?.profileImageUrl).toBe(
+      "https://cdn.example/avatar.png"
+    );
+  });
+
   it("помечает слияние при MergeWaifu", async () => {
     const adapter = new FakeHubAdapter();
 

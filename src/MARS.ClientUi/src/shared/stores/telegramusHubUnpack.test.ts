@@ -98,4 +98,60 @@ describe("распаковка вайфу-событий", () => {
 
     expect(unpacked.husband).toBeNull();
   });
+
+  it("читает зрителя WaifuRollEvent из husband.twitchUser", () => {
+    const unpacked = unpackWaifuRoll({
+      waifu: waifuRollWire.waifu,
+      husband: {
+        id: "husband-1",
+        displayName: "Муж",
+        avatarUrl: "https://cdn.example/husband.png",
+        twitchUser: {
+          displayName: "Стример",
+          profileImageUrl: "https://cdn.example/avatar.png",
+          chatColor: "#ff8800",
+        },
+      },
+    });
+
+    expect(unpacked.displayName).toBe("Стример");
+    expect(unpacked.color).toBe("#ff8800");
+    expect(unpacked.husband?.twitchUser).toEqual({
+      displayName: "Стример",
+      profileImageUrl: "https://cdn.example/avatar.png",
+      chatColor: "#ff8800",
+    });
+  });
+
+  it("читает зрителя AddNewWaifuEvent из user и верхнеуровневых полей", () => {
+    const user = {
+      displayName: "Стример",
+      profileImageUrl: "https://cdn.example/avatar.png",
+      chatColor: "#ff8800",
+    };
+    const unpacked = unpackWaifuRoll({
+      waifu: waifuRollWire.waifu,
+      displayName: "Зритель",
+      color: "#00ff00",
+      user,
+    });
+
+    expect(unpacked.displayName).toBe("Зритель");
+    expect(unpacked.color).toBe("#00ff00");
+    expect(unpacked.user).toEqual(user);
+  });
+
+  it("использует user как фолбэк, когда верхнеуровневых полей нет", () => {
+    const unpacked = unpackWaifuRoll({
+      waifu: waifuRollWire.waifu,
+      user: {
+        displayName: "Стример",
+        profileImageUrl: "https://cdn.example/avatar.png",
+        chatColor: "#ff8800",
+      },
+    });
+
+    expect(unpacked.displayName).toBe("Стример");
+    expect(unpacked.color).toBe("#ff8800");
+  });
 });
