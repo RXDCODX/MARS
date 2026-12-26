@@ -494,7 +494,7 @@ export class YouTubeCookiesApi extends HttpClient<unknown> {
       const text = response.data;
 
       if (typeof text !== "string" || text.trim().length === 0) {
-        throw new Error("Сервис вернул пустой загрузчик userscript.");
+        throw new Error("Сервис вернул пустой userscript.");
       }
 
       return text;
