@@ -518,8 +518,47 @@ public class ChannelRewardsSyncService(
         }
 
         _hasAppliedReconcile = true;
+        await SyncRewardAlertBindingsAsync(remote, cancellationToken);
         await NotifyIssuesAsync(result, cancellationToken);
         return result;
+    }
+
+    private async Task SyncRewardAlertBindingsAsync(
+        IReadOnlyList<CustomReward> remote,
+        CancellationToken cancellationToken
+    )
+    {
+        var plan = TwitchRewardAlertBindings.Build(remote.Select(r => (r.Cost, (string?)r.Id)));
+
+        if (plan.AmbiguousCosts.Count > 0)
+        {
+            logger.LogInformation(
+                "Неоднозначные стоимости наград пропущены при привязке алертов: {Costs}",
+                string.Join(", ", plan.AmbiguousCosts)
+            );
+        }
+
+        if (plan.Bindings.Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            var updated = await grpcClient.MediaStorage.SyncTwitchRewardBindingsAsync(
+                plan.Bindings,
+                cancellationToken
+            );
+            logger.LogInformation(
+                "Привязка алертов к наградам по стоимости: обновлено {Updated} из {Count}",
+                updated,
+                plan.Bindings.Count
+            );
+        }
+        catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Не удалось привязать алерты к наградам Twitch по стоимости");
+        }
     }
 
     private ChannelRewardRecord? FindOrCreateLocalRecord(

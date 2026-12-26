@@ -78,6 +78,56 @@ public sealed class MediaStorageGrpcService(
         return response;
     }
 
+    public override async Task<ProtoMedia.SyncTwitchRewardBindingsResponse> SyncTwitchRewardBindings(
+        ProtoMedia.SyncTwitchRewardBindingsRequest request,
+        ServerCallContext context
+    )
+    {
+        var bindings = new Dictionary<int, Guid>();
+        foreach (var binding in request.Bindings)
+        {
+            if (binding.PointsCost <= 0)
+            {
+                throw new RpcException(
+                    new Status(
+                        StatusCode.InvalidArgument,
+                        $"Некорректная стоимость награды: {binding.PointsCost}"
+                    )
+                );
+            }
+
+            if (!Guid.TryParse(binding.TwitchGuid, out var guid))
+            {
+                throw new RpcException(
+                    new Status(
+                        StatusCode.InvalidArgument,
+                        $"Некорректный идентификатор награды Twitch: '{binding.TwitchGuid}'"
+                    )
+                );
+            }
+
+            if (bindings.TryGetValue(binding.PointsCost, out var existing) && existing != guid)
+            {
+                throw new RpcException(
+                    new Status(
+                        StatusCode.InvalidArgument,
+                        $"Конфликт привязки для стоимости {binding.PointsCost}: {existing} и {guid}"
+                    )
+                );
+            }
+
+            bindings[binding.PointsCost] = guid;
+        }
+
+        if (bindings.Count == 0)
+        {
+            return new ProtoMedia.SyncTwitchRewardBindingsResponse { Updated = 0 };
+        }
+
+        var updated = await alerts.BindTwitchGuidsByCostAsync(bindings, context.CancellationToken);
+        return new ProtoMedia.SyncTwitchRewardBindingsResponse { Updated = updated };
+    }
+
     public override async Task<ProtoMedia.UploadMemoryFileResponse> UploadMemoryFile(
         ProtoMedia.UploadMemoryFileRequest request,
         ServerCallContext context
