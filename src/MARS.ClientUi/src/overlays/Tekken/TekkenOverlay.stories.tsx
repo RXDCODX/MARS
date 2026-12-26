@@ -242,11 +242,11 @@ export const Default: Story = {
     expect(text(canvasElement, "tekken-rank-current-name")).toBe(
       "God of Destruction V"
     );
-    expect(text(canvasElement, "tekken-rank-current-bound")).toBe("374 999");
+    expect(text(canvasElement, "tekken-rank-current-bound")).toBe("355 000");
     expect(text(canvasElement, "tekken-rank-next-name")).toBe(
       "God of Destruction VI"
     );
-    expect(text(canvasElement, "tekken-rank-next-bound")).toBe("399 999");
+    expect(text(canvasElement, "tekken-rank-next-bound")).toBe("375 000");
     expect(attr(canvasElement, "tekken-rank-current-icon", "src")).toContain(
       "hakaishin05"
     );
@@ -303,11 +303,11 @@ export const TekkenGodSupreme: Story = {
     expect(text(canvasElement, "tekken-rank-current-name")).toBe(
       "Tekken God Supreme"
     );
-    expect(text(canvasElement, "tekken-rank-current-bound")).toBe("252 999");
+    expect(text(canvasElement, "tekken-rank-current-bound")).toBe("237 000");
     expect(text(canvasElement, "tekken-rank-next-name")).toBe(
       "God of Destruction"
     );
-    expect(text(canvasElement, "tekken-rank-next-bound")).toBe("274 999");
+    expect(text(canvasElement, "tekken-rank-next-bound")).toBe("253 000");
     expect(
       canvasElement.querySelector('[data-testid="tekken-rank-bar"]')
     ).not.toBeNull();

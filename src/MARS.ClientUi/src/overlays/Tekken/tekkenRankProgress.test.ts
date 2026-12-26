@@ -175,7 +175,7 @@ describe("resolveTekkenRank", () => {
 });
 
 describe("buildTekkenRankProgress", () => {
-  it("считает прогресс GoD V 356 305 и верхние границы текущего и следующего ранга", () => {
+  it("считает прогресс GoD V 356 305 и пороги входа текущего и следующего ранга", () => {
     const view = buildTekkenRankProgress(dataWith());
 
     expect(view).toMatchObject({
@@ -183,9 +183,9 @@ describe("buildTekkenRankProgress", () => {
       formattedPoints: "356 305",
       rankId: 34,
       rankName: "God of Destruction V",
-      currentBoundLabel: "374 999",
+      currentBoundLabel: "355 000",
       nextRankName: "God of Destruction VI",
-      nextBoundLabel: "399 999",
+      nextBoundLabel: "375 000",
       showBar: true,
       showMarker: true,
       isMax: false,
@@ -209,10 +209,27 @@ describe("buildTekkenRankProgress", () => {
       })
     );
 
-    expect(view.currentBoundLabel).toBe("252 999");
+    expect(view.currentBoundLabel).toBe("237 000");
     expect(view.nextRankName).toBe("God of Destruction");
-    expect(view.nextBoundLabel).toBe("274 999");
+    expect(view.nextBoundLabel).toBe("253 000");
     expect(view.progressPercent).toBeCloseTo(expected, 6);
+  });
+
+  it("показывает порог входа GoD ∞ под следующим рангом для GoD VII", () => {
+    const view = buildTekkenRankProgress(
+      dataWith({
+        rank: 36,
+        rankName: "God of Destruction VII",
+        points: 415_000,
+        targetRank: 36,
+        targetRankName: "God of Destruction VII",
+        targetPoints: 415_000,
+      })
+    );
+
+    expect(view.currentBoundLabel).toBe("400 000");
+    expect(view.nextRankName).toBe("God of Destruction ∞");
+    expect(view.nextBoundLabel).toBe("430 000");
   });
 
   it("ограничивает прогресс диапазоном 0–100%", () => {
