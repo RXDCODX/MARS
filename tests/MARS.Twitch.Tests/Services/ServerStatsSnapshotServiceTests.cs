@@ -1,5 +1,7 @@
 using MARS.Platform.Infrastructure.Grpc;
+using MARS.Platform.Infrastructure.Grpc.Tts;
 using MARS.Platform.Infrastructure.Http;
+using MARS.Twitch.Application.Models;
 using MARS.Twitch.Infrastructure.Services.Connection;
 using MARS.Twitch.Infrastructure.Services.EventSub;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
@@ -48,6 +50,75 @@ public sealed class ServerStatsSnapshotServiceTests
         );
 
         Assert.Null(service.Current);
+    }
+
+    [Fact]
+    public async Task RefreshMapsChatLivenessDiagnostics()
+    {
+        using var factory = new TwitchTestDbContextFactory();
+        var tokenService = TwitchTokenServiceStub.Create(factory);
+        var eventSub = new Mock<EventSubService>(
+            Mock.Of<ITwitchAPI>(),
+            NullLogger<EventSubService>.Instance,
+            tokenService,
+            Mock.Of<IHostApplicationLifetime>(),
+            OfflineEventSub.Create()
+        );
+        var anniversary = new Mock<WeddingAnniversaryService>(
+            factory,
+            Mock.Of<IMarsGrpcClient>(),
+            NullLogger<WeddingAnniversaryService>.Instance
+        );
+        anniversary
+            .Setup(service => service.GetNearestAnniversaryAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((NearestAnniversaryDto?)null);
+        var audioController = new Mock<IAudioControllerClient>();
+        audioController
+            .Setup(client => client.CheckHealthAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var tts = new Mock<ITtsApi>();
+        tts.Setup(client => client.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new TtsStatus(FilterEnabled: false, ConnectedClients: 0));
+        var grpc = new Mock<IMarsGrpcClient>();
+        grpc.SetupGet(client => client.Tts).Returns(tts.Object);
+        var discord = new Mock<IDiscordStatusClient>();
+        discord
+            .Setup(client => client.GetStatusAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DiscordStatus?)null);
+        var at = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var liveness = new Mock<ITwitchChatLivenessState>();
+        liveness
+            .SetupGet(state => state.Snapshot)
+            .Returns(
+                new TwitchChatLivenessSnapshot
+                {
+                    LastProbeAtUtc = at.AddSeconds(2),
+                    LastProbeSucceeded = false,
+                    LastProbeError = "msg_ratelimit: slow down",
+                    LastProbeLatencyMs = 42,
+                    LastPingAtUtc = at,
+                }
+            );
+        var service = new ServerStatsSnapshotService(
+            eventSub.Object,
+            Mock.Of<ITwitchConnectionState>(),
+            anniversary.Object,
+            Mock.Of<IPuntoSwitcherService>(),
+            audioController.Object,
+            grpc.Object,
+            discord.Object,
+            tokenService,
+            NullLogger<ServerStatsSnapshotService>.Instance,
+            liveness.Object
+        );
+
+        var snapshot = await service.RefreshAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(at.AddSeconds(2), snapshot.TwitchChatLastProbeAtUtc);
+        Assert.False(snapshot.TwitchChatLastProbeSucceeded);
+        Assert.Equal("msg_ratelimit: slow down", snapshot.TwitchChatLastProbeError);
+        Assert.Equal(42, snapshot.TwitchChatLastProbeLatencyMs);
+        Assert.Equal(at, snapshot.TwitchChatLastPingAtUtc);
     }
 
     [Theory]

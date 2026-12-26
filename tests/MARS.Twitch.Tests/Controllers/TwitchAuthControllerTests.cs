@@ -4,6 +4,7 @@ using MARS.Shared.Kernel;
 using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Api.Controllers;
 using MARS.Twitch.Application.Configuration;
+using MARS.Twitch.Application.Models;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Services;
@@ -139,6 +140,39 @@ public class TwitchAuthControllerTests
     }
 
     [Fact]
+    public async Task GetStatusMapsChatLivenessDiagnostics()
+    {
+        var at = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
+        var liveness = new TwitchChatLivenessState();
+        liveness.RecordPing(at);
+        liveness.RecordProbe(at.AddSeconds(1), succeeded: true, error: null, latencyMs: 123);
+        var connectionState = new Mock<ITwitchConnectionState>();
+        connectionState.SetupGet(state => state.IsConnected).Returns(true);
+        connectionState.SetupGet(state => state.ActiveChatAccount).Returns("bot");
+        var controller = CreateController(
+            withAddress: true,
+            withExchange: false,
+            connectionState: connectionState.Object,
+            livenessState: liveness
+        );
+
+        var action = await controller.GetStatus();
+
+        var payload = Assert.IsType<OperationResult<TwitchAuthStatusResponse>>(
+            Assert.IsType<OkObjectResult>(action.Result).Value
+        );
+        Assert.True(payload.Success);
+        var status = payload.Result!;
+        Assert.True(status.IsChatConnected);
+        Assert.Equal("bot", status.ActiveChatAccount);
+        Assert.Equal(at.AddSeconds(1), status.LastChatProbeAtUtc);
+        Assert.True(status.LastChatProbeSucceeded);
+        Assert.Null(status.LastChatProbeError);
+        Assert.Equal(123, status.LastChatProbeLatencyMs);
+        Assert.Equal(at, status.LastChatPingAtUtc);
+    }
+
+    [Fact]
     public async Task AuthorizeUrl_использует_общий_набор_прав()
     {
         var controller = CreateController(withAddress: true, withExchange: false);
@@ -171,7 +205,12 @@ public class TwitchAuthControllerTests
         return (redirect, actionResult.Result!);
     }
 
-    private TwitchAuthController CreateController(bool withAddress, bool withExchange)
+    private TwitchAuthController CreateController(
+        bool withAddress,
+        bool withExchange,
+        ITwitchConnectionState? connectionState = null,
+        ITwitchChatLivenessState? livenessState = null
+    )
     {
         var features = new FeatureCollection();
 
@@ -193,10 +232,11 @@ public class TwitchAuthControllerTests
                     Options.Create(new TwitchConfiguration { AuthRedirectUri = string.Empty }),
                     server.Object
                 ),
-                null,
+                connectionState,
                 null,
                 _businessActivity.Object,
-                NullLogger<TwitchAuthController>.Instance
+                NullLogger<TwitchAuthController>.Instance,
+                livenessState
             )
             : new TwitchAuthController(
                 TwitchTokenServiceStub.Create(new TwitchTestDbContextFactory()),
@@ -205,10 +245,11 @@ public class TwitchAuthControllerTests
                     Options.Create(new TwitchConfiguration { AuthRedirectUri = string.Empty }),
                     server.Object
                 ),
-                null,
+                connectionState,
                 null,
                 _businessActivity.Object,
-                NullLogger<TwitchAuthController>.Instance
+                NullLogger<TwitchAuthController>.Instance,
+                livenessState
             );
 
         return controller;
@@ -232,7 +273,8 @@ public class TwitchAuthControllerTests
             ITwitchConnectionState? twitchConnectionState,
             EventSubService? eventSubService,
             IBusinessActivityLogger businessActivity,
-            ILogger<TwitchAuthController> logger
+            ILogger<TwitchAuthController> logger,
+            ITwitchChatLivenessState? chatLivenessState = null
         )
             : base(
                 tokenService,
@@ -241,7 +283,8 @@ public class TwitchAuthControllerTests
                 twitchConnectionState,
                 eventSubService,
                 businessActivity,
-                logger
+                logger,
+                chatLivenessState
             ) { }
 
         protected override Task<(
