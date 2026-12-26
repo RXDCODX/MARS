@@ -168,6 +168,20 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#FF6B6B",
       "displayName": "Pyro",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "Pyro",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "80000",
+          "userLogin": "pyro",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -181,6 +195,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#FF6B6B",
       "displayName": "Pyro",
+      "user": {
+        "chatColor": "#FF6B6B",
+        "displayName": "Pyro",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "80000",
+        "userLogin": "pyro",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -197,6 +220,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Pyro",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "80000",
+          "userLogin": "pyro",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -214,6 +246,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Pyro",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "80000",
+          "userLogin": "pyro",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -672,6 +713,20 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#4ECDC4",
       "displayName": "MikuFan",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "MikuFan",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#4ECDC4",
+          "displayName": "MikuFan",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "250000",
+          "userLogin": "mikufan",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -685,6 +740,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#4ECDC4",
       "displayName": "MikuFan",
+      "user": {
+        "chatColor": "#4ECDC4",
+        "displayName": "MikuFan",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "250000",
+        "userLogin": "mikufan",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -701,6 +765,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "MikuFan",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#4ECDC4",
+          "displayName": "MikuFan",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "250000",
+          "userLogin": "mikufan",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -718,6 +791,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "MikuFan",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#4ECDC4",
+          "displayName": "MikuFan",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "250000",
+          "userLogin": "mikufan",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -1176,6 +1258,20 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#FFD93D",
       "displayName": "WaifuLover",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "WaifuLover",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FFD93D",
+          "displayName": "WaifuLover",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "420000",
+          "userLogin": "waifulover",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -1189,6 +1285,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#FFD93D",
       "displayName": "WaifuLover",
+      "user": {
+        "chatColor": "#FFD93D",
+        "displayName": "WaifuLover",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "420000",
+        "userLogin": "waifulover",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -1205,6 +1310,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "WaifuLover",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FFD93D",
+          "displayName": "WaifuLover",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "420000",
+          "userLogin": "waifulover",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -1222,6 +1336,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "WaifuLover",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FFD93D",
+          "displayName": "WaifuLover",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "420000",
+          "userLogin": "waifulover",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -1680,6 +1803,20 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#6C5CE7",
       "displayName": "Streamer",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "Streamer",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#6C5CE7",
+          "displayName": "Streamer",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "580000",
+          "userLogin": "streamer",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -1693,6 +1830,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#6C5CE7",
       "displayName": "Streamer",
+      "user": {
+        "chatColor": "#6C5CE7",
+        "displayName": "Streamer",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "580000",
+        "userLogin": "streamer",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -1709,6 +1855,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Streamer",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#6C5CE7",
+          "displayName": "Streamer",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "580000",
+          "userLogin": "streamer",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -1726,6 +1881,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Streamer",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#6C5CE7",
+          "displayName": "Streamer",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "580000",
+          "userLogin": "streamer",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -2184,6 +2348,20 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#00B894",
       "displayName": "ChatUser",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "ChatUser",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#00B894",
+          "displayName": "ChatUser",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "750000",
+          "userLogin": "chatuser",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -2197,6 +2375,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#00B894",
       "displayName": "ChatUser",
+      "user": {
+        "chatColor": "#00B894",
+        "displayName": "ChatUser",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "750000",
+        "userLogin": "chatuser",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -2213,6 +2400,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "ChatUser",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#00B894",
+          "displayName": "ChatUser",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "750000",
+          "userLogin": "chatuser",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -2230,6 +2426,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "ChatUser",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#00B894",
+          "displayName": "ChatUser",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "750000",
+          "userLogin": "chatuser",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -2688,6 +2893,20 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#0984E3",
       "displayName": "TestUser",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "TestUser",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#0984E3",
+          "displayName": "TestUser",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "920000",
+          "userLogin": "testuser",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -2701,6 +2920,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
     {
       "color": "#0984E3",
       "displayName": "TestUser",
+      "user": {
+        "chatColor": "#0984E3",
+        "displayName": "TestUser",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "920000",
+        "userLogin": "testuser",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -2717,6 +2945,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "TestUser",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#0984E3",
+          "displayName": "TestUser",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "920000",
+          "userLogin": "testuser",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -2734,6 +2971,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "TestUser",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#0984E3",
+          "displayName": "TestUser",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "920000",
+          "userLogin": "testuser",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -3218,6 +3464,20 @@ exports[`OverlayTestPanel templates > снимок метаданных и paylo
     "payload": {
       "color": "#FF6B6B",
       "displayName": "Pyro",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "Pyro",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "100000",
+          "userLogin": "pyro",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -3239,6 +3499,15 @@ exports[`OverlayTestPanel templates > снимок метаданных и paylo
     "payload": {
       "color": "#FF6B6B",
       "displayName": "Pyro",
+      "user": {
+        "chatColor": "#FF6B6B",
+        "displayName": "Pyro",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "100000",
+        "userLogin": "pyro",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -3263,6 +3532,15 @@ exports[`OverlayTestPanel templates > снимок метаданных и paylo
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Pyro",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "100000",
+          "userLogin": "pyro",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -3288,6 +3566,15 @@ exports[`OverlayTestPanel templates > снимок метаданных и paylo
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Pyro",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "100000",
+          "userLogin": "pyro",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -3951,6 +4238,20 @@ exports[`OverlayTestPanel templates > снимок свежего импорта
     "payload": {
       "color": "#FF6B6B",
       "displayName": "Pyro",
+      "husband": {
+        "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "displayName": "Pyro",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "100000",
+          "userLogin": "pyro",
+        },
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -3972,6 +4273,15 @@ exports[`OverlayTestPanel templates > снимок свежего импорта
     "payload": {
       "color": "#FF6B6B",
       "displayName": "Pyro",
+      "user": {
+        "chatColor": "#FF6B6B",
+        "displayName": "Pyro",
+        "id": "00000000-0000-4000-8000-000000000000",
+        "isOnline": true,
+        "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+        "twitchId": "100000",
+        "userLogin": "pyro",
+      },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
         "imageUrl": "https://placekitten.com/300/400",
@@ -3996,6 +4306,15 @@ exports[`OverlayTestPanel templates > снимок свежего импорта
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Pyro",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "100000",
+          "userLogin": "pyro",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",
@@ -4021,6 +4340,15 @@ exports[`OverlayTestPanel templates > снимок свежего импорта
         "avatarUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
         "displayName": "Pyro",
         "id": "00000000-0000-4000-8000-000000000000",
+        "twitchUser": {
+          "chatColor": "#FF6B6B",
+          "displayName": "Pyro",
+          "id": "00000000-0000-4000-8000-000000000000",
+          "isOnline": true,
+          "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
+          "twitchId": "100000",
+          "userLogin": "pyro",
+        },
       },
       "waifu": {
         "id": "00000000-0000-4000-8000-000000000000",

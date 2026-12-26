@@ -5,10 +5,7 @@ import type { FrogAlertProps } from "@/overlays/FrogAlerts/helper";
 import type { FumoAlertProps } from "@/overlays/FumoAlerts/helper";
 import type { MikuAlertProps } from "@/overlays/MikuAlerts/helper";
 import type { WaifuAlertProps } from "@/overlays/WaifuAlerts/helper";
-import type {
-  HubAdapter,
-  HubStatus,
-} from "@/shared/api/realtime/hubAdapter";
+import type { HubAdapter, HubStatus } from "@/shared/api/realtime/hubAdapter";
 import {
   buildOverlayBusHandlers,
   subscribeToOverlayEvent,
@@ -206,13 +203,15 @@ export const useOverlayHubStore = create<
       };
 
       const handleAddNewWaifu = (payload: unknown) => {
-        const { waifu, displayName } = unpackWaifuRoll(payload);
+        const { waifu, displayName, color, user } = unpackWaifuRoll(payload);
         const marked = { ...(waifu as object), isAdded: true };
 
         applyQueue<WaifuAlertProps>("waifu", {
           ...enqueue(readQueue<WaifuAlertProps>("waifu"), {
             waifu: marked,
             displayName,
+            color: color || undefined,
+            waifuHusband: user ? ({ twitchUser: user } as never) : undefined,
           } as WaifuAlertProps),
         });
       };
