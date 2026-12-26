@@ -343,7 +343,7 @@ describe("MediaCookieHealthPanel", () => {
     });
 
     expect(screen.getByText("Не виден")).toBeTruthy();
-    expect(screen.getByText("Версия загрузчика не сообщается.")).toBeTruthy();
+    expect(screen.getByText("Версия userscript не сообщается.")).toBeTruthy();
     expect(
       screen.getByText("Синхронизаций из userscript ещё не было.")
     ).toBeTruthy();

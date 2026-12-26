@@ -245,7 +245,11 @@ describe("MediaCookieUserscriptSection", () => {
     expect(
       await within(editorCard()).findByText("Userscript сохранён")
     ).toBeTruthy();
-    expect(within(editorCard()).getByText(/Создана ревизия 3/)).toBeTruthy();
+    expect(
+      within(editorCard()).getByText(
+        "Создана ревизия 3. Обновите userscript в Tampermonkey/Violentmonkey, чтобы применить изменения."
+      )
+    ).toBeTruthy();
     expect(
       within(editorCard()).getByTestId("media-cookie-userscript-dirty")
     ).toHaveTextContent("Изменений нет");
