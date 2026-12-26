@@ -91,6 +91,11 @@ const stats = {
   isBotTokenValid: true,
   activeChatAccount: "bot",
   isChatFallback: false,
+  twitchChatLastProbeAtUtc: "2026-12-09T00:00:00Z",
+  twitchChatLastProbeSucceeded: true,
+  twitchChatLastProbeError: undefined,
+  twitchChatLastProbeLatencyMs: 42,
+  twitchChatLastPingAtUtc: "2026-12-09T00:00:00Z",
   isAudioControllerConnected: true,
   isTtsServiceAvailable: true,
   isTtsConnected: false,
@@ -230,6 +235,94 @@ describe("WelcomePage", () => {
     expect(screen.getByTestId("stat-twitch-chat")).toHaveTextContent(
       "Бот не авторизован или токен недействителен — чат работает под владельцем"
     );
+    expect(screen.getByTestId("stat-twitch-chat")).toHaveTextContent(
+      "Зонд: не выполняется (fallback владельца)"
+    );
+    expect(screen.getByTestId("stat-twitch-chat")).toHaveTextContent("PING:");
+    expect(screen.getByTestId("stat-twitch-chat")).not.toHaveTextContent("OK");
+    expect(screen.getByTestId("stat-twitch-chat")).not.toHaveTextContent(
+      "42 мс"
+    );
+  });
+
+  it("показывает успешный зонд Twitch Chat с задержкой и PING", async () => {
+    const now = new Date().toISOString();
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      twitchChatLastProbeAtUtc: now,
+      twitchChatLastProbeSucceeded: true,
+      twitchChatLastProbeLatencyMs: 42,
+      twitchChatLastPingAtUtc: now,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-twitch-chat");
+    expect(card).toHaveTextContent("Зонд:");
+    expect(card).toHaveTextContent("OK");
+    expect(card).toHaveTextContent("42 мс");
+    expect(card).toHaveTextContent("PING:");
+    expect(card).toHaveTextContent("назад");
+    expect(card).not.toHaveTextContent("Зонд: —");
+  });
+
+  it("показывает ошибку зонда Twitch Chat и обрезает длинный текст", async () => {
+    const longError = `401 Unauthorized: ${"x".repeat(120)}`;
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      twitchChatLastProbeAtUtc: new Date().toISOString(),
+      twitchChatLastProbeSucceeded: false,
+      twitchChatLastProbeError: longError,
+      twitchChatLastProbeLatencyMs: 120,
+      twitchChatLastPingAtUtc: undefined,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-twitch-chat");
+    expect(card).toHaveTextContent("Зонд:");
+    expect(card).toHaveTextContent("Ошибка: 401 Unauthorized");
+    expect(card).toHaveTextContent("…");
+    expect(card).not.toHaveTextContent("x".repeat(100));
+    expect(card).not.toHaveTextContent("OK");
+    expect(card).not.toHaveTextContent("120 мс");
+    expect(card).toHaveTextContent("PING: —");
+  });
+
+  it("показывает заглушку при ошибке зонда Twitch Chat без текста", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      twitchChatLastProbeSucceeded: false,
+      twitchChatLastProbeError: undefined,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-twitch-chat");
+    expect(card).toHaveTextContent("Ошибка: неизвестная ошибка");
+    expect(card).not.toHaveTextContent("null");
+  });
+
+  it("показывает отсутствие данных зонда и PING Twitch Chat", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      twitchChatLastProbeAtUtc: undefined,
+      twitchChatLastProbeSucceeded: undefined,
+      twitchChatLastProbeError: undefined,
+      twitchChatLastProbeLatencyMs: undefined,
+      twitchChatLastPingAtUtc: undefined,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-twitch-chat");
+    expect(card).toHaveTextContent("Зонд: —");
+    expect(card).toHaveTextContent("PING: —");
+    expect(card).not.toHaveTextContent("OK");
   });
 
   it("links service tiles to the Grafana dashboard", async () => {
