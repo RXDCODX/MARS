@@ -96,7 +96,7 @@ public sealed class MediaStorageGrpcService(
                 );
             }
 
-            if (!Guid.TryParse(binding.TwitchGuid, out var guid))
+            if (!Guid.TryParse(binding.TwitchGuid, out var guid) || guid == Guid.Empty)
             {
                 throw new RpcException(
                     new Status(
