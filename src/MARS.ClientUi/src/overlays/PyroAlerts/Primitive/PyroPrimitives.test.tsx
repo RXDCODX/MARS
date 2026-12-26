@@ -727,6 +727,104 @@ describe("PyroAlerts Video", () => {
     expect(playMock).toHaveBeenCalled();
   });
 
+  it("в пропорциональном режиме вписывает видео в границы без искажения", async () => {
+    const media = makeMedia({ duration: 10 });
+    const { container } = render(
+      <Video MediaInfo={media} callback={vi.fn()} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    Object.defineProperties(video, {
+      videoWidth: { value: 640, configurable: true },
+      videoHeight: { value: 480, configurable: true },
+    });
+
+    fireEvent.loadedMetadata(video);
+
+    const wrapper = screen.getByTestId("pyro-alert-video") as HTMLElement;
+    await waitFor(() => expect(wrapper.style.width).not.toBe(""));
+
+    const width = Number(wrapper.style.width.replace("px", ""));
+    const height = Number(wrapper.style.height.replace("px", ""));
+    expect(height).toBeCloseTo(200, 5);
+    expect(width).toBeCloseTo((640 / 480) * 200, 5);
+    expect(width).toBeLessThanOrEqual(300);
+    expect(wrapper.style.maxWidth).toBe("none");
+    expect(wrapper.style.maxHeight).toBe("none");
+    expect(video.style.objectFit).toBe("contain");
+  });
+
+  it("в пропорциональном режиме увеличивает маленькое видео до границ", async () => {
+    const media = makeMedia({ duration: 10 });
+    media.mediaInfo.positionInfo.width = 960;
+    media.mediaInfo.positionInfo.height = 540;
+    const { container } = render(
+      <Video MediaInfo={media} callback={vi.fn()} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    Object.defineProperties(video, {
+      videoWidth: { value: 400, configurable: true },
+      videoHeight: { value: 400, configurable: true },
+    });
+
+    fireEvent.loadedMetadata(video);
+
+    const wrapper = screen.getByTestId("pyro-alert-video") as HTMLElement;
+    await waitFor(() => expect(wrapper.style.width).toBe("540px"));
+    expect(wrapper.style.height).toBe("540px");
+    expect(video.style.objectFit).toBe("contain");
+  });
+
+  it("без пропорций растягивает видео по точным width×height", async () => {
+    const media = makeMedia({ duration: 10 });
+    (media.mediaInfo.positionInfo as { isProportion: boolean }).isProportion =
+      false;
+    media.mediaInfo.positionInfo.width = 960;
+    media.mediaInfo.positionInfo.height = 540;
+    const { container } = render(
+      <Video MediaInfo={media} callback={vi.fn()} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    Object.defineProperties(video, {
+      videoWidth: { value: 640, configurable: true },
+      videoHeight: { value: 640, configurable: true },
+    });
+
+    fireEvent.loadedMetadata(video);
+
+    const wrapper = screen.getByTestId("pyro-alert-video") as HTMLElement;
+    await waitFor(() => expect(wrapper.style.width).toBe("960px"));
+    expect(wrapper.style.height).toBe("540px");
+    expect(wrapper.style.maxWidth).toBe("none");
+    expect(wrapper.style.maxHeight).toBe("none");
+    expect(video.style.objectFit).toBe("fill");
+  });
+
+  it("оригинальный размер игнорирует непропорциональный режим", async () => {
+    const media = makeMedia({ duration: 10 });
+    (
+      media.mediaInfo.positionInfo as { isUseOriginalWidthAndHeight: boolean }
+    ).isUseOriginalWidthAndHeight = true;
+    (media.mediaInfo.positionInfo as { isProportion: boolean }).isProportion =
+      false;
+    const { container } = render(
+      <Video MediaInfo={media} callback={vi.fn()} />
+    );
+    const video = container.querySelector("video") as HTMLVideoElement;
+    Object.defineProperties(video, {
+      videoWidth: { value: 640, configurable: true },
+      videoHeight: { value: 480, configurable: true },
+    });
+
+    fireEvent.loadedMetadata(video);
+
+    const wrapper = screen.getByTestId("pyro-alert-video") as HTMLElement;
+    await waitFor(() => expect(wrapper.style.width).toBe("640px"));
+    expect(wrapper.style.height).toBe("480px");
+    expect(wrapper.style.maxWidth).toBe("none");
+    expect(wrapper.style.maxHeight).toBe("none");
+    expect(video.style.objectFit).toBe("contain");
+  });
+
   it("backup-таймер duration+200ms зовёт callback, когда прогресс у конца", () => {
     vi.useFakeTimers();
     const callback = vi.fn();
