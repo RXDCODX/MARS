@@ -25,4 +25,9 @@ public interface IAlertService
     );
 
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    Task<int> BindTwitchGuidsByCostAsync(
+        IReadOnlyDictionary<int, Guid> bindings,
+        CancellationToken cancellationToken = default
+    );
 }

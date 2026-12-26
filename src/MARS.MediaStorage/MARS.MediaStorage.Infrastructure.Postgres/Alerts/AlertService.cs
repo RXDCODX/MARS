@@ -259,6 +259,47 @@ public sealed class AlertService(
         return true;
     }
 
+    public async Task<int> BindTwitchGuidsByCostAsync(
+        IReadOnlyDictionary<int, Guid> bindings,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (bindings.Count == 0)
+        {
+            return 0;
+        }
+
+        var costs = bindings.Keys.ToArray();
+
+        await using var dbContext = await factory.CreateDbContextAsync(cancellationToken);
+
+        var alerts = await dbContext
+            .Alerts.Where(a => costs.Contains(a.MetaInfo.TwitchPointsCost))
+            .ToListAsync(cancellationToken);
+
+        var updated = 0;
+        foreach (var alert in alerts)
+        {
+            if (
+                bindings.TryGetValue(alert.MetaInfo.TwitchPointsCost, out var guid)
+                && alert.MetaInfo.TwitchGuid != guid
+            )
+            {
+                // Идемпотентная перезапись устаревшего GUID: награду в Twitch
+                // могли пересоздать с тем же номиналом, и старый ID больше не валиден.
+                alert.MetaInfo.TwitchGuid = guid;
+                updated++;
+            }
+        }
+
+        if (updated > 0)
+        {
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return updated;
+    }
+
     /// <summary>
     /// Транскодирует загруженный файл в играбельный формат и при необходимости
     /// синхронизирует dev-копию. Ошибки подготовки не должны ронять создание

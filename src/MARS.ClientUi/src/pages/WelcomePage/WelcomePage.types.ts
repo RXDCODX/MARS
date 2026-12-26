@@ -17,6 +17,11 @@ export interface ServerStats {
   isBotTokenValid: boolean;
   activeChatAccount?: string | null;
   isChatFallback: boolean;
+  twitchChatLastProbeAtUtc?: string | null;
+  twitchChatLastProbeSucceeded?: boolean | null;
+  twitchChatLastProbeError?: string | null;
+  twitchChatLastProbeLatencyMs?: number | null;
+  twitchChatLastPingAtUtc?: string | null;
   isAudioControllerConnected: boolean;
   isTtsServiceAvailable: boolean;
   isTtsConnected: boolean;

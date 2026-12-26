@@ -64,6 +64,35 @@ internal sealed class MediaStorageApi(GrpcClientFactory clientFactory) : IMediaS
         return response.Alerts.Select(ToModel).ToList();
     }
 
+    public async Task<int> SyncTwitchRewardBindingsAsync(
+        IReadOnlyDictionary<int, Guid> bindings,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await clientFactory
+            .CreateClient<global::MARS.Shared.Contracts.MediaStorage.MediaStorageService.MediaStorageServiceClient>(
+                "MediaStorage"
+            )
+            .SyncTwitchRewardBindingsAsync(
+                new ProtoMedia.SyncTwitchRewardBindingsRequest
+                {
+                    Bindings =
+                    {
+                        bindings
+                            .OrderBy(x => x.Key)
+                            .Select(x => new ProtoMedia.TwitchRewardBinding
+                            {
+                                PointsCost = x.Key,
+                                TwitchGuid = x.Value.ToString(),
+                            }),
+                    },
+                },
+                cancellationToken: cancellationToken
+            );
+
+        return response.Updated;
+    }
+
     public async Task<string?> UploadMemoryFileAsync(
         string fileName,
         byte[] content,

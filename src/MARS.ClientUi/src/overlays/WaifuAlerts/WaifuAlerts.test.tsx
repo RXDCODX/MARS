@@ -279,6 +279,34 @@ describe("WaifuAlerts result screen", () => {
     }
   });
 
+  it("renders viewer avatar, name and mention from roll message with husband.twitchUser", async () => {
+    const base = createMessage() as unknown as Record<string, unknown>;
+    const message = {
+      ...base,
+      waifuHusband: {
+        twitchUser: {
+          displayName: "Viewer",
+          profileImageUrl: "https://cdn.example/avatar.png",
+          chatColor: "#ff8800",
+        },
+      },
+    } as never;
+    useOverlayHubStore.setState({ currentMessage: message });
+
+    render(createElement(WaifuAlerts));
+
+    await act(async () => {
+      screen.getByTestId("mock-roulette-complete").click();
+    });
+    await flushMicrotasks();
+
+    const avatar = screen.getByTestId("waifu-alert-avatar");
+    expect(avatar).toHaveAttribute("src", "https://cdn.example/avatar.png");
+    expect(screen.getByTestId("waifu-alert-text")).toHaveTextContent("VIEWER");
+    expect(sendMock).toHaveBeenCalledTimes(1);
+    expect(sendMock.mock.calls[0]?.[0]).toMatch(/^@Viewer,/);
+  });
+
   it("mutes on canPlayThrough and unmutes+dequeues on ended for a merged waifu", async () => {
     const invokeMock = vi.fn(() => Promise.reject(new Error("no hub method")));
     useOverlayHubStore.setState({ invoke: invokeMock } as never);

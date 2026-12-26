@@ -7,11 +7,12 @@
  * `displayName`. Читать proto-имена — значит получать пустую строку, и читатель
  * не поймёт почему: свойство на месте, значение не то.
  *
- * Состав веток соответствует `telegramus.proto`:
+ * Состав веток:
  *
- * - `WaifuRollEvent` и `AddNewWaifuEvent`: `waifu`, `displayName`, `color`;
- * - `ShowCurrentWifeEvent` и `MergeWaifuEvent`: `waifu`, `husband`, `avatar`,
- *   `color`.
+ * - `WaifuRollEvent`: `waifu`, `husband` (данные зрителя в `husband.twitchUser`);
+ * - `AddNewWaifuEvent`: `waifu`, `user`, `displayName`, `color`;
+ * - `ShowCurrentWifeEvent` и `MergeWaifuEvent`: `waifu`, `husband`
+ *   (`husband.twitchUser`).
  *
  * Раньше распаковка ждала `host` и `twitchUser`, которых в протоколе нет
  * вовсе: имя зрителя бралось как `host?.twitchUser?.displayName`, то есть всегда
@@ -29,16 +30,25 @@ export interface WaifuInfoWire {
   source?: string;
 }
 
+/** `TwitchUser` на проводе в вайфу-событиях. */
+export interface TwitchUserWire {
+  displayName?: string;
+  profileImageUrl?: string;
+  chatColor?: string;
+}
+
 /** `HusbandInfo` на проводе. */
 export interface HusbandInfoWire {
   id?: string;
   displayName?: string;
   avatarUrl?: string;
+  twitchUser?: TwitchUserWire | null;
 }
 
 export interface WaifuRollUnpacked {
   waifu: WaifuInfoWire | null;
   husband: HusbandInfoWire | null;
+  user: TwitchUserWire | null;
   displayName: string;
   color: string;
 }
@@ -57,6 +67,15 @@ const asRecord = (payload: unknown): Record<string, unknown> =>
 const asString = (value: unknown): string =>
   typeof value === "string" ? value : "";
 
+const firstNonEmpty = (...values: unknown[]): string => {
+  for (const value of values) {
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value;
+    }
+  }
+  return "";
+};
+
 /** Распаковка ветки, где зритель назван по имени. */
 export function unpackWaifuRoll(payload: unknown): WaifuRollUnpacked {
   const branch = asRecord(payload);
@@ -68,8 +87,15 @@ export function unpackWaifuRoll(payload: unknown): WaifuRollUnpacked {
       : {};
   const twitchUser = husbandRecord.twitchUser;
   const twitchUserRecord =
-    twitchUser !== null && typeof twitchUser === "object" && !Array.isArray(twitchUser)
+    twitchUser !== null &&
+    typeof twitchUser === "object" &&
+    !Array.isArray(twitchUser)
       ? (twitchUser as Record<string, unknown>)
+      : {};
+  const user = branch.user;
+  const userRecord =
+    user !== null && typeof user === "object" && !Array.isArray(user)
+      ? (user as Record<string, unknown>)
       : {};
 
   return {
@@ -81,10 +107,22 @@ export function unpackWaifuRoll(payload: unknown): WaifuRollUnpacked {
       husband !== null && typeof husband === "object" && !Array.isArray(husband)
         ? (husband as HusbandInfoWire)
         : null,
-    // AddNewWaifuEvent несёт displayName/color наверху; WaifuRollEvent — под
-    // husband.twitchUser. Берём первое непустое, чтобы оба сценария работали.
-    displayName: asString(branch.displayName ?? twitchUserRecord.displayName),
-    color: asString(branch.color ?? twitchUserRecord.chatColor),
+    user:
+      user !== null && typeof user === "object" && !Array.isArray(user)
+        ? (user as TwitchUserWire)
+        : null,
+    // AddNewWaifuEvent несёт displayName/color наверху и user; WaifuRollEvent —
+    // под husband.twitchUser. Берём первое непустое, чтобы оба сценария работали.
+    displayName: firstNonEmpty(
+      branch.displayName,
+      twitchUserRecord.displayName,
+      userRecord.displayName
+    ),
+    color: firstNonEmpty(
+      branch.color,
+      twitchUserRecord.chatColor,
+      userRecord.chatColor
+    ),
   };
 }
 

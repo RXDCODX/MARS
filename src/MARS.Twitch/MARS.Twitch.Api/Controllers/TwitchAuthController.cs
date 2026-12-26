@@ -22,7 +22,8 @@ public class TwitchAuthController(
     ITwitchConnectionState? twitchConnectionState = null,
     EventSubService? eventSubService = null,
     IBusinessActivityLogger? businessActivity = null,
-    ILogger<TwitchAuthController>? logger = null
+    ILogger<TwitchAuthController>? logger = null,
+    ITwitchChatLivenessState? chatLivenessState = null
 ) : ControllerBase
 {
     /// <summary>
@@ -282,6 +283,7 @@ public class TwitchAuthController(
                 TwitchAccountKind.Bot,
                 CancellationToken.None
             );
+            var chatLiveness = chatLivenessState?.Snapshot;
 
             var status = new TwitchAuthStatusResponse
             {
@@ -329,6 +331,11 @@ public class TwitchAuthController(
                 },
                 ActiveChatAccount = twitchConnectionState?.ActiveChatAccount,
                 IsChatFallback = twitchConnectionState?.IsChatFallback ?? false,
+                LastChatProbeAtUtc = chatLiveness?.LastProbeAtUtc,
+                LastChatProbeSucceeded = chatLiveness?.LastProbeSucceeded,
+                LastChatProbeError = chatLiveness?.LastProbeError,
+                LastChatProbeLatencyMs = chatLiveness?.LastProbeLatencyMs,
+                LastChatPingAtUtc = chatLiveness?.LastPingAtUtc,
             };
 
             return Ok(OperationResult<TwitchAuthStatusResponse>.Ok(status));

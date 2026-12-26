@@ -541,6 +541,23 @@
         "responses": { }
       }
     },
+    "/hubs/overlay/Prediction": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "prediction",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PredictionEvent"
+            }
+          }
+        ],
+        "responses": { }
+      }
+    },
     "/hubs/overlay/RandomMem": {
       "post": {
         "tags": [
@@ -2042,6 +2059,87 @@
               }
             ],
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PredictionEvent": {
+        "required": [
+          "id",
+          "outcomes",
+          "phase",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "locksAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "winningOutcomeId": {
+            "type": "string",
+            "nullable": true
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PredictionOutcomeEvent"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PredictionOutcomeEvent": {
+        "required": [
+          "channelPoints",
+          "color",
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "channelPoints": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "additionalProperties": false

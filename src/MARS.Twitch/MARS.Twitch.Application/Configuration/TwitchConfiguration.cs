@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using static MARS.Shared.Constants.Twitch.TwitchConfigurationConstants;
 
 namespace MARS.Twitch.Application.Configuration;
@@ -31,4 +32,26 @@ public class TwitchConfiguration
 #pragma warning restore CS8618
 
     public string TransportProtocol { get; set; } = "WebSocket";
+
+    /// <summary>
+    /// Канал, в котором активный бот-аккаунт проверяет доставку сообщений.
+    /// </summary>
+    /// <remarks>
+    /// По умолчанию <see cref="TwitchConstants.BotName"/>. Пустое значение
+    /// заменяется значением по умолчанию при чтении настройки.
+    /// </remarks>
+    public string ChatProbeChannel { get; set; } = TwitchConstants.BotName;
+
+    /// <summary>Интервал между активными проверками чата. По умолчанию 30 минут.</summary>
+    public TimeSpan ChatProbeInterval { get; set; } = TimeSpan.FromMinutes(30);
+
+    /// <summary>
+    /// Ожидание готовности канала и подтверждения проверки. По умолчанию 30 секунд.
+    /// </summary>
+    public TimeSpan ChatProbeTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Допустимое время без входящего PING от Twitch. По умолчанию 10 минут.
+    /// </summary>
+    public TimeSpan ChatPingTimeout { get; set; } = TimeSpan.FromMinutes(10);
 }

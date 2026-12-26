@@ -52,4 +52,19 @@ public class TwitchAuthStatusResponse
 
     /// <summary>Используется ли fallback на владельца для чата.</summary>
     public bool IsChatFallback { get; set; }
+
+    /// <summary>Время последней завершённой активной проверки чата (UTC).</summary>
+    public DateTimeOffset? LastChatProbeAtUtc { get; set; }
+
+    /// <summary>Успешна ли последняя активная проверка чата.</summary>
+    public bool? LastChatProbeSucceeded { get; set; }
+
+    /// <summary>Санитизированный текст ошибки последней проверки чата.</summary>
+    public string? LastChatProbeError { get; set; }
+
+    /// <summary>Задержка подтверждения последней успешной проверки в миллисекундах.</summary>
+    public int? LastChatProbeLatencyMs { get; set; }
+
+    /// <summary>Время последнего входящего PING от Twitch (UTC).</summary>
+    public DateTimeOffset? LastChatPingAtUtc { get; set; }
 }

@@ -95,7 +95,14 @@ public sealed class ShikimoriSharpClient : IShikimoriClient
             character.Russian,
             string.IsNullOrWhiteSpace(character.Description) ? null : character.Description,
             character.Image?.Original,
-            character.Animes?.Select(anime => anime.Russian ?? anime.Name).ToArray() ?? [],
+            character
+                .Animes?.Select(anime => new ShikimoriAnimeWork(
+                    anime.Russian ?? anime.Name,
+                    anime.Kind,
+                    anime.AiredOn
+                ))
+                .ToArray()
+                ?? [],
             character.Mangas?.Select(manga => manga.Russian ?? manga.Name).ToArray() ?? []
         );
     }

@@ -29,6 +29,10 @@ internal static class EventSubSubscriptionPlan
         new("channel.moderator.add", "1", ConditionKind.Broadcaster),
         new("channel.vip.add", "1", ConditionKind.Broadcaster),
         new("channel.follow", "2", ConditionKind.BroadcasterAndModerator),
+        new("channel.prediction.begin", "1", ConditionKind.Broadcaster),
+        new("channel.prediction.progress", "1", ConditionKind.Broadcaster),
+        new("channel.prediction.lock", "1", ConditionKind.Broadcaster),
+        new("channel.prediction.end", "1", ConditionKind.Broadcaster),
     ];
 
     /// <summary>

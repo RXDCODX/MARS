@@ -21,6 +21,11 @@ public interface IMediaStorageApi
         CancellationToken cancellationToken = default
     );
 
+    Task<int> SyncTwitchRewardBindingsAsync(
+        IReadOnlyDictionary<int, Guid> bindings,
+        CancellationToken cancellationToken = default
+    );
+
     Task<string?> UploadMemoryFileAsync(
         string fileName,
         byte[] content,

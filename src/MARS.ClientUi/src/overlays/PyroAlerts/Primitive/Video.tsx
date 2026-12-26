@@ -33,6 +33,33 @@ interface Properties {
   isHighPrior?: boolean;
 }
 
+function getVideoDisplaySize(
+  videoWidth: number,
+  videoHeight: number,
+  positionInfo: Pick<
+    MediaPositionInfo,
+    "isUseOriginalWidthAndHeight" | "isProportion" | "width" | "height"
+  >
+): { width: number; height: number } | undefined {
+  if (videoWidth <= 0 || videoHeight <= 0) {
+    return undefined;
+  }
+
+  if (positionInfo.isUseOriginalWidthAndHeight) {
+    return { width: videoWidth, height: videoHeight };
+  }
+
+  if (!positionInfo.isProportion) {
+    return { width: positionInfo.width, height: positionInfo.height };
+  }
+
+  const maxWidth = positionInfo.width > 0 ? positionInfo.width : videoWidth;
+  const maxHeight = positionInfo.height > 0 ? positionInfo.height : videoHeight;
+  const scale = Math.min(maxWidth / videoWidth, maxHeight / videoHeight);
+
+  return { width: videoWidth * scale, height: videoHeight * scale };
+}
+
 export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
   const { fileInfo, id, positionInfo, textInfo, metaInfo } =
     MediaInfo.mediaInfo;
@@ -270,26 +297,38 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
           positionInfo: memoizedPositionInfoForFunctions,
         };
 
+        const size = getVideoDisplaySize(
+          video.videoWidth,
+          video.videoHeight,
+          memoizedPositionInfoForFunctions
+        );
+        const coordinatesReference = size
+          ? ({
+              offsetWidth: size.width,
+              offsetHeight: size.height,
+            } as HTMLVideoElement)
+          : player.current;
         const newCords = getCoordinates(
-          player.current,
+          coordinatesReference,
           fakeMediaInfo,
           true,
           id
         );
         const randomRotation = getRandomRotation(fakeMediaInfo);
-
-        if (memoizedPositionInfo.isUseOriginalWidthAndHeight) {
-          setBaseStyles(previous => ({
-            ...previous,
-            width: video.videoWidth + "px",
-            height: video.videoHeight + "px",
-          }));
-        }
+        const sizeStyles: React.CSSProperties = size
+          ? {
+              width: `${size.width}px`,
+              height: `${size.height}px`,
+              maxWidth: "none",
+              maxHeight: "none",
+            }
+          : {};
 
         setBaseStyles(previous => ({
           ...previous,
           ...newCords,
           ...randomRotation,
+          ...sizeStyles,
         }));
       }
 
@@ -299,11 +338,7 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
         video.play();
       });
     },
-    [
-      memoizedPositionInfo.isUseOriginalWidthAndHeight,
-      memoizedPositionInfoForFunctions,
-      muteAll,
-    ]
+    [id, memoizedPositionInfoForFunctions, muteAll]
   );
 
   useEffect(() => {
@@ -364,7 +399,11 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
           maxHeight: baseStyles.maxHeight,
           width: baseStyles.width,
           height: baseStyles.height,
-          objectFit: "fill",
+          objectFit:
+            memoizedPositionInfo.isProportion ||
+            memoizedPositionInfo.isUseOriginalWidthAndHeight
+              ? "contain"
+              : "fill",
           ...frameStyle,
         }}
         onCanPlay={e => {
@@ -402,7 +441,7 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
           justifyContent: "center",
           display: "flex",
           width: "100%",
-          maxWidth: memoizedPositionInfo.width + "px",
+          maxWidth: baseStyles.width ?? `${memoizedPositionInfo.width}px`,
         }}
       >
         <KeyWordText

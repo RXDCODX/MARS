@@ -87,8 +87,15 @@ public sealed class MikuMondayHandler(
             try
             {
                 var fullUser = await grpcClient.Twitch.GetFullUserByIdAsync(user.TwitchId, ct);
-                chatColor ??= fullUser?.ChatColor;
-                profileImageUrl ??= fullUser?.ProfileImageUrl;
+                if (string.IsNullOrWhiteSpace(chatColor))
+                {
+                    chatColor = fullUser?.ChatColor;
+                }
+
+                if (string.IsNullOrWhiteSpace(profileImageUrl))
+                {
+                    profileImageUrl = fullUser?.ProfileImageUrl;
+                }
             }
             catch (RpcException ex)
             {
@@ -135,11 +142,17 @@ public sealed class MikuMondayHandler(
                     return;
                 }
 
+                var eventUser = user with
+                {
+                    ChatColor = chatColor,
+                    ProfileImageUrl = profileImageUrl,
+                };
+
                 await hubContext.Clients.All.MikuMonday(
                     new MikuMondayEvent
                     {
                         Id = Guid.NewGuid(),
-                        TwitchUser = user,
+                        TwitchUser = eventUser,
                         SelectedTrack = new MARS.Shared.Contracts.Models.MikuTrackDto
                         {
                             Id = result.Track.Id,
@@ -216,6 +229,7 @@ public sealed class MikuMondayHandler(
             return result?.Error ?? "Не удалось выполнить Miku Monday.";
         }
 
+        var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(twitchId, cancellationToken);
         await hubContext.Clients.All.MikuMonday(
             new MikuMondayEvent
             {
@@ -223,8 +237,12 @@ public sealed class MikuMondayHandler(
                 TwitchUser = new TwitchUserDto
                 {
                     TwitchId = twitchId,
-                    UserLogin = displayName,
-                    DisplayName = displayName,
+                    UserLogin = restUser?.UserLogin ?? displayName,
+                    DisplayName = restUser?.DisplayName ?? displayName,
+                    ProfileImageUrl = restUser?.ProfileImageUrl,
+                    ChatColor = restUser?.ChatColor,
+                    IsModerator = restUser?.IsModerator ?? false,
+                    IsVip = restUser?.IsVip ?? false,
                 },
                 SelectedTrack = new MARS.Shared.Contracts.Models.MikuTrackDto
                 {
