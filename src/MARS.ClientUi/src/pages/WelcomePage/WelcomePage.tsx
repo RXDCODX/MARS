@@ -159,6 +159,60 @@ const describeDiscordGateway = (stats: ServerStats): DiscordGatewayView => {
   };
 };
 
+const MAX_PROBE_ERROR_LENGTH = 80;
+
+const compactProbeError = (error?: string | null): string => {
+  const trimmed = error?.trim();
+  if (!trimmed) return "неизвестная ошибка";
+  return trimmed.length > MAX_PROBE_ERROR_LENGTH
+    ? `${trimmed.slice(0, MAX_PROBE_ERROR_LENGTH - 1)}…`
+    : trimmed;
+};
+
+const describeTwitchChatProbe = (stats: ServerStats): string => {
+  if (stats.isChatFallback) {
+    return "Зонд: не выполняется (fallback владельца)";
+  }
+
+  const at = stats.twitchChatLastProbeAtUtc
+    ? formatRelativeTime(stats.twitchChatLastProbeAtUtc)
+    : "нет данных";
+
+  if (stats.twitchChatLastProbeSucceeded === true) {
+    const latency = stats.twitchChatLastProbeLatencyMs;
+    return `Зонд: ${at} · OK${
+      typeof latency === "number" ? ` · ${latency} мс` : ""
+    }`;
+  }
+
+  if (stats.twitchChatLastProbeSucceeded === false) {
+    return `Зонд: ${at} · Ошибка: ${compactProbeError(
+      stats.twitchChatLastProbeError
+    )}`;
+  }
+
+  return "Зонд: —";
+};
+
+const describeTwitchChat = (stats: ServerStats): string =>
+  [
+    stats.isBotTokenValid
+      ? "Токен бота действителен"
+      : "Токен бота недействителен",
+    `Активный аккаунт: ${stats.activeChatAccount ?? "—"}`,
+    ...(stats.isChatFallback
+      ? [
+          "Бот не авторизован или токен недействителен — чат работает под владельцем",
+        ]
+      : []),
+    describeTwitchChatProbe(stats),
+    `PING: ${
+      stats.twitchChatLastPingAtUtc
+        ? formatRelativeTime(stats.twitchChatLastPingAtUtc)
+        : "—"
+    }`,
+  ].join(" · ");
+
 const WelcomePage: React.FC = () => {
   const [metric, setMetric] = useState<MetricKey | null>(null);
 
@@ -342,15 +396,7 @@ const WelcomePage: React.FC = () => {
               <StatusCard
                 title="Twitch Chat"
                 state={stats.isTwitchChatConnected ? "Подключено" : "Отключено"}
-                description={`${
-                  stats.isBotTokenValid
-                    ? "Токен бота действителен"
-                    : "Токен бота недействителен"
-                } · Активный аккаунт: ${stats.activeChatAccount ?? "—"}${
-                  stats.isChatFallback
-                    ? " · Бот не авторизован или токен недействителен — чат работает под владельцем"
-                    : ""
-                }`}
+                description={describeTwitchChat(stats)}
                 icon="💬"
                 tone={booleanTone(stats.isTwitchChatConnected)}
                 dataTestId="stat-twitch-chat"

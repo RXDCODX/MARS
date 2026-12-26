@@ -38,7 +38,7 @@ public sealed class CommandParameterTypeTests
     {
         var command = new ExampleCommand();
 
-        Assert.Throws<FormatException>(() => command.ParseParameters("Иван много"));
+        Assert.Throws<CommandParameterException>(() => command.ParseParameters("Иван много"));
     }
 
     /// <summary>
@@ -75,6 +75,6 @@ public sealed class CommandParameterTypeTests
     {
         var command = new BoolTypedCommandProbe();
 
-        Assert.Throws<FormatException>(() => command.ParseParameters(value));
+        Assert.Throws<CommandParameterException>(() => command.ParseParameters(value));
     }
 }

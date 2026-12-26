@@ -58,7 +58,7 @@ public abstract class BaseCommand
                 )
             )
             {
-                parameters[param.Name] = ConvertValue(param.DefaultValue!, param.Type);
+                parameters[param.Name] = ConvertValue(param.DefaultValue!, param);
             }
             return parameters;
         }
@@ -72,11 +72,13 @@ public abstract class BaseCommand
             {
                 if (param.Required)
                 {
-                    throw new ArgumentException($"Обязательный параметр '{param.Name}' не указан");
+                    throw new CommandParameterException(
+                        $"Не хватает параметра '{param.Name}'.{BuildUsageSuffix()}"
+                    );
                 }
                 if (param.DefaultValue != null)
                 {
-                    parameters[param.Name] = ConvertValue(param.DefaultValue, param.Type);
+                    parameters[param.Name] = ConvertValue(param.DefaultValue, param);
                 }
                 continue;
             }
@@ -92,7 +94,7 @@ public abstract class BaseCommand
                 break;
             }
 
-            parameters[param.Name] = ConvertValue(parts[currentIndex], param.Type);
+            parameters[param.Name] = ConvertValue(parts[currentIndex], param);
             currentIndex++;
         }
 
@@ -209,17 +211,44 @@ public abstract class BaseCommand
         return (Visibility & visibility) != 0;
     }
 
-    private static object ConvertValue(string value, CommandParameterType type)
+    private object ConvertValue(string value, CommandParameterInfo param)
     {
         // Ветка _ => value убрана вместе со строковым типом: она молча отдавала
         // строку для всего, чего не знала, и «да» в bool читалось как false.
-        return type switch
+        try
         {
-            CommandParameterType.Int => int.Parse(value, CultureInfo.InvariantCulture),
-            CommandParameterType.Long => long.Parse(value, CultureInfo.InvariantCulture),
-            CommandParameterType.Double => double.Parse(value, CultureInfo.InvariantCulture),
-            CommandParameterType.Bool => bool.Parse(value),
-            _ => value,
+            return param.Type switch
+            {
+                CommandParameterType.Int => int.Parse(value, CultureInfo.InvariantCulture),
+                CommandParameterType.Long => long.Parse(value, CultureInfo.InvariantCulture),
+                CommandParameterType.Double => double.Parse(value, CultureInfo.InvariantCulture),
+                CommandParameterType.Bool => bool.Parse(value),
+                _ => value,
+            };
+        }
+        catch (Exception ex) when (ex is FormatException or OverflowException)
+        {
+            throw new CommandParameterException(
+                $"Параметр '{param.Name}' должен быть {ExpectedTypeName(param.Type)}.{BuildUsageSuffix()}"
+            );
+        }
+    }
+
+    private static string ExpectedTypeName(CommandParameterType type) =>
+        type switch
+        {
+            CommandParameterType.Int or CommandParameterType.Long => "целым числом",
+            CommandParameterType.Double => "числом",
+            CommandParameterType.Bool => "true или false",
+            _ => "строкой",
         };
+
+    private string BuildUsageSuffix()
+    {
+        var required = Parameters.Where(p => p.Required).Select(p => $"<{p.Name}>").ToArray();
+
+        return required.Length == 0
+            ? string.Empty
+            : $" Использование: {CommandName} {string.Join(" ", required)}";
     }
 }

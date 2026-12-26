@@ -604,6 +604,55 @@ public class SoundRequestCommandsServiceTests : IDisposable
     }
 
     /// <summary>
+    /// Ссылка на одиночное видео без параметра list не плейлист: команда должна
+    /// подсказать !sr, а не пытаться разобрать её как список.
+    /// </summary>
+    [Fact]
+    public async Task PlaylistRejectsYouTubeSingleVideoLinkWithHint()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+
+        var answer = await _commands.AddPlaylistAsync(
+            "https://music.youtube.com/watch?v=Jl7keidAvpU&si=vGgm7iEBPQve2D1m&drli=1",
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(
+            "Ссылка ведёт на одно видео — используйте !sr, или укажите ссылку на плейлист.",
+            answer
+        );
+        Assert.Single(await _queue.GetQueueAsync());
+    }
+
+    /// <summary>
+    /// watch-ссылка с параметром list остаётся плейлистом: правило отклоняет
+    /// только ссылки без list, а не все watch-ссылки.
+    /// </summary>
+    [Fact]
+    public async Task PlaylistAcceptsWatchLinkWithListParameter()
+    {
+        await InitializeAsync();
+        await StartPlayingAsync();
+        const string url =
+            "https://www.youtube.com/watch?v=2A2suNVoqe0&list=PLB6r_8YDnipM5IcA6UyyuFp772VkEjj9_";
+        _youTubeApi
+            .Setup(api => api.GetPlaylistVideosAsync(url, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Video("dQw4w9WgXcQ", "Первый")]);
+
+        var answer = await _commands.AddPlaylistAsync(
+            url,
+            "viewer",
+            10,
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal("Добавлено треков: 1", answer);
+    }
+
+    /// <summary>
     /// Время ожидания считается по остатку текущего трека и длине следующих: иначе
     /// зритель получил бы неверный номер в очереди.
     /// </summary>
