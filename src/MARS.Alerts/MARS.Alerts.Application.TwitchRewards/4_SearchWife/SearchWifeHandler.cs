@@ -119,10 +119,12 @@ public class SearchWifeHandler(
         var user = new TwitchUserDto
         {
             TwitchId = twitchId,
-            UserLogin = restUser?.UserLogin ?? waifuPayload.HostName ?? twitchId,
-            DisplayName = restUser?.DisplayName ?? waifuPayload.HostName ?? twitchId,
+            UserLogin = restUser?.UserLogin ?? hostName,
+            DisplayName = restUser?.DisplayName ?? hostName,
             ProfileImageUrl = restUser?.ProfileImageUrl,
-            ChatColor = waifuPayload.Color ?? restUser?.ChatColor,
+            ChatColor = string.IsNullOrWhiteSpace(waifuPayload.Color)
+                ? restUser?.ChatColor
+                : waifuPayload.Color,
             IsModerator = restUser?.IsModerator ?? false,
             IsVip = restUser?.IsVip ?? false,
         };

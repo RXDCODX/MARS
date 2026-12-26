@@ -237,6 +237,139 @@ public class ShikimoriServiceTests
         Assert.Equal("Раннее", character!.AnimeTitle);
     }
 
+    /// <summary>
+    /// При равных датах TV-сезонов выбор детерминирован: берётся более короткое
+    /// название, а при равной длине — ординально первое.
+    /// </summary>
+    [Fact]
+    public async Task CharacterWithEqualTvDatesUsesDeterministicTieBreak()
+    {
+        var airedOn = new DateTimeOffset(2009, 7, 3, 0, 0, 0, TimeSpan.Zero);
+        _client.Character = new CharacterDetails(
+            42,
+            "X",
+            null,
+            null,
+            null,
+            [
+                new ShikimoriAnimeWork("Длинное название сезона", "tv", airedOn),
+                new ShikimoriAnimeWork("Короткий", "tv", airedOn),
+            ],
+            []
+        );
+
+        var first = await _service.GetCharacterAsync(42, TestContext.Current.CancellationToken);
+        var second = await _service.GetCharacterAsync(42, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Короткий", first!.AnimeTitle);
+        Assert.Equal(first.AnimeTitle, second!.AnimeTitle);
+    }
+
+    [Fact]
+    public async Task CharacterWithDatedTvPrefersItOverUndatedTv()
+    {
+        _client.Character = new CharacterDetails(
+            42,
+            "X",
+            null,
+            null,
+            null,
+            [
+                new ShikimoriAnimeWork("Без даты", "tv", null),
+                new ShikimoriAnimeWork(
+                    "С датой",
+                    "tv",
+                    new DateTimeOffset(2009, 7, 3, 0, 0, 0, TimeSpan.Zero)
+                ),
+            ],
+            []
+        );
+
+        var character = await _service.GetCharacterAsync(42, TestContext.Current.CancellationToken);
+
+        Assert.Equal("С датой", character!.AnimeTitle);
+    }
+
+    /// <summary>
+    /// TV без даты всё равно остаётся TV и важнее любого не-TV произведения.
+    /// </summary>
+    [Fact]
+    public async Task CharacterWithOnlyUndatedTvStillUsesTvTitle()
+    {
+        _client.Character = new CharacterDetails(
+            42,
+            "X",
+            null,
+            null,
+            null,
+            [
+                new ShikimoriAnimeWork(
+                    "Фильм",
+                    "movie",
+                    new DateTimeOffset(2010, 1, 1, 0, 0, 0, TimeSpan.Zero)
+                ),
+                new ShikimoriAnimeWork("Сезон без даты", "tv", null),
+            ],
+            []
+        );
+
+        var character = await _service.GetCharacterAsync(42, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Сезон без даты", character!.AnimeTitle);
+    }
+
+    [Fact]
+    public async Task CharacterSkipsBlankAnimeTitles()
+    {
+        _client.Character = new CharacterDetails(
+            42,
+            "X",
+            null,
+            null,
+            null,
+            [
+                new ShikimoriAnimeWork(
+                    "",
+                    "tv",
+                    new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero)
+                ),
+                new ShikimoriAnimeWork(
+                    "   ",
+                    "tv",
+                    new DateTimeOffset(2001, 1, 1, 0, 0, 0, TimeSpan.Zero)
+                ),
+                new ShikimoriAnimeWork(
+                    "Второй сезон",
+                    "tv",
+                    new DateTimeOffset(2005, 1, 1, 0, 0, 0, TimeSpan.Zero)
+                ),
+            ],
+            []
+        );
+
+        var character = await _service.GetCharacterAsync(42, TestContext.Current.CancellationToken);
+
+        Assert.Equal("Второй сезон", character!.AnimeTitle);
+    }
+
+    [Fact]
+    public async Task CharacterWithOnlyBlankAnimeTitlesYieldsNull()
+    {
+        _client.Character = new CharacterDetails(
+            42,
+            "X",
+            null,
+            null,
+            null,
+            [new ShikimoriAnimeWork(null, "tv", null), new ShikimoriAnimeWork(" ", "movie", null)],
+            []
+        );
+
+        var character = await _service.GetCharacterAsync(42, TestContext.Current.CancellationToken);
+
+        Assert.Null(character!.AnimeTitle);
+    }
+
     [Fact]
     public async Task CharacterUsesShortestMangaTitle()
     {
