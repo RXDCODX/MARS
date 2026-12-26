@@ -105,6 +105,9 @@ const tikTokEditLoader = () =>
   import("@/overlays/TikTokBigEdit/TikTokLayoutManager");
 const TikTokLayoutManager = lazy(tikTokEditLoader);
 
+const predictionsLoader = () => import("@/overlays/Predictions");
+const Predictions = lazy(predictionsLoader);
+
 import { AllRefundManager } from "./AllRefundLoader";
 import { EmojiRouletteManager } from "./EmojiRouletteLoader";
 
@@ -136,6 +139,7 @@ registerPrefetchComponents([
   mikuAlertsLoader,
   tekkenOverlayLoader,
   vipAlertLoader,
+  predictionsLoader,
 ]);
 
 // Массив OBS компонентов (без Layout для интеграции в OBS)
@@ -461,6 +465,18 @@ export const obsComponentRoutes: RouteConfig[] = [
           <TekkenOverlay />
         </Suspense>
       </OBSComponentWrapperNoHub>
+    ),
+  },
+  {
+    path: "/predictions",
+    name: "Предсказания",
+    type: "obs",
+    element: (
+      <OBSComponentWrapper>
+        <Suspense fallback={<OBSLazyLoader />}>
+          <Predictions />
+        </Suspense>
+      </OBSComponentWrapper>
     ),
   },
 ];
