@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using MARS.Shared.Constants.YouTube;
 using MARS.Shared.Contracts.YouTube.Rest;
 using MARS.Shared.Kernel;
 using MARS.TestKit;
@@ -85,7 +86,7 @@ public class YouTubeCookiesPublicControllerTests
     }
 
     [Fact]
-    public void LoaderUsesForwardedOriginAndNoStore()
+    public async Task LoaderUsesForwardedOriginAndNoStore()
     {
         var controller = Create(new StubManagedCookiesService(), environmentName: "Development");
         var context = new DefaultHttpContext();
@@ -95,7 +96,7 @@ public class YouTubeCookiesPublicControllerTests
         context.Request.Headers["X-Forwarded-Host"] = "mars.example.com, proxy";
         controller.ControllerContext = new ControllerContext { HttpContext = context };
 
-        var result = controller.GetUserscriptLoader();
+        var result = await controller.GetUserscriptLoader(TestContext.Current.CancellationToken);
 
         Assert.Equal("application/javascript; charset=utf-8", result.ContentType);
         Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
@@ -111,10 +112,84 @@ public class YouTubeCookiesPublicControllerTests
             result.Content,
             StringComparison.Ordinal
         );
+        Assert.Contains("@version      2.0.0.0", result.Content, StringComparison.Ordinal);
+        Assert.Contains(
+            UserscriptTemplateConstants.DefaultBody,
+            result.Content,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("new Function", result.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("eval", result.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("trustedTypes", result.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain("userscript-runtime", result.Content, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void LoaderIdentityFollowsEnvironmentAndRequestHost()
+    public async Task LoaderEmbedsActiveRevisionAndBodyVerbatim()
+    {
+        const string content = "const marker = '__NAME__';\nreturn;\n";
+        var userscripts = new StubUserscriptService
+        {
+            ActiveResult = OperationResult<CookieUserscriptDocumentDto>.Ok(
+                new CookieUserscriptDocumentDto(
+                    7,
+                    content,
+                    false,
+                    false,
+                    DateTimeOffset.UtcNow,
+                    content.Length
+                )
+            ),
+        };
+        var controller = Create(new StubManagedCookiesService(), userscripts: userscripts);
+        var context = new DefaultHttpContext();
+        context.Request.Scheme = "https";
+        context.Request.Host = new HostString("mars.example.com");
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
+
+        var result = await controller.GetUserscriptLoader(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, userscripts.ActiveCalls);
+        Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
+        Assert.Contains("@version      2.0.0.7", result.Content, StringComparison.Ordinal);
+        Assert.Contains("var scriptRevision = 7;", result.Content, StringComparison.Ordinal);
+        Assert.Contains("const marker = '__NAME__';", result.Content, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            UserscriptTemplateConstants.DefaultBody,
+            result.Content,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task LoaderFallsBackToBuiltinRevisionWhenStorageFails()
+    {
+        var userscripts = new StubUserscriptService
+        {
+            ActiveResult = OperationResult<CookieUserscriptDocumentDto>.Fail("storage unavailable"),
+        };
+        var controller = Create(new StubManagedCookiesService(), userscripts: userscripts);
+        var context = new DefaultHttpContext();
+        context.Request.Scheme = "https";
+        context.Request.Host = new HostString("mars.example.com");
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
+
+        var result = await controller.GetUserscriptLoader(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, userscripts.ActiveCalls);
+        Assert.Equal("application/javascript; charset=utf-8", result.ContentType);
+        Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
+        Assert.Contains("@version      2.0.0.0", result.Content, StringComparison.Ordinal);
+        Assert.Contains("var scriptRevision = 0;", result.Content, StringComparison.Ordinal);
+        Assert.Contains(
+            UserscriptTemplateConstants.DefaultBody,
+            result.Content,
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task LoaderIdentityFollowsEnvironmentAndRequestHost()
     {
         var devController = Create(new StubManagedCookiesService(), environmentName: "Development");
         var devContext = new DefaultHttpContext();
@@ -128,8 +203,9 @@ public class YouTubeCookiesPublicControllerTests
         prodContext.Request.Host = new HostString("mars.example.com");
         prodController.ControllerContext = new ControllerContext { HttpContext = prodContext };
 
-        var devLoader = devController.GetUserscriptLoader().Content;
-        var prodLoader = prodController.GetUserscriptLoader().Content;
+        var ct = TestContext.Current.CancellationToken;
+        var devLoader = (await devController.GetUserscriptLoader(ct)).Content;
+        var prodLoader = (await prodController.GetUserscriptLoader(ct)).Content;
 
         Assert.Contains(
             "@name         MARS Cookies Sync Loader (dev · localhost:6001)",
@@ -150,7 +226,7 @@ public class YouTubeCookiesPublicControllerTests
     }
 
     [Fact]
-    public void LoaderFallsBackOnInvalidForwardedHeaders()
+    public async Task LoaderFallsBackOnInvalidForwardedHeaders()
     {
         var controller = Create(new StubManagedCookiesService());
         var context = new DefaultHttpContext();
@@ -160,7 +236,7 @@ public class YouTubeCookiesPublicControllerTests
         context.Request.Headers["X-Forwarded-Host"] = "bad host\r\n;alert(1)";
         controller.ControllerContext = new ControllerContext { HttpContext = context };
 
-        var result = controller.GetUserscriptLoader();
+        var result = await controller.GetUserscriptLoader(TestContext.Current.CancellationToken);
 
         Assert.Contains("http://localhost:5000", result.Content, StringComparison.Ordinal);
         Assert.DoesNotContain("alert(1)", result.Content, StringComparison.Ordinal);
@@ -324,9 +400,28 @@ public class YouTubeCookiesPublicControllerTests
     {
         public int RuntimeCalls { get; private set; }
 
+        public int ActiveCalls { get; private set; }
+
+        public OperationResult<CookieUserscriptDocumentDto> ActiveResult { get; set; } =
+            OperationResult<CookieUserscriptDocumentDto>.Ok(
+                new CookieUserscriptDocumentDto(
+                    0,
+                    UserscriptTemplateConstants.DefaultBody,
+                    true,
+                    false,
+                    null,
+                    UserscriptTemplateConstants.DefaultBody.Length
+                )
+            );
+
         public Task<OperationResult<CookieUserscriptDocumentDto>> GetActiveAsync(
             CancellationToken cancellationToken
-        ) => throw new NotSupportedException();
+        )
+        {
+            ActiveCalls++;
+
+            return Task.FromResult(ActiveResult);
+        }
 
         public Task<OperationResult<CookieUserscriptDocumentDto>> SaveAsync(
             string? content,
