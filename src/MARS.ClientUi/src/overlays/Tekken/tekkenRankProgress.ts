@@ -175,9 +175,9 @@ export function buildTekkenRankProgress(
     mode: "progress",
     nextRank,
     nextRankName: nextRank?.name ?? null,
-    currentBoundLabel: formatRankPoints(rank.maxPoints),
-    nextBoundLabel: nextRank?.maxPoints
-      ? formatRankPoints(nextRank.maxPoints)
+    currentBoundLabel: formatRankPoints(rank.minPoints),
+    nextBoundLabel: nextRank?.minPoints
+      ? formatRankPoints(nextRank.minPoints)
       : null,
     progressPercent,
     showBar: true,

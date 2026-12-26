@@ -151,13 +151,13 @@ describe("TekkenOverlay", () => {
       "God of Destruction V"
     );
     expect(screen.getByTestId("tekken-rank-current-bound")).toHaveTextContent(
-      "374 999"
+      "355 000"
     );
     expect(screen.getByTestId("tekken-rank-next-name")).toHaveTextContent(
       "God of Destruction VI"
     );
     expect(screen.getByTestId("tekken-rank-next-bound")).toHaveTextContent(
-      "399 999"
+      "375 000"
     );
     expect(
       screen.getByTestId("tekken-rank-current-icon").getAttribute("src")
@@ -239,7 +239,7 @@ describe("TekkenOverlay", () => {
     expectNoBalanceBlock();
   });
 
-  it("показывает Tekken God Supreme с верхними границами TGS и God of Destruction", () => {
+  it("показывает Tekken God Supreme с порогами входа TGS и God of Destruction", () => {
     render(
       <TekkenOverlayCard
         data={rankData({
@@ -257,13 +257,13 @@ describe("TekkenOverlay", () => {
       "Tekken God Supreme"
     );
     expect(screen.getByTestId("tekken-rank-current-bound")).toHaveTextContent(
-      "252 999"
+      "237 000"
     );
     expect(screen.getByTestId("tekken-rank-next-name")).toHaveTextContent(
       "God of Destruction"
     );
     expect(screen.getByTestId("tekken-rank-next-bound")).toHaveTextContent(
-      "274 999"
+      "253 000"
     );
     expect(screen.getByTestId("tekken-rank-bar")).toBeInTheDocument();
   });
