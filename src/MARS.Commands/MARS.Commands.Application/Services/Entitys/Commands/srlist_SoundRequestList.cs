@@ -29,13 +29,12 @@ public class SrlistCommand(IMarsGrpcClient grpcClient, ILogger<SrlistCommand>? l
                 Name = "tracksCount",
                 Description = "Количество треков",
                 Type = CommandParameterType.Int,
-                Required = false,
-                DefaultValue = "10",
+                Required = true,
             },
             new()
             {
                 Name = "playlistQuery",
-                Description = "URL или поисковый запрос плейлиста",
+                Description = "URL плейлиста",
                 Type = CommandParameterType.String,
                 Required = true,
             },

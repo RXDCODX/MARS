@@ -409,6 +409,11 @@ public class SoundRequestCommandsService(
                 return "YouTube отключен в конфигурации SoundRequest";
             }
 
+            if (IsYouTubeSingleVideoUrl(normalizedPlaylistUrl))
+            {
+                return "Ссылка ведёт на одно видео — используйте !sr, или укажите ссылку на плейлист.";
+            }
+
             items = await ResolveYouTubePlaylistAsync(normalizedPlaylistUrl, cancellationToken);
         }
 
@@ -1209,6 +1214,45 @@ public class SoundRequestCommandsService(
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// YouTube-ссылка без непустого query-параметра <c>list</c> ведёт на одно видео,
+    /// а не на плейлист: <c>playlist?list=...</c>, <c>watch?v=...&amp;list=...</c> и
+    /// <c>music.youtube.com</c> разбираются дальше.
+    /// </summary>
+    private static bool IsYouTubeSingleVideoUrl(string url)
+    {
+        if (
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            || !(
+                uri.Host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase)
+                || uri.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase)
+                || uri.Host.Equals("youtu.be", StringComparison.OrdinalIgnoreCase)
+            )
+        )
+        {
+            return false;
+        }
+
+        foreach (
+            var pair in uri.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+        )
+        {
+            var separator = pair.IndexOf('=');
+            var key = separator >= 0 ? pair[..separator] : pair;
+            var value = separator >= 0 ? pair[(separator + 1)..] : string.Empty;
+
+            if (
+                key.Equals("list", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(value)
+            )
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static bool IsYandexMusicUrl(string url) =>
