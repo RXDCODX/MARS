@@ -436,7 +436,9 @@ describe("YouTubeCookiesApi", () => {
     expect(config.transformResponse[0]("{raw}")).toBe("{raw}");
 
     request.mockResolvedValue({ data: " ".repeat(3) });
-    await expect(api.getUserscriptLoader()).rejects.toThrow("пустой загрузчик");
+    await expect(api.getUserscriptLoader()).rejects.toThrow(
+      "Сервис вернул пустой userscript."
+    );
 
     request.mockRejectedValue({
       response: { status: 404, data: { detail: "Loader missing" } },

@@ -542,7 +542,7 @@ public sealed class CookieHealthService(
             if (userscript.LoaderOutdated)
             {
                 details.Add(
-                    $"версия загрузчика {userscript.LoaderVersion ?? "неизвестна"} вместо {userscript.LatestLoaderVersion}"
+                    $"версия userscript {userscript.LoaderVersion ?? "неизвестна"} вместо {userscript.LatestLoaderVersion}"
                 );
             }
 
@@ -556,7 +556,7 @@ public sealed class CookieHealthService(
             return new HealthVerdict(
                 "attention",
                 "Требует внимания: userscript устарел (" + string.Join("; ", details) + ").",
-                "Обновите страницу с userscript MARS, чтобы загрузить актуальную версию."
+                "Обновите userscript в Tampermonkey/Violentmonkey (автообновление по @updateURL или вручную со страницы /media-cookies), чтобы загрузить актуальную версию."
             );
         }
 

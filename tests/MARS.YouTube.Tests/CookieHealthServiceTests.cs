@@ -358,7 +358,14 @@ public class CookieHealthServiceTests
         Assert.True(youtube.Userscript.LoaderOutdated);
         Assert.Equal(3, youtube.Userscript.ScriptRevision);
         Assert.Equal(1, youtube.Userscript.ActiveScriptRevision);
-        Assert.Contains("userscript устарел", youtube.Summary, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(
+            $"Требует внимания: userscript устарел (версия userscript 1.1.2 вместо {UserscriptTemplateConstants.LoaderVersion}; ревизия скрипта 3 вместо 1).",
+            youtube.Summary
+        );
+        Assert.Equal(
+            "Обновите userscript в Tampermonkey/Violentmonkey (автообновление по @updateURL или вручную со страницы /media-cookies), чтобы загрузить актуальную версию.",
+            youtube.ActionHint
+        );
     }
 
     [Fact]
