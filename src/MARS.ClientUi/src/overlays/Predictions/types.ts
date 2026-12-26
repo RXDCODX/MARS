@@ -115,13 +115,35 @@ export function parsePredictionEvent(payload: unknown): PredictionState | null {
   return parsePrediction(payload);
 }
 
-/** Parses a `GET /api/Twitch/predictions/current` response (`{ prediction }`). */
+export type PredictionSnapshotParseResult =
+  | { status: "ok"; prediction: PredictionState | null }
+  | { status: "failed" };
+
+/**
+ * Parses a `GET /api/Twitch/predictions/current` response (`{ prediction }`).
+ *
+ * Only an explicit `{ prediction: null }` is a valid empty snapshot.
+ * A non-null prediction that fails validation, a missing field or an invalid
+ * envelope is a failed snapshot, never a reason to hide the overlay.
+ */
 export function parsePredictionSnapshot(
   payload: unknown
-): PredictionState | null {
+): PredictionSnapshotParseResult {
   if (!isRecord(payload) || !("prediction" in payload)) {
-    return null;
+    return { status: "failed" };
   }
 
-  return parsePrediction(payload.prediction);
+  const rawPrediction = payload.prediction;
+
+  if (rawPrediction === null) {
+    return { status: "ok", prediction: null };
+  }
+
+  const prediction = parsePrediction(rawPrediction);
+
+  if (prediction === null) {
+    return { status: "failed" };
+  }
+
+  return { status: "ok", prediction };
 }

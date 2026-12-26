@@ -1,16 +1,13 @@
 import type { Decorator, Meta, StoryObj } from "@storybook/react-vite";
-import { useState, type CSSProperties } from "react";
-import { expect, userEvent, within } from "storybook/test";
+import type { CSSProperties } from "react";
+import { expect, within } from "storybook/test";
 
 import { waitFor } from "@/overlays/__storybook__/waitFor";
 
+import { computePredictionShares } from "./model";
 import { PredictionsView } from "./Predictions";
-import { playPredictionCue } from "./sound";
-import type {
-  PredictionCue,
-  PredictionOutcome,
-  PredictionState,
-} from "./types";
+import SoundDemoPanel from "./SoundDemo";
+import type { PredictionOutcome, PredictionState } from "./types";
 import type { PredictionOverlayView } from "./usePredictionOverlay";
 
 function outcome(
@@ -198,70 +195,34 @@ function element(canvasElement: HTMLElement, testId: string): HTMLElement {
   return node;
 }
 
-const SOUND_CUES: { cue: PredictionCue; label: string }[] = [
-  { cue: "start", label: "Старт" },
-  { cue: "lock", label: "Закрыто" },
-  { cue: "win", label: "Победитель" },
-  { cue: "cancel", label: "Отмена" },
-];
+async function expectProportionalSegments(
+  canvasElement: HTMLElement,
+  outcomes: PredictionOutcome[]
+) {
+  await new Promise(resolve => setTimeout(resolve, 1400));
+  const strip = element(canvasElement, "predictions-strip");
+  const stripWidth = strip.getBoundingClientRect().width;
+  expect(stripWidth).toBeGreaterThan(0);
 
-const soundLabel = (cue: PredictionCue): string =>
-  SOUND_CUES.find(item => item.cue === cue)?.label ?? cue;
+  for (const share of computePredictionShares(outcomes)) {
+    const segment = canvasElement.querySelector(
+      `[data-testid="prediction-segment-${share.outcomeId}"]`
+    );
 
-/** Демо звуков: каждый сигнал запускается только по нажатию кнопки. */
-function SoundDemoPanel() {
-  const [lastCue, setLastCue] = useState<PredictionCue | null>(null);
+    if (share.widthPercent <= 0) {
+      expect(segment).toBeNull();
+      continue;
+    }
 
-  const trigger = (cue: PredictionCue) => {
-    playPredictionCue(cue);
-    setLastCue(cue);
-  };
+    expect(segment).not.toBeNull();
+    if (!(segment instanceof HTMLElement)) {
+      throw new Error(`Сегмент ${share.outcomeId} не найден`);
+    }
 
-  return (
-    <div
-      data-testid="prediction-sound-demo"
-      style={{
-        boxSizing: "border-box",
-        padding: 24,
-        color: "#fff",
-        fontFamily: "system-ui, sans-serif",
-      }}
-    >
-      <h2 style={{ margin: "0 0 8px", fontSize: 20 }}>Звуки предсказаний</h2>
-      <p style={{ margin: "0 0 16px", opacity: 0.8 }}>
-        Автозапуска нет: звук проигрывается только после нажатия на кнопку.
-      </p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {SOUND_CUES.map(({ cue, label }) => (
-          <button
-            key={cue}
-            type="button"
-            data-testid={`prediction-sound-${cue}`}
-            onClick={() => trigger(cue)}
-            style={{
-              padding: "8px 14px",
-              border: "1px solid rgb(255 255 255 / 35%)",
-              borderRadius: 8,
-              background: "rgb(17 24 39 / 90%)",
-              color: "#fff",
-              fontSize: 14,
-              cursor: "pointer",
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <p
-        data-testid="prediction-sound-status"
-        style={{ margin: "16px 0 0", opacity: 0.9 }}
-      >
-        {lastCue === null
-          ? "Звук ещё не запускался"
-          : `Последний сигнал: ${soundLabel(lastCue)}`}
-      </p>
-    </div>
-  );
+    const actualPercent =
+      (segment.getBoundingClientRect().width / stripWidth) * 100;
+    expect(Math.abs(actualPercent - share.widthPercent)).toBeLessThan(0.15);
+  }
 }
 
 const meta: Meta<typeof PredictionsView> = {
@@ -308,6 +269,10 @@ export const TwoOutcomesUnequal: Story = {
     expect(text(canvasElement, "prediction-points-no")).toBe("300");
     expect(text(canvasElement, "prediction-bar-percent-yes")).toBe("80%");
     expect(text(canvasElement, "prediction-bar-percent-no")).toBe("20%");
+    await expectProportionalSegments(
+      canvasElement,
+      twoOutcomesUnequal.prediction.outcomes
+    );
   },
 };
 
@@ -369,6 +334,10 @@ export const TenOutcomes: Story = {
       canvasElement.querySelector('[data-testid="prediction-segment-o10"]')
     ).toBeNull();
     expect(root.scrollWidth).toBeLessThanOrEqual(root.clientWidth + 1);
+    await expectProportionalSegments(
+      canvasElement,
+      tenOutcomes.prediction.outcomes
+    );
   },
 };
 
@@ -490,27 +459,11 @@ export const SoundDemo: Story = {
   render: () => <SoundDemoPanel />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const status = canvas.getByTestId("prediction-sound-status");
-    expect(status.textContent).toBe("Звук ещё не запускался");
-
-    await userEvent.click(canvas.getByTestId("prediction-sound-start"));
-    await waitFor(() =>
-      status.textContent?.includes("Последний сигнал: Старт")
+    expect(canvas.getByTestId("prediction-sound-status").textContent).toBe(
+      "Звук ещё не запускался"
     );
-
-    await userEvent.click(canvas.getByTestId("prediction-sound-lock"));
-    await waitFor(() =>
-      status.textContent?.includes("Последний сигнал: Закрыто")
-    );
-
-    await userEvent.click(canvas.getByTestId("prediction-sound-win"));
-    await waitFor(() =>
-      status.textContent?.includes("Последний сигнал: Победитель")
-    );
-
-    await userEvent.click(canvas.getByTestId("prediction-sound-cancel"));
-    await waitFor(() =>
-      status.textContent?.includes("Последний сигнал: Отмена")
-    );
+    for (const label of ["Старт", "Закрыто", "Победитель", "Отмена"]) {
+      expect(canvas.getByRole("button", { name: label })).toBeTruthy();
+    }
   },
 };

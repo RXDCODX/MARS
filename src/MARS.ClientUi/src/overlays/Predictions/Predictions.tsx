@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react";
+import { type CSSProperties, type ReactNode, useEffect } from "react";
 
 import {
   computePredictionShares,
@@ -7,6 +7,7 @@ import {
 } from "./model";
 import type { PredictionDisplay } from "./predictionMachine";
 import styles from "./Predictions.module.scss";
+import { preloadPredictionCues } from "./sound";
 import type { PredictionOutcome } from "./types";
 import {
   type PredictionOverlayView,
@@ -304,10 +305,12 @@ function Segment({
 }) {
   const style: OverlayStyle = {
     flexGrow: share.widthPercent,
-    backgroundColor: share.color,
     color: share.textColor,
     "--seg-color": share.color,
     "--seg-index": index,
+  };
+  const surfaceStyle: OverlayStyle = {
+    backgroundColor: share.color,
   };
 
   return (
@@ -326,15 +329,17 @@ function Segment({
       data-dimmed={isLoser ? "true" : undefined}
       style={style}
     >
-      {showLabel ? (
-        <span
-          key={share.percentageLabel}
-          className={`${styles.segmentPercent} ${styles.popValue}`}
-          data-testid={`prediction-bar-percent-${share.outcomeId}`}
-        >
-          {share.percentageLabel}
-        </span>
-      ) : null}
+      <div className={styles.segmentSurface} style={surfaceStyle}>
+        {showLabel ? (
+          <span
+            key={share.percentageLabel}
+            className={`${styles.segmentPercent} ${styles.popValue}`}
+            data-testid={`prediction-bar-percent-${share.outcomeId}`}
+          >
+            {share.percentageLabel}
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -601,6 +606,10 @@ export function PredictionsView({ view }: PredictionsViewProps): ReactNode {
 }
 
 export default function Predictions(): ReactNode {
+  useEffect(() => {
+    preloadPredictionCues();
+  }, []);
+
   const view = usePredictionOverlay();
 
   if (view === null) {

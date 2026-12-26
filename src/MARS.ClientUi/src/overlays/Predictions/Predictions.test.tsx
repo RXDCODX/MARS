@@ -4,9 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const overlayHook = vi.hoisted(() => ({
   usePredictionOverlay: vi.fn(),
 }));
+const soundMocks = vi.hoisted(() => ({
+  preloadPredictionCues: vi.fn(),
+}));
 
 vi.mock("./usePredictionOverlay", () => ({
   usePredictionOverlay: overlayHook.usePredictionOverlay,
+}));
+vi.mock("./sound", () => ({
+  preloadPredictionCues: soundMocks.preloadPredictionCues,
 }));
 
 import Predictions, {
@@ -85,6 +91,7 @@ function legendItems(canvasElement?: HTMLElement): Element[] {
 describe("Predictions", () => {
   beforeEach(() => {
     overlayHook.usePredictionOverlay.mockReset();
+    soundMocks.preloadPredictionCues.mockReset();
   });
 
   it("контейнер ничего не рендерит, пока хук возвращает null", () => {
@@ -94,6 +101,20 @@ describe("Predictions", () => {
 
     expect(container.firstChild).toBeNull();
     expect(screen.queryByTestId("obs-predictions")).toBeNull();
+  });
+
+  it("прогревает звуковые подсказки один раз при монтировании контейнера", () => {
+    overlayHook.usePredictionOverlay.mockReturnValue(null);
+
+    render(<Predictions />);
+
+    expect(soundMocks.preloadPredictionCues).toHaveBeenCalledTimes(1);
+  });
+
+  it("чистый слой не прогревает звук при монтировании", () => {
+    render(<PredictionsView view={makeView()} />);
+
+    expect(soundMocks.preloadPredictionCues).not.toHaveBeenCalled();
   });
 
   it("контейнер рендерит view из хука", () => {
@@ -151,8 +172,14 @@ describe("Predictions", () => {
     const noSegment = screen.getByTestId("prediction-segment-no");
     expect(yesSegment.className).toContain("segmentLeft");
     expect(noSegment.className).toContain("segmentRight");
-    expect(yesSegment).toHaveStyle({ backgroundColor: PAIR_BLUE });
-    expect(noSegment).toHaveStyle({ backgroundColor: PAIR_PINK });
+    expect(yesSegment.firstElementChild?.className).toContain("segmentSurface");
+    expect(noSegment.firstElementChild?.className).toContain("segmentSurface");
+    expect(yesSegment.firstElementChild).toHaveStyle({
+      backgroundColor: PAIR_BLUE,
+    });
+    expect(noSegment.firstElementChild).toHaveStyle({
+      backgroundColor: PAIR_PINK,
+    });
     expect(
       within(yesSegment).getByTestId("prediction-bar-percent-yes")
     ).toHaveTextContent("50%");
@@ -275,7 +302,9 @@ describe("Predictions", () => {
 
     outcomes.forEach((item, index) => {
       expect(screen.getByTestId(`prediction-legend-${item.id}`)).toBeTruthy();
-      expect(screen.getByTestId(`prediction-segment-${item.id}`)).toHaveStyle({
+      expect(
+        screen.getByTestId(`prediction-segment-${item.id}`).firstElementChild
+      ).toHaveStyle({
         backgroundColor: MULTI_OUTCOME_PALETTE[index],
       });
     });

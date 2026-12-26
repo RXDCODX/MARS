@@ -395,4 +395,30 @@ describe("usePredictionOverlay", () => {
     expect(result.current?.display).toBe("active");
     expect(soundMocks.playPredictionCue.mock.calls).toEqual([["start"]]);
   });
+
+  it("keeps a live locked prediction when a malformed snapshot fails", async () => {
+    const { result } = renderHook(() => usePredictionOverlay());
+    await flushPromises();
+
+    act(() => {
+      adapter.emit("Prediction", prediction());
+    });
+    act(() => {
+      adapter.emit("Prediction", prediction({ phase: "locked" }));
+    });
+
+    expect(result.current?.display).toBe("locked");
+
+    snapshotMocks.fetchPredictionSnapshot.mockResolvedValueOnce({
+      status: "failed",
+    });
+    act(() => {
+      useOverlayHubStore.setState({ status: "connected", isConnected: true });
+    });
+    await flushPromises();
+
+    expect(snapshotMocks.fetchPredictionSnapshot).toHaveBeenCalledTimes(2);
+    expect(result.current?.display).toBe("locked");
+    expect(result.current?.prediction.id).toBe("pred-1");
+  });
 });
