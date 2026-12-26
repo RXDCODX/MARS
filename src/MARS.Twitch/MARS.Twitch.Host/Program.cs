@@ -124,17 +124,31 @@ public class Program
         builder.Services.AddSingleton<TwitchUserInfoService>();
         builder.Services.AddSingleton<ITwitchUserEnsureService, TwitchUserEnsureService>();
 
-        // Connection manager
+        // Connection manager + диагностика живости чата.
+        builder.Services.AddSingleton<TwitchChatLivenessState>();
+        builder.Services.AddSingleton<ITwitchChatLivenessState>(sp =>
+            sp.GetRequiredService<TwitchChatLivenessState>()
+        );
         builder.Services.AddSingleton<TwitchConnectionManager>();
         builder.Services.AddSingleton<ITwitchConnectionState>(sp =>
             sp.GetRequiredService<TwitchConnectionManager>()
         );
-        builder.Services.AddHostedService(sp => sp.GetRequiredService<TwitchConnectionManager>());
+        builder.Services.AddSingleton<ITwitchChatRecovery>(sp =>
+            sp.GetRequiredService<TwitchConnectionManager>()
+        );
 
         // Twitch client exposed through the connection manager
         builder.Services.AddSingleton<ITwitchClient>(sp =>
             sp.GetRequiredService<TwitchConnectionManager>().Client
         );
+
+        // Монитор подписывается на события прокси-клиента раньше, чем менеджер
+        // начинает подключение: иначе первый USERSTATE входа в канал пройдёт мимо
+        // и проверка канала не увидит готовность. Порядок AddHostedService здесь
+        // задаёт порядок StartAsync.
+        builder.Services.AddSingleton<TwitchChatLivenessMonitor>();
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<TwitchChatLivenessMonitor>());
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<TwitchConnectionManager>());
 
         // Публикатор событий чата: ChatEventMessageEvent / RewardInputChatMessageEvent /
         // ChatMessageDeletedEvent. Потерян в ветке микросервисов — без него

@@ -22,6 +22,22 @@ public class ServerStatsResponse
     public bool IsBotTokenValid { get; set; }
     public string? ActiveChatAccount { get; set; }
     public bool IsChatFallback { get; set; }
+
+    /// <summary>Время последней завершённой активной проверки чата (UTC).</summary>
+    public DateTimeOffset? TwitchChatLastProbeAtUtc { get; set; }
+
+    /// <summary>Успешна ли последняя активная проверка чата.</summary>
+    public bool? TwitchChatLastProbeSucceeded { get; set; }
+
+    /// <summary>Санитизированный текст ошибки последней проверки чата.</summary>
+    public string? TwitchChatLastProbeError { get; set; }
+
+    /// <summary>Задержка подтверждения последней успешной проверки в миллисекундах.</summary>
+    public int? TwitchChatLastProbeLatencyMs { get; set; }
+
+    /// <summary>Время последнего входящего PING от Twitch (UTC).</summary>
+    public DateTimeOffset? TwitchChatLastPingAtUtc { get; set; }
+
     public bool IsAudioControllerConnected { get; set; }
     public bool IsTtsServiceAvailable { get; set; }
     public bool IsTtsConnected { get; set; }
