@@ -63,7 +63,7 @@ public sealed class MediaCookiesIntegrationTests
             loader,
             StringComparison.Ordinal
         );
-        Assert.Contains("@version      1.1.5", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      2.0.0.0", loader, StringComparison.Ordinal);
         Assert.Contains(
             "@updateURL    https://mars.example.com/api/YouTube/cookies/userscript.user.js",
             loader,
@@ -75,8 +75,14 @@ public sealed class MediaCookiesIntegrationTests
             StringComparison.Ordinal
         );
         Assert.Contains("GM_cookie", loader, StringComparison.Ordinal);
-        Assert.Contains("runtime-exec-failed", loader, StringComparison.Ordinal);
         Assert.Contains("providerRoots", loader, StringComparison.Ordinal);
+        Assert.Contains("var loaderVersion = '2.0.0';", loader, StringComparison.Ordinal);
+        Assert.Contains("var scriptRevision = 0;", loader, StringComparison.Ordinal);
+        Assert.Contains(UserscriptTemplateConstants.DefaultBody, loader, StringComparison.Ordinal);
+        Assert.DoesNotContain("new Function", loader, StringComparison.Ordinal);
+        Assert.DoesNotContain("eval", loader, StringComparison.Ordinal);
+        Assert.DoesNotContain("trustedTypes", loader, StringComparison.Ordinal);
+        Assert.DoesNotContain("userscript-runtime", loader, StringComparison.Ordinal);
 
         var runtimeResponse = await anonymous.GetFromJsonAsync<
             OperationResult<CookieUserscriptRuntimeDto>
@@ -287,6 +293,16 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.Equal("console.log('v1');", active.Result!.Content);
         Assert.False(active.Result.IsBuiltin);
+
+        using var customLoaderResponse = await client.GetAsync(
+            "api/YouTube/cookies/userscript.user.js",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, customLoaderResponse.StatusCode);
+        var customLoader = await customLoaderResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("@version      2.0.0.1", customLoader, StringComparison.Ordinal);
+        Assert.Contains("var scriptRevision = 1;", customLoader, StringComparison.Ordinal);
+        Assert.Contains("console.log('v1');", customLoader, StringComparison.Ordinal);
 
         var pinned = await PinRevisionAsync(client, 1, pinned: true, cancellationToken);
         Assert.True(pinned.Success);

@@ -72,15 +72,21 @@ public sealed class YouTubeCookiesPublicController(
     }
 
     [HttpGet("userscript.user.js")]
-    public ContentResult GetUserscriptLoader()
+    public async Task<ContentResult> GetUserscriptLoader(
+        CancellationToken cancellationToken = default
+    )
     {
-        var loader = UserscriptTemplate.BuildLoader(
+        var active = await userscripts.GetActiveAsync(cancellationToken);
+        var hasActive = active.Success && active.Result is not null;
+        var script = UserscriptTemplate.BuildUserscript(
             ResolvePublicBaseUrl(),
-            environment.EnvironmentName
+            environment.EnvironmentName,
+            hasActive ? active.Result!.Content : UserscriptTemplateConstants.DefaultBody,
+            hasActive ? active.Result!.Revision : 0
         );
         Response.Headers.CacheControl = "no-store";
 
-        return Content(loader, "application/javascript; charset=utf-8");
+        return Content(script, "application/javascript; charset=utf-8");
     }
 
     [HttpGet("userscript-runtime")]
