@@ -37,17 +37,13 @@ export async function fetchPredictionSnapshot(
     }
 
     const payload: unknown = await response.json();
+    const parsed = parsePredictionSnapshot(payload);
 
-    if (
-      payload === null ||
-      typeof payload !== "object" ||
-      Array.isArray(payload) ||
-      !("prediction" in payload)
-    ) {
+    if (parsed.status !== "ok") {
       return { status: "failed" };
     }
 
-    return { status: "ok", prediction: parsePredictionSnapshot(payload) };
+    return parsed;
   } catch {
     return { status: "failed" };
   }

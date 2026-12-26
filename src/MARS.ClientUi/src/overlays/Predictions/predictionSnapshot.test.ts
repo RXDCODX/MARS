@@ -110,4 +110,32 @@ describe("fetchPredictionSnapshot", () => {
       status: "failed",
     });
   });
+
+  it("returns an ok-null snapshot for an explicit null prediction", async () => {
+    fetchMock.mockResolvedValueOnce(jsonResponse({ prediction: null }));
+    await expect(fetchPredictionSnapshot()).resolves.toEqual({
+      status: "ok",
+      prediction: null,
+    });
+  });
+
+  it("treats a malformed non-null prediction or invalid envelope as failed", async () => {
+    const invalidBodies: unknown[] = [
+      { prediction: undefined },
+      { prediction: [] },
+      { prediction: "prediction" },
+      { prediction: {} },
+      { prediction: { ...snapshotPrediction, phase: "unknown" } },
+      { prediction: { ...snapshotPrediction, outcomes: [] } },
+      null,
+      [],
+    ];
+
+    for (const body of invalidBodies) {
+      fetchMock.mockResolvedValueOnce(jsonResponse(body));
+      await expect(fetchPredictionSnapshot()).resolves.toEqual({
+        status: "failed",
+      });
+    }
+  });
 });

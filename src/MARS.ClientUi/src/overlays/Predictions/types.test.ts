@@ -164,18 +164,34 @@ describe("parsePredictionSnapshot", () => {
         prediction: activePrediction,
         extra: "ignored",
       })
-    ).toEqual(activePrediction);
+    ).toEqual({ status: "ok", prediction: activePrediction });
   });
 
-  it("returns null for an empty snapshot, missing field or invalid prediction", () => {
-    expect(parsePredictionSnapshot({ prediction: null })).toBeNull();
-    expect(parsePredictionSnapshot({})).toBeNull();
-    expect(parsePredictionSnapshot(null)).toBeNull();
-    expect(parsePredictionSnapshot(activePrediction)).toBeNull();
-    expect(
-      parsePredictionSnapshot({
-        prediction: { ...activePrediction, phase: "unknown" },
-      })
-    ).toBeNull();
+  it("returns an ok-null snapshot only for an explicit null prediction", () => {
+    expect(parsePredictionSnapshot({ prediction: null })).toEqual({
+      status: "ok",
+      prediction: null,
+    });
+  });
+
+  it.each([
+    ["missing field", {}],
+    ["null envelope", null],
+    ["array envelope", []],
+    ["wire prediction without envelope", activePrediction],
+    ["undefined prediction", { prediction: undefined }],
+    ["primitive prediction", { prediction: "prediction" }],
+    ["array prediction", { prediction: [] }],
+    ["empty object prediction", { prediction: {} }],
+    [
+      "malformed non-null prediction",
+      { prediction: { ...activePrediction, phase: "unknown" } },
+    ],
+    [
+      "malformed outcomes",
+      { prediction: { ...activePrediction, outcomes: [] } },
+    ],
+  ])("returns failed for %s", (_label, payload) => {
+    expect(parsePredictionSnapshot(payload)).toEqual({ status: "failed" });
   });
 });
