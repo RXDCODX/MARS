@@ -505,6 +505,29 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "userLogin": "pyro",
       },
     },
+    {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
+    },
   ],
   [
     {
@@ -1008,6 +1031,29 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "twitchId": "250000",
         "userLogin": "mikufan",
       },
+    },
+    {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
     },
   ],
   [
@@ -1513,6 +1559,29 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "userLogin": "waifulover",
       },
     },
+    {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
+    },
   ],
   [
     {
@@ -2016,6 +2085,29 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "twitchId": "580000",
         "userLogin": "streamer",
       },
+    },
+    {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
     },
   ],
   [
@@ -2521,6 +2613,29 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "userLogin": "chatuser",
       },
     },
+    {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
+    },
   ],
   [
     {
@@ -3024,6 +3139,29 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
         "twitchId": "920000",
         "userLogin": "testuser",
       },
+    },
+    {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
     },
   ],
 ]
@@ -3759,6 +3897,35 @@ exports[`OverlayTestPanel templates > снимок метаданных и paylo
     },
     "title": "Emoji Roulette",
   },
+  {
+    "description": "Активный прогноз: исходы, баллы, таймер до блокировки и победитель.",
+    "event": "Prediction",
+    "overlayRoutes": [],
+    "payload": {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
+    },
+    "title": "Прогноз Channel Points",
+  },
 ]
 `;
 
@@ -4491,6 +4658,35 @@ exports[`OverlayTestPanel templates > снимок свежего импорта
       },
     },
     "title": "Emoji Roulette",
+  },
+  {
+    "description": "Активный прогноз: исходы, баллы, таймер до блокировки и победитель.",
+    "event": "Prediction",
+    "overlayRoutes": [],
+    "payload": {
+      "endedAt": null,
+      "id": "00000000-0000-4000-8000-000000000000",
+      "locksAt": "2026-01-01T12:01:00.000Z",
+      "outcomes": [
+        {
+          "channelPoints": 1250,
+          "color": "blue",
+          "id": "outcome-1",
+          "title": "Да",
+        },
+        {
+          "channelPoints": 300,
+          "color": "pink",
+          "id": "outcome-2",
+          "title": "Нет",
+        },
+      ],
+      "phase": "active",
+      "startedAt": "2026-01-01T12:00:00.000Z",
+      "title": "Кто победит?",
+      "winningOutcomeId": null,
+    },
+    "title": "Прогноз Channel Points",
   },
 ]
 `;

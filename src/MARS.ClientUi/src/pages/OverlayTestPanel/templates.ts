@@ -447,6 +447,26 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
       refundedRedemptions: 3,
     }),
   },
+  {
+    event: "Prediction",
+    title: "Прогноз Channel Points",
+    description:
+      "Активный прогноз: исходы, баллы, таймер до блокировки и победитель.",
+    overlayRoutes: [],
+    buildPayload: () => ({
+      id: uid(),
+      title: "Кто победит?",
+      phase: "active",
+      startedAt: new Date(Date.now()).toISOString(),
+      locksAt: new Date(Date.now() + 60_000).toISOString(),
+      endedAt: null,
+      winningOutcomeId: null,
+      outcomes: [
+        { id: "outcome-1", title: "Да", color: "blue", channelPoints: 1250 },
+        { id: "outcome-2", title: "Нет", color: "pink", channelPoints: 300 },
+      ],
+    }),
+  },
 ];
 
 export const TEMPLATE_BY_EVENT = new Map(
