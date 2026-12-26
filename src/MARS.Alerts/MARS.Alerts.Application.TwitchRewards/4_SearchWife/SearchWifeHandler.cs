@@ -115,12 +115,16 @@ public class SearchWifeHandler(
             return "Не удалось выполнить поиск супруга.";
         }
 
+        var restUser = await grpcClient.Twitch.GetFullUserByIdAsync(twitchId, cancellationToken);
         var user = new TwitchUserDto
         {
             TwitchId = twitchId,
-            UserLogin = waifuPayload.HostName ?? twitchId,
-            DisplayName = waifuPayload.HostName ?? twitchId,
-            ChatColor = waifuPayload.Color,
+            UserLogin = restUser?.UserLogin ?? waifuPayload.HostName ?? twitchId,
+            DisplayName = restUser?.DisplayName ?? waifuPayload.HostName ?? twitchId,
+            ProfileImageUrl = restUser?.ProfileImageUrl,
+            ChatColor = waifuPayload.Color ?? restUser?.ChatColor,
+            IsModerator = restUser?.IsModerator ?? false,
+            IsVip = restUser?.IsVip ?? false,
         };
 
         await hubContext.Clients.All.WaifuRoll(ToWaifuRollEvent(result, user));
@@ -155,6 +159,7 @@ public class SearchWifeHandler(
                     WhenPrivated = result.Husband.WhenPrivated,
                     LastWeddingCongratulatedMonths = result.Husband.LastWeddingCongratulatedMonths,
                     IsAutoHelloEnabled = result.Husband.IsAutoHelloEnabled,
+                    TwitchUser = user,
                 },
         };
     }
