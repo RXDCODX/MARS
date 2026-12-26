@@ -116,6 +116,7 @@
 | [UI хранилища Media Storage](services/media-storage-ui.md) | Razor-страница хранилища: хостинг, взаимодействие, безопасность, контейнеры и API |
 | [Подключение бота к Telegram](services/telegram-bot-connection.md) | Цикл входа и проб живости, таймауты, повтор отправки, метрика `mars_telegram_bot_connected`, алерт и диагностика инцидентов |
 | [Правила логов и алерты в Telegram](services/telegram-log-alerts.md) | Настройка правил Grafana Alerting по логам Loki: чёрный/белый списки, встроенные правила, Alertmanager, проверка и ограничения |
+| [Twitch Chat: живость подключения и диагностика](services/twitch-chat-reliability.md) | PING-watchdog, активная проверка, принудительное восстановление, каналы, диагностика в API и на WelcomePage |
 | [Управляемые cookies YouTube и Яндекс.Музыки](services/youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и userscript |
 | [YouTube: yt-dlp, JS-рантайм и cookies](services/youtube-yt-dlp.md) | JS-рантайм Deno и EJS, плагин Яндекс.Музыки, cookies, SoundCloud и Яндекс.Музыка по URL, диагностика статуса и повтор при 403 |
 
