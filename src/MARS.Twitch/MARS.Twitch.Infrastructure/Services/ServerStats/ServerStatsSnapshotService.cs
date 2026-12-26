@@ -30,7 +30,8 @@ public sealed class ServerStatsSnapshotService(
     IMarsGrpcClient grpcClient,
     IDiscordStatusClient discordStatusClient,
     TokenService tokenService,
-    ILogger<ServerStatsSnapshotService> logger
+    ILogger<ServerStatsSnapshotService> logger,
+    ITwitchChatLivenessState? chatLivenessState = null
 ) : IServerStatsSnapshotService
 {
     private static readonly Stopwatch UptimeStopwatch = Stopwatch.StartNew();
@@ -96,6 +97,7 @@ public sealed class ServerStatsSnapshotService(
             cancellationToken
         );
         var botToken = await tokenService.GetTokenAsync(TwitchAccountKind.Bot, cancellationToken);
+        var chatLiveness = chatLivenessState?.Snapshot;
 
         return new ServerStatsResponse
         {
@@ -123,6 +125,11 @@ public sealed class ServerStatsSnapshotService(
                 && TokenService.IsTokenFresh(botToken),
             ActiveChatAccount = twitchConnectionManager.ActiveChatAccount,
             IsChatFallback = twitchConnectionManager.IsChatFallback,
+            TwitchChatLastProbeAtUtc = chatLiveness?.LastProbeAtUtc,
+            TwitchChatLastProbeSucceeded = chatLiveness?.LastProbeSucceeded,
+            TwitchChatLastProbeError = chatLiveness?.LastProbeError,
+            TwitchChatLastProbeLatencyMs = chatLiveness?.LastProbeLatencyMs,
+            TwitchChatLastPingAtUtc = chatLiveness?.LastPingAtUtc,
             IsPuntoSwitcherEnabled = puntoSwitcherService.IsFilterEnabled,
             IsAudioControllerConnected = audioControllerConnected,
             IsTtsServiceAvailable = ttsStatus is not null,
