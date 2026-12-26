@@ -13,5 +13,6 @@
 | [Подключение бота к Telegram](telegram-bot-connection.md) | Цикл входа и проб живости, таймауты, повтор отправки, метрика `mars_telegram_bot_connected`, алерт и диагностика инцидентов |
 | [Правила логов и алерты в Telegram](telegram-log-alerts.md) | Настройка правил Grafana Alerting по логам Loki: чёрный/белый списки, встроенные правила, Alertmanager, проверка и ограничения |
 | [Twitch Chat: живость подключения и диагностика](twitch-chat-reliability.md) | PING-watchdog, активная проверка, принудительное восстановление, каналы, диагностика в API и на WelcomePage |
+| [Оверлей предсказаний Twitch](twitch-predictions-overlay.md) | Оверлей предсказаний Channel Points для OBS: поток EventSub → Alerts → хаб, снимок, состояния, звуки и проверка |
 | [Управляемые cookies YouTube и Яндекс.Музыки](youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и userscript |
 | [YouTube: yt-dlp, JS-рантайм и cookies](youtube-yt-dlp.md) | JS-рантайм Deno и EJS, плагин Яндекс.Музыки, cookies, SoundCloud и Яндекс.Музыка по URL, диагностика статуса и повтор при 403 |

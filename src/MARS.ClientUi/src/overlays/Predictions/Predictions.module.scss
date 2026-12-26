@@ -1,0 +1,556 @@
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+  background: transparent;
+  color: #fff;
+  font-family:
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    sans-serif;
+  line-height: 1.1;
+  pointer-events: none;
+  user-select: none;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5cqw;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 2.2cqw 2.5cqw 2.8cqw;
+  animation: stage-in 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.title {
+  display: -webkit-box;
+  max-width: 94%;
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: 3.4cqw;
+  font-weight: 900;
+  line-height: 1.08;
+  text-align: center;
+  letter-spacing: 0.01em;
+  overflow-wrap: break-word;
+  text-shadow:
+    0 0.16cqw 0.45cqw rgb(0 0 0 / 95%),
+    0 0 1.1cqw rgb(0 0 0 / 80%);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  animation: title-in 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.pair,
+.multi {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+}
+
+.pair {
+  gap: 1.5cqw;
+}
+
+.multi {
+  gap: 1.15cqw;
+}
+
+.pairHeader {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 1.1cqw;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.5cqw;
+}
+
+.pairOutcome {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55cqw;
+  min-width: 0;
+  color: #fff;
+  transition:
+    opacity 360ms ease,
+    filter 360ms ease;
+  animation: outcome-in 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.pairOutcomeLeft {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.pairOutcomeRight {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.pairName {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 2.55cqw;
+  font-weight: 900;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 0.14cqw 0.4cqw rgb(0 0 0 / 95%),
+    0 0 0.9cqw rgb(0 0 0 / 75%);
+}
+
+.pairMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.7cqw;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.pairOutcomeRight .pairMeta {
+  flex-direction: row-reverse;
+}
+
+.pointsPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 0.42cqw 1.25cqw;
+  border-radius: 999px;
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 20%) 0%,
+    rgb(0 0 0 / 14%) 100%
+  );
+  font-size: 2.05cqw;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0.1cqw 0.25cqw rgb(0 0 0 / 55%);
+  box-shadow:
+    inset 0 0.16cqw 0 rgb(255 255 255 / 28%),
+    0 0.25cqw 0.7cqw rgb(0 0 0 / 55%);
+}
+
+.pairOutcomeWinner .pointsPill {
+  box-shadow:
+    inset 0 0.16cqw 0 rgb(255 255 255 / 32%),
+    0 0 1.1cqw var(--seg-color, #fff),
+    0 0 0.25cqw rgb(255 255 255 / 85%);
+}
+
+.fallbackPercent {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 0.32cqw 0.9cqw;
+  border: 0.12cqw solid rgb(255 255 255 / 55%);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 45%);
+  color: #fff;
+  font-size: 1.85cqw;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 0.1cqw 0.28cqw rgb(0 0 0 / 85%);
+  animation: outcome-in 360ms ease-out backwards;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  max-width: 100%;
+  color: #fff;
+  text-align: center;
+  text-shadow:
+    0 0.14cqw 0.4cqw rgb(0 0 0 / 95%),
+    0 0 1cqw rgb(0 0 0 / 75%);
+}
+
+.timer {
+  font-size: 4.4cqw;
+  font-variant-numeric: tabular-nums;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.timerValue {
+  display: inline-block;
+}
+
+.locked {
+  font-size: 3.1cqw;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.multi .timer {
+  font-size: 3.6cqw;
+}
+
+.multi .locked {
+  font-size: 2.7cqw;
+}
+
+.result {
+  width: 100%;
+  min-width: 0;
+}
+
+.winnerLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.45cqw;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 2.45cqw;
+  font-weight: 800;
+  line-height: 1.15;
+  animation: winner-in 480ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+.multi .winnerLine {
+  font-size: 2.55cqw;
+}
+
+.winnerLead,
+.winnerDash,
+.winnerPercent {
+  flex: none;
+  white-space: nowrap;
+}
+
+.winnerName {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.winnerPercent {
+  color: #ffe066;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow:
+    0 0.14cqw 0.4cqw rgb(0 0 0 / 95%),
+    0 0 1.1cqw rgb(255 224 102 / 45%);
+}
+
+.legend {
+  display: grid;
+  gap: 0.65cqw 1.4cqw;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.4cqw;
+}
+
+.legendWrapped {
+  gap: 0.5cqw 1.4cqw;
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: 0.55cqw;
+  min-width: 0;
+  padding: 0.18cqw 0;
+  color: #fff;
+  font-size: 1.95cqw;
+  font-weight: 700;
+  line-height: 1.2;
+  transition:
+    opacity 360ms ease,
+    filter 360ms ease;
+  animation: outcome-in 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.legendDot {
+  flex: none;
+  width: 1.05cqw;
+  height: 1.05cqw;
+  border-radius: 50%;
+  box-shadow: 0 0 0.5cqw rgb(0 0 0 / 60%);
+}
+
+.legendWinner .legendDot {
+  box-shadow:
+    0 0 0.8cqw var(--dot-color, #fff),
+    0 0 0.2cqw rgb(255 255 255 / 85%);
+}
+
+.legendTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 0.12cqw 0.36cqw rgb(0 0 0 / 95%),
+    0 0 0.8cqw rgb(0 0 0 / 75%);
+}
+
+.legendPoints,
+.legendPercent {
+  flex: none;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow:
+    0 0.12cqw 0.36cqw rgb(0 0 0 / 95%),
+    0 0 0.8cqw rgb(0 0 0 / 75%);
+}
+
+.legendPercent {
+  color: #ffe066;
+}
+
+.strip {
+  --segment-gap: 0.275cqw;
+
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+  min-width: 0;
+  height: 6.8cqw;
+}
+
+.stripMulti {
+  --segment-gap: 0.225cqw;
+
+  height: 6.2cqw;
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  flex: 0 1 0;
+  align-items: stretch;
+  box-sizing: border-box;
+  min-width: 0;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  transition:
+    flex-grow 620ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 360ms ease,
+    filter 360ms ease,
+    transform 360ms ease;
+  animation: segment-in 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--seg-index, 0) * 70ms + 80ms);
+}
+
+.segmentSurface {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  margin: 0 min(var(--segment-gap, 0.225cqw), 15%);
+  overflow: hidden;
+  border-radius: 1.7cqw;
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 18%) 0%,
+    rgb(255 255 255 / 4%) 44%,
+    rgb(0 0 0 / 14%) 100%
+  );
+  box-shadow:
+    inset 0 0.14cqw 0 rgb(255 255 255 / 24%),
+    0 0.35cqw 0.9cqw rgb(0 0 0 / 45%);
+  transition: box-shadow 360ms ease;
+}
+
+.segmentMulti .segmentSurface {
+  border-radius: 1.5cqw;
+}
+
+.segmentLeft .segmentSurface {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.segmentRight .segmentSurface {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.segmentCenter .segmentSurface {
+  justify-content: center;
+  text-align: center;
+}
+
+.segmentPercent {
+  display: inline-block;
+  margin: 0 1.8cqw;
+  font-size: 3.5cqw;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  text-shadow:
+    0 0.14cqw 0.35cqw rgb(0 0 0 / 55%),
+    0 0 0.8cqw rgb(0 0 0 / 45%);
+}
+
+.segmentMulti .segmentPercent {
+  margin: 0 1.2cqw;
+  font-size: 2.8cqw;
+}
+
+.segmentLoser {
+  opacity: 0.3;
+  filter: saturate(0.35) brightness(0.85);
+}
+
+.dimmed {
+  opacity: 0.3;
+  filter: saturate(0.45);
+}
+
+.segmentWinner {
+  z-index: 2;
+}
+
+.segmentWinner .segmentSurface {
+  outline: 0.22cqw solid rgb(255 255 255 / 90%);
+  outline-offset: 0.18cqw;
+  box-shadow:
+    inset 0 0.14cqw 0 rgb(255 255 255 / 30%),
+    0 0 1.4cqw 0.15cqw var(--seg-color, #fff),
+    0 0 3cqw rgb(255 255 255 / 45%);
+  animation: winner-pulse 1.15s ease-in-out infinite alternate;
+}
+
+.popValue {
+  display: inline-block;
+  animation: value-pop 480ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(2.4cqw) scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes title-in {
+  from {
+    opacity: 0;
+    transform: translateY(-1.4cqw) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes outcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.2cqw);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes segment-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.55) translateY(0.5cqw);
+  }
+
+  to {
+    opacity: 1;
+    transform: scaleY(1) translateY(0);
+  }
+}
+
+@keyframes value-pop {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.7) translateY(0.15em);
+  }
+
+  60% {
+    opacity: 1;
+    transform: scale(1.18) translateY(-0.05em);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes winner-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86) translateY(0.6cqw);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes winner-pulse {
+  from {
+    transform: scale(1);
+    filter: brightness(1.03) saturate(1.05);
+  }
+
+  to {
+    transform: scale(1.015);
+    filter: brightness(1.16) saturate(1.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage,
+  .title,
+  .pairOutcome,
+  .legendItem,
+  .segment,
+  .segmentSurface,
+  .segmentWinner .segmentSurface,
+  .winnerLine,
+  .fallbackPercent,
+  .popValue {
+    animation: none;
+    transition: none;
+  }
+}

@@ -29,6 +29,7 @@ using MARS.Twitch.Infrastructure.Services.HelloVideos;
 using MARS.Twitch.Infrastructure.Services.Inbox;
 using MARS.Twitch.Infrastructure.Services.Management;
 using MARS.Twitch.Infrastructure.Services.MiniGamesStats;
+using MARS.Twitch.Infrastructure.Services.Predictions;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 using MARS.Twitch.Infrastructure.Services.Rewards;
 using MARS.Twitch.Infrastructure.Services.ServerStats;
@@ -202,6 +203,9 @@ public class Program
             sp.GetRequiredService<ChannelRewardsService>()
         );
         builder.Services.AddSingleton<ChannelRewardsManager>();
+
+        // Снимок текущего прогноза Channel Points для оверлея.
+        builder.Services.AddSingleton<ITwitchPredictionsApi, TwitchLibPredictionsApi>();
 
         // Мост к MARS.Alerts: определения наград + планировочная активность (через gRPC).
 

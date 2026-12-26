@@ -37,6 +37,20 @@ public class EventSubSubscriptionPlanTests
         Assert.Equal(new[] { "channel.channel_points_custom_reward_redemption.add" }, missing);
     }
 
+    [Theory]
+    [InlineData("channel.prediction.begin")]
+    [InlineData("channel.prediction.progress")]
+    [InlineData("channel.prediction.lock")]
+    [InlineData("channel.prediction.end")]
+    public void MissingPredictionSubscriptionIsReported(string missingType)
+    {
+        var existing = EnabledAll().Where(e => e.Type != missingType);
+
+        var missing = EventSubSubscriptionPlan.FindMissing(existing);
+
+        Assert.Equal(new[] { missingType }, missing);
+    }
+
     [Fact]
     public void NothingIsMissingWhenAllRequiredTypesAreEnabled()
     {
@@ -93,6 +107,10 @@ public class EventSubSubscriptionPlanTests
         ("channel.moderator.add", "1"),
         ("channel.vip.add", "1"),
         ("channel.follow", "2"),
+        ("channel.prediction.begin", "1"),
+        ("channel.prediction.progress", "1"),
+        ("channel.prediction.lock", "1"),
+        ("channel.prediction.end", "1"),
     ];
 
     private static (string Type, string Version, string Status)[] EnabledAll() =>
