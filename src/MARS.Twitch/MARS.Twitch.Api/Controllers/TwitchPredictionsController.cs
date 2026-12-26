@@ -72,7 +72,7 @@ public class TwitchPredictionsController(
                 Title = prediction.Title,
                 Phase = prediction.Status.ToString().ToLowerInvariant(),
                 StartedAt = NullIfBlank(prediction.CreatedAt),
-                LocksAt = NullIfBlank(prediction.LockedAt),
+                LocksAt = ResolveLocksAt(prediction),
                 EndedAt = NullIfBlank(prediction.EndedAt),
                 WinningOutcomeId = NullIfBlank(prediction.WinningOutcomeId),
                 Outcomes =
@@ -89,6 +89,41 @@ public class TwitchPredictionsController(
                         .ToList()
                     ?? [],
             };
+
+    private static string? ResolveLocksAt(Prediction prediction)
+    {
+        var lockedAt = NullIfBlank(prediction.LockedAt);
+        if (lockedAt is not null || prediction.Status != PredictionStatus.ACTIVE)
+        {
+            return lockedAt;
+        }
+
+        if (
+            !int.TryParse(
+                prediction.PredictionWindow,
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var windowSeconds
+            )
+            || windowSeconds <= 0
+            || ParseTimestamp(prediction.CreatedAt) is not { } startedAt
+        )
+        {
+            return null;
+        }
+
+        try
+        {
+            return startedAt
+                .ToUniversalTime()
+                .AddSeconds(windowSeconds)
+                .UtcDateTime.ToString("O", CultureInfo.InvariantCulture);
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            return null;
+        }
+    }
 
     private static DateTimeOffset? ParseTimestamp(string? value) =>
         DateTimeOffset.TryParse(
