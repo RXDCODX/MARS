@@ -26,4 +26,54 @@ public class TwitchRewardAlertBindingsTests
         Assert.Equal(secondGuid, bindings[300]);
         Assert.Equal(new[] { 200 }, ambiguous);
     }
+
+    [Fact]
+    public void Build_Пустой_Список_Даёт_Пустые_Результаты()
+    {
+        var (bindings, ambiguous) = TwitchRewardAlertBindings.Build([]);
+
+        Assert.Empty(bindings);
+        Assert.Empty(ambiguous);
+    }
+
+    [Fact]
+    public void Build_Игнорирует_Пустые_И_Некорректные_Id()
+    {
+        var (bindings, ambiguous) = TwitchRewardAlertBindings.Build([
+            (100, Guid.Empty.ToString()),
+            (100, " "),
+            (100, string.Empty),
+            (200, null),
+        ]);
+
+        Assert.Empty(bindings);
+        Assert.Empty(ambiguous);
+    }
+
+    [Fact]
+    public void Build_Разные_Валидные_Id_Одной_Стоимости_Неоднозначны()
+    {
+        var (bindings, ambiguous) = TwitchRewardAlertBindings.Build([
+            (100, Guid.NewGuid().ToString()),
+            (100, Guid.NewGuid().ToString()),
+        ]);
+
+        Assert.Empty(bindings);
+        Assert.Equal([100], ambiguous);
+    }
+
+    [Fact]
+    public void Build_Повтор_Одного_Id_Не_Делает_Стоимость_Неоднозначной()
+    {
+        var id = Guid.NewGuid();
+
+        var (bindings, ambiguous) = TwitchRewardAlertBindings.Build([
+            (100, id.ToString()),
+            (100, id.ToString()),
+        ]);
+
+        Assert.Equal(id, Assert.Single(bindings).Value);
+        Assert.Equal(100, Assert.Single(bindings).Key);
+        Assert.Empty(ambiguous);
+    }
 }
