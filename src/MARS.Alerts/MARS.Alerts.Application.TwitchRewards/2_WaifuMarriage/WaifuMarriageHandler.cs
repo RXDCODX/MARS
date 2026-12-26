@@ -109,7 +109,16 @@ public class WaifuMarriageHandler(
                             Anime = result.Waifu.Anime ?? string.Empty,
                         };
                     await hubContext.Clients.All.MergeWaifu(
-                        new MergeWaifuEvent { Waifu = waifuInfo, Husband = result.Husband }
+                        new MergeWaifuEvent
+                        {
+                            Waifu = waifuInfo,
+                            Husband = result.Husband is null
+                                ? null
+                                : result.Husband with
+                                {
+                                    TwitchUser = user,
+                                },
+                        }
                     );
                 }
                 else
@@ -130,7 +139,16 @@ public class WaifuMarriageHandler(
                         };
 
                     await hubContext.Clients.All.ShowCurrentWife(
-                        new ShowCurrentWifeEvent { Waifu = waifuInfo, Husband = result.Husband }
+                        new ShowCurrentWifeEvent
+                        {
+                            Waifu = waifuInfo,
+                            Husband = result.Husband is null
+                                ? null
+                                : result.Husband with
+                                {
+                                    TwitchUser = user,
+                                },
+                        }
                     );
                 }
             }
