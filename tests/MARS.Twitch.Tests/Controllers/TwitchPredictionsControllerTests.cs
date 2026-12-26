@@ -34,6 +34,52 @@ public class TwitchPredictionsControllerTests
     }
 
     [Fact]
+    public async Task ActivePredictionComputesLocksAtFromCreatedAtAndPredictionWindow()
+    {
+        var controller = CreateController([
+            Prediction(
+                "active-1",
+                PredictionStatus.ACTIVE,
+                "2026-01-02T10:00:00Z",
+                predictionWindow: "300"
+            ),
+        ]);
+
+        var response = Unwrap(await controller.GetCurrent(TestContext.Current.CancellationToken));
+
+        Assert.NotNull(response.Prediction);
+        Assert.Equal("2026-01-02T10:00:00Z", response.Prediction.StartedAt);
+        Assert.Equal("2026-01-02T10:05:00.0000000Z", response.Prediction.LocksAt);
+    }
+
+    [Theory]
+    [InlineData("", "300")]
+    [InlineData("not-a-timestamp", "300")]
+    [InlineData("2026-01-02T10:00:00Z", null)]
+    [InlineData("2026-01-02T10:00:00Z", "abc")]
+    [InlineData("2026-01-02T10:00:00Z", "0")]
+    [InlineData("2026-01-02T10:00:00Z", "-30")]
+    public async Task ActivePredictionWithUnusableLockInputsHasNoLocksAt(
+        string createdAt,
+        string? predictionWindow
+    )
+    {
+        var controller = CreateController([
+            Prediction(
+                "active-1",
+                PredictionStatus.ACTIVE,
+                createdAt,
+                predictionWindow: predictionWindow
+            ),
+        ]);
+
+        var response = Unwrap(await controller.GetCurrent(TestContext.Current.CancellationToken));
+
+        Assert.NotNull(response.Prediction);
+        Assert.Null(response.Prediction.LocksAt);
+    }
+
+    [Fact]
     public async Task LockedPredictionIsReturnedWhenThereIsNoActive()
     {
         var controller = CreateController([
@@ -237,7 +283,8 @@ public class TwitchPredictionsControllerTests
         string? lockedAt = null,
         string? endedAt = null,
         string? winningOutcomeId = null,
-        Outcome[]? outcomes = null
+        Outcome[]? outcomes = null,
+        string? predictionWindow = null
     ) =>
         TwitchLibModels.Create<Prediction>(
             ("Id", id),
@@ -247,7 +294,8 @@ public class TwitchPredictionsControllerTests
             ("LockedAt", lockedAt),
             ("EndedAt", endedAt),
             ("WinningOutcomeId", winningOutcomeId),
-            ("Outcomes", outcomes ?? [Outcome("outcome-1", "Да", "blue", 1, 100)])
+            ("Outcomes", outcomes ?? [Outcome("outcome-1", "Да", "blue", 1, 100)]),
+            ("PredictionWindow", predictionWindow)
         );
 
     private static Outcome Outcome(
