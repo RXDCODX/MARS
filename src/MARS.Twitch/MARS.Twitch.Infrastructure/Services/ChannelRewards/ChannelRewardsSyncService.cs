@@ -409,12 +409,17 @@ public class ChannelRewardsSyncService(
             toDelete.Clear();
         }
 
+        var effectiveRewards = remote.Select(r => (Cost: r.Cost, RewardId: (string?)r.Id)).ToList();
+        var deletedRewardIds = new List<string>();
+        var upsertedRewards = new List<(int Cost, string? RewardId)>();
+
         foreach (var reward in toDelete)
         {
             var deleted = await channelRewardsService.DeleteRewardAsync(reward.Id);
             if (deleted)
             {
                 result.Deleted++;
+                deletedRewardIds.Add(reward.Id);
                 await channelRewardsService.RewardsCacheService.InvalidateCacheAsync();
             }
             else
@@ -468,6 +473,7 @@ public class ChannelRewardsSyncService(
             if (updated)
             {
                 result.Updated++;
+                upsertedRewards.Add((record.Cost, remoteReward.Id));
                 record.TwitchRewardId = remoteReward.Id;
                 record.IsEnabled = record.IsEnabled && def.IsActive;
                 if (db.Entry(record).State != EntityState.Added)
@@ -499,6 +505,7 @@ public class ChannelRewardsSyncService(
             if (!string.IsNullOrWhiteSpace(id))
             {
                 result.Created++;
+                upsertedRewards.Add((record.Cost, id));
                 record.TwitchRewardId = id;
                 record.IsEnabled = record.IsEnabled && def.IsActive;
                 record.BindingStatus = "Bound";
@@ -517,18 +524,24 @@ public class ChannelRewardsSyncService(
             }
         }
 
+        var reconciledRewards = TwitchRewardAlertBindings.ApplyChanges(
+            effectiveRewards,
+            deletedRewardIds,
+            upsertedRewards
+        );
+
         _hasAppliedReconcile = true;
-        await SyncRewardAlertBindingsAsync(remote, cancellationToken);
+        await SyncRewardAlertBindingsAsync(reconciledRewards, cancellationToken);
         await NotifyIssuesAsync(result, cancellationToken);
         return result;
     }
 
     private async Task SyncRewardAlertBindingsAsync(
-        IReadOnlyList<CustomReward> remote,
+        IReadOnlyList<(int Cost, string? RewardId)> rewards,
         CancellationToken cancellationToken
     )
     {
-        var plan = TwitchRewardAlertBindings.Build(remote.Select(r => (r.Cost, (string?)r.Id)));
+        var plan = TwitchRewardAlertBindings.Build(rewards);
 
         if (plan.AmbiguousCosts.Count > 0)
         {
@@ -555,8 +568,9 @@ public class ChannelRewardsSyncService(
                 plan.Bindings.Count
             );
         }
-        catch (RpcException ex) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
+            // Привязка best-effort: ошибка MediaStorage не валит синк наград и повторится на следующем цикле.
             logger.LogWarning(ex, "Не удалось привязать алерты к наградам Twitch по стоимости");
         }
     }
