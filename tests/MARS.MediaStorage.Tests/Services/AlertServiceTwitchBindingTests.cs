@@ -64,27 +64,43 @@ public sealed class AlertServiceTwitchBindingTests : IDisposable
         var ct = TestContext.Current.CancellationToken;
         var emptyGuidAlert = CreateAlert(7341, Guid.Empty, "empty-guid");
         var staleGuidAlert = CreateAlert(7342, Guid.NewGuid(), "stale-guid");
+        var nullGuidAlert = CreateAlert(7344, null, "null-guid");
+        var sameCostAlert = CreateAlert(7344, Guid.NewGuid(), "same-cost");
         var otherCostGuid = Guid.NewGuid();
         var otherCostAlert = CreateAlert(7343, otherCostGuid, "other-cost");
         var newFirstGuid = Guid.NewGuid();
         var newSecondGuid = Guid.NewGuid();
+        var newThirdGuid = Guid.NewGuid();
 
         await using (var seed = await _factory.CreateDbContextAsync(ct))
         {
-            seed.Alerts.AddRange(emptyGuidAlert, staleGuidAlert, otherCostAlert);
+            seed.Alerts.AddRange(
+                emptyGuidAlert,
+                staleGuidAlert,
+                nullGuidAlert,
+                sameCostAlert,
+                otherCostAlert
+            );
             await seed.SaveChangesAsync(ct);
         }
 
-        var bindings = new Dictionary<int, Guid> { [7341] = newFirstGuid, [7342] = newSecondGuid };
+        var bindings = new Dictionary<int, Guid>
+        {
+            [7341] = newFirstGuid,
+            [7342] = newSecondGuid,
+            [7344] = newThirdGuid,
+        };
 
         var firstUpdated = await _service.BindTwitchGuidsByCostAsync(bindings, ct);
 
-        Assert.Equal(2, firstUpdated);
+        Assert.Equal(4, firstUpdated);
         await using (var check = await _factory.CreateDbContextAsync(ct))
         {
             var stored = (await check.Alerts.ToListAsync(ct)).ToDictionary(alert => alert.Id);
             Assert.Equal(newFirstGuid, stored[emptyGuidAlert.Id].MetaInfo.TwitchGuid);
             Assert.Equal(newSecondGuid, stored[staleGuidAlert.Id].MetaInfo.TwitchGuid);
+            Assert.Equal(newThirdGuid, stored[nullGuidAlert.Id].MetaInfo.TwitchGuid);
+            Assert.Equal(newThirdGuid, stored[sameCostAlert.Id].MetaInfo.TwitchGuid);
             Assert.Equal(otherCostGuid, stored[otherCostAlert.Id].MetaInfo.TwitchGuid);
             Assert.Equal(7343, stored[otherCostAlert.Id].MetaInfo.TwitchPointsCost);
         }

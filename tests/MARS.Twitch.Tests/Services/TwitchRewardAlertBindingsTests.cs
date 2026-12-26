@@ -63,6 +63,110 @@ public class TwitchRewardAlertBindingsTests
     }
 
     [Fact]
+    public void Build_Стоимость_С_Валидным_И_Невалидным_Id_Неоднозначна()
+    {
+        var validGuid = Guid.NewGuid();
+        var anotherValidGuid = Guid.NewGuid();
+
+        var (bindings, ambiguous) = TwitchRewardAlertBindings.Build([
+            (100, validGuid.ToString()),
+            (100, "not-a-guid"),
+            (200, anotherValidGuid.ToString()),
+            (200, Guid.Empty.ToString()),
+            (300, Guid.NewGuid().ToString()),
+        ]);
+
+        Assert.Equal([300], bindings.Keys);
+        Assert.Equal([100, 200], ambiguous);
+    }
+
+    [Fact]
+    public void Build_Группа_Только_С_Невалидными_Id_Пропускается_Молча()
+    {
+        var (bindings, ambiguous) = TwitchRewardAlertBindings.Build([
+            (100, "not-a-guid"),
+            (100, " "),
+            (200, null),
+            (300, Guid.NewGuid().ToString()),
+        ]);
+
+        Assert.Equal([300], bindings.Keys);
+        Assert.Empty(ambiguous);
+    }
+
+    [Fact]
+    public void ApplyChanges_Удаляет_Записи_По_Id_Без_Учёта_Регистра()
+    {
+        var deletedId = Guid.NewGuid().ToString();
+        var keptId = Guid.NewGuid().ToString();
+
+        var result = TwitchRewardAlertBindings.ApplyChanges(
+            [(341, deletedId), (500, keptId)],
+            [deletedId.ToUpperInvariant()],
+            []
+        );
+
+        Assert.Equal([(500, keptId)], result);
+    }
+
+    [Fact]
+    public void ApplyChanges_Заменяет_Запись_По_Upserted_Id_С_Новой_Стоимостью()
+    {
+        var id = Guid.NewGuid().ToString();
+
+        var result = TwitchRewardAlertBindings.ApplyChanges([(341, id)], [], [(999, id)]);
+
+        Assert.Equal([(999, id)], result);
+    }
+
+    [Fact]
+    public void ApplyChanges_Добавляет_Новые_Upserted_И_Сохраняет_Неизменённые()
+    {
+        var existingId = Guid.NewGuid().ToString();
+        var addedId = Guid.NewGuid().ToString();
+
+        var result = TwitchRewardAlertBindings.ApplyChanges(
+            [(341, existingId)],
+            [],
+            [(500, addedId)]
+        );
+
+        Assert.Equal([(341, existingId), (500, addedId)], result);
+    }
+
+    [Fact]
+    public void ApplyChanges_Пустые_Списки_Дают_Пустой_Результат()
+    {
+        var result = TwitchRewardAlertBindings.ApplyChanges([], [], []);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public void ApplyChanges_Замена_Награды_Одной_Стоимости_Привязывает_Новый_Guid()
+    {
+        var oldGuid = Guid.NewGuid();
+        var newGuid = Guid.NewGuid();
+        var keptGuid = Guid.NewGuid();
+        var oldId = oldGuid.ToString();
+        var newId = newGuid.ToString();
+        var keptId = keptGuid.ToString();
+
+        var reconciled = TwitchRewardAlertBindings.ApplyChanges(
+            [(341, oldId), (500, keptId)],
+            [oldId.ToUpperInvariant()],
+            [(341, newId)]
+        );
+        var (bindings, ambiguous) = TwitchRewardAlertBindings.Build(reconciled);
+
+        Assert.Equal(2, bindings.Count);
+        Assert.Equal(newGuid, bindings[341]);
+        Assert.Equal(keptGuid, bindings[500]);
+        Assert.DoesNotContain(oldGuid, bindings.Values);
+        Assert.Empty(ambiguous);
+    }
+
+    [Fact]
     public void Build_Повтор_Одного_Id_Не_Делает_Стоимость_Неоднозначной()
     {
         var id = Guid.NewGuid();
