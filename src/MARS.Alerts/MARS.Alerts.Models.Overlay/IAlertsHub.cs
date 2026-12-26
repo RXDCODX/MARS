@@ -114,4 +114,7 @@ public interface IAlertsHub
 
     /// <summary>Эмодзи-рулетка.</summary>
     Task EmojiRoulette(EmojiRouletteEvent emojiRoulette);
+
+    /// <summary>Состояние прогноза Channel Points.</summary>
+    Task Prediction(PredictionEvent prediction);
 }
