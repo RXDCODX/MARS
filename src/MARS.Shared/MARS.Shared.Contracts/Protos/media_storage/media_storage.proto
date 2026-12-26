@@ -10,6 +10,7 @@ service MediaStorageService {
   rpc GetMediaInfo (GetMediaInfoRequest) returns (MediaInfo);
   rpc GetNextRandomMeme (GetNextRandomMemeRequest) returns (MediaInfo);
   rpc GetAllAlerts (google.protobuf.Empty) returns (GetAllAlertsResponse);
+  rpc SyncTwitchRewardBindings (SyncTwitchRewardBindingsRequest) returns (SyncTwitchRewardBindingsResponse);
   rpc UploadMemoryFile (UploadMemoryFileRequest) returns (UploadMemoryFileResponse);
   rpc CreateDownloadJob (CreateDownloadJobRequest) returns (DownloadJobResponse);
   rpc GetDownloadJob (GetDownloadJobRequest) returns (DownloadJobResponse);
@@ -27,6 +28,19 @@ message GetNextRandomMemeRequest {
 
 message GetAllAlertsResponse {
   repeated MediaInfo alerts = 1;
+}
+
+message TwitchRewardBinding {
+  int32 points_cost = 1;
+  string twitch_guid = 2;
+}
+
+message SyncTwitchRewardBindingsRequest {
+  repeated TwitchRewardBinding bindings = 1;
+}
+
+message SyncTwitchRewardBindingsResponse {
+  int32 updated = 1;
 }
 
 message UploadMemoryFileRequest {
