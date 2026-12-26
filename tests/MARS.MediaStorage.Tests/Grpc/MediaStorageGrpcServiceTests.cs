@@ -149,6 +149,29 @@ public sealed class MediaStorageGrpcServiceTests
     }
 
     [Fact]
+    public async Task SyncTwitchRewardBindings_Пустой_TwitchGuid_Даёт_InvalidArgument()
+    {
+        var (service, alerts) = CreateService();
+
+        var exception = await Assert.ThrowsAsync<RpcException>(() =>
+            service.SyncTwitchRewardBindings(
+                Request((341, Guid.Empty.ToString())),
+                Mock.Of<ServerCallContext>()
+            )
+        );
+
+        Assert.Equal(StatusCode.InvalidArgument, exception.StatusCode);
+        alerts.Verify(
+            x =>
+                x.BindTwitchGuidsByCostAsync(
+                    It.IsAny<IReadOnlyDictionary<int, Guid>>(),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Never
+        );
+    }
+
+    [Fact]
     public async Task SyncTwitchRewardBindings_Конфликт_Guid_Одной_Стоимости_Даёт_InvalidArgument()
     {
         var (service, alerts) = CreateService();
