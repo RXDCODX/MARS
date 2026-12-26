@@ -1,10 +1,13 @@
 using System.Reflection;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Domain.Entities;
+using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Connection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
+using TwitchLib.Api.Interfaces;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
 using TwitchLib.Communication.Interfaces;
@@ -88,8 +91,12 @@ public class TwitchConnectionManagerTests
     [Theory]
     [InlineData(TwitchAccountKind.Bot, null, new[] { "rxdcodx", "catisaai" })]
     [InlineData(TwitchAccountKind.Bot, "  ", new[] { "rxdcodx", "catisaai" })]
+    [InlineData(TwitchAccountKind.Bot, "#", new[] { "rxdcodx", "catisaai" })]
+    [InlineData(TwitchAccountKind.Bot, " # ", new[] { "rxdcodx", "catisaai" })]
     [InlineData(TwitchAccountKind.Bot, " #Other-Bot ", new[] { "rxdcodx", "other-bot" })]
     [InlineData(TwitchAccountKind.Bot, "rxdcodx", new[] { "rxdcodx" })]
+    [InlineData(TwitchAccountKind.Bot, " #RXDCodX ", new[] { "rxdcodx" })]
+    [InlineData(TwitchAccountKind.Bot, "CATISAAI", new[] { "rxdcodx", "catisaai" })]
     [InlineData(TwitchAccountKind.Owner, "catisaai", new[] { "rxdcodx" })]
     public void ResolveChannelsJoinsBotChannelOnlyForBotAccount(
         TwitchAccountKind kind,
@@ -250,6 +257,123 @@ public class TwitchConnectionManagerTests
     }
 
     /// <summary>
+    /// Принудительное восстановление без токена не должно принимать старый
+    /// «зомби»-клиент за живой: старый транспорт закрывается, возвращается false.
+    /// </summary>
+    [Fact]
+    public async Task ForcedReconnectWithoutTokenTearsDownZombieAndReportsFailure()
+    {
+        var harness = CreateFactoryHarness();
+        await using var manager = harness.CreateManager();
+        harness.Connected[0] = true;
+
+        var recovered = await manager.ForceReconnectAsync(
+            "ping-timeout",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(recovered);
+        Assert.False(manager.IsConnected);
+        harness.Clients[0].Verify(client => client.DisconnectAsync(), Times.Once);
+        harness.Transports[0].Verify(transport => transport.Dispose(), Times.Once);
+        Assert.Equal(2, harness.Clients.Count);
+        harness.Clients[1].Verify(client => client.ConnectAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ManualReconnectOnZombieWithoutTokenTearsDownOldConnection()
+    {
+        var harness = CreateFactoryHarness();
+        await using var manager = harness.CreateManager();
+        harness.Connected[0] = true;
+
+        var reconnected = await manager.ReconnectAsync();
+
+        Assert.False(reconnected);
+        Assert.False(manager.IsConnected);
+        Assert.Equal("manual-reconnect", manager.LastDisconnectReason);
+        harness.Clients[0].Verify(client => client.DisconnectAsync(), Times.Once);
+        harness.Transports[0].Verify(transport => transport.Dispose(), Times.Once);
+        Assert.Equal(2, harness.Clients.Count);
+        harness.Clients[1].Verify(client => client.ConnectAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task ForcedReconnectWithLoginResolutionFailureTearsDownZombieAndReportsFailure()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var tokenService = await TwitchTokenServiceStub.WithBotTokenAsync(cancellationToken: ct);
+        var harness = CreateFactoryHarness();
+        await using var manager = harness.CreateManager(
+            tokenService: tokenService,
+            api: Mock.Of<ITwitchAPI>()
+        );
+        harness.Connected[0] = true;
+
+        var recovered = await manager.ForceReconnectAsync("probe-timeout", ct);
+
+        Assert.False(recovered);
+        Assert.False(manager.IsConnected);
+        harness.Clients[0].Verify(client => client.DisconnectAsync(), Times.Once);
+        harness.Transports[0].Verify(transport => transport.Dispose(), Times.Once);
+        Assert.Equal(2, harness.Clients.Count);
+        harness.Clients[1].Verify(client => client.ConnectAsync(), Times.Never);
+        harness
+            .Clients[1]
+            .Verify(
+                client =>
+                    client.Initialize(It.IsAny<ConnectionCredentials>(), It.IsAny<List<string>>()),
+                Times.Never
+            );
+    }
+
+    [Fact]
+    public async Task ForcedReconnectCancellationLogsNoError()
+    {
+        var harness = CreateFactoryHarness();
+        var logger = new RecordingLogger<TwitchConnectionManager>();
+        await using var manager = harness.CreateManager(logger: logger);
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        var recovered = await manager.ForceReconnectAsync("manual-reconnect", cancellation.Token);
+
+        Assert.False(recovered);
+        Assert.DoesNotContain(LogLevel.Error, logger.Levels);
+    }
+
+    [Fact]
+    public async Task ForcedReconnectAfterStopReturnsFalseWithoutConnecting()
+    {
+        var harness = CreateFactoryHarness();
+        await using var manager = harness.CreateManager();
+        await manager.StopAsync(TestContext.Current.CancellationToken);
+
+        var recovered = await manager.ForceReconnectAsync(
+            "manual-reconnect",
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.False(recovered);
+        Assert.Single(harness.Clients);
+        harness.Clients[0].Verify(client => client.ConnectAsync(), Times.Never);
+    }
+
+    [Fact]
+    public async Task HealthCheckAfterStopDoesNotReconnect()
+    {
+        var harness = CreateFactoryHarness();
+        await using var manager = harness.CreateManager();
+        await manager.StartAsync(TestContext.Current.CancellationToken);
+        await manager.StopAsync(TestContext.Current.CancellationToken);
+
+        await InvokePrivateAsync(manager, "HealthCheckAsync");
+
+        Assert.Single(harness.Clients);
+        harness.Clients[0].Verify(client => client.ConnectAsync(), Times.Never);
+    }
+
+    /// <summary>
     /// Менеджер освобождает транспорт: иначе сокет остался бы висеть после
     /// остановки сервиса.
     /// </summary>
@@ -282,7 +406,11 @@ public class TwitchConnectionManagerTests
 
         public List<bool> Connected { get; } = [];
 
-        public TwitchConnectionManager CreateManager()
+        public TwitchConnectionManager CreateManager(
+            ILogger<TwitchConnectionManager>? logger = null,
+            TokenService? tokenService = null,
+            ITwitchAPI? api = null
+        )
         {
             Func<string, IClient> transportFactory = _ =>
             {
@@ -313,11 +441,11 @@ public class TwitchConnectionManagerTests
             };
 
             return new TwitchConnectionManager(
-                NullLogger<TwitchConnectionManager>.Instance,
+                logger ?? NullLogger<TwitchConnectionManager>.Instance,
                 new StaticOptionsMonitor<TwitchConfiguration>(new TwitchConfiguration()),
                 NullLoggerFactory.Instance,
-                tokenService: null,
-                api: null,
+                tokenService: tokenService,
+                api: api,
                 livenessState: null,
                 transportFactory,
                 clientFactory
@@ -442,5 +570,23 @@ public class TwitchConnectionManagerTests
         )!;
 
         return (Task)method.Invoke(manager, [])!;
+    }
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<LogLevel> Levels { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        ) => Levels.Add(logLevel);
     }
 }

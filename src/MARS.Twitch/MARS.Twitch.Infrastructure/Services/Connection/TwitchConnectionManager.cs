@@ -253,23 +253,30 @@ public class TwitchConnectionManager
         // поэтому после повторной авторизации переподключение произойдёт само.
         _client.OnIncorrectLogin += async (_, _) =>
         {
-            LastDisconnectedAt = DateTime.Now;
-            LastDisconnectReason = "Login authentication failed";
-            _logger.LogError(
-                "Twitch отклонил токен чата (Login authentication failed). "
-                    + "Пройдите авторизацию заново (/twitch-auth) — после появления "
-                    + "валидного токена в БД подключение восстановится автоматически."
-            );
-
-            if (_tokenService is not null)
+            try
             {
-                await _tokenService.MarkNeedsReauthAsync(
-                    _activeChatKind,
-                    "chat login authentication failed"
+                LastDisconnectedAt = DateTime.Now;
+                LastDisconnectReason = "Login authentication failed";
+                _logger.LogError(
+                    "Twitch отклонил токен чата (Login authentication failed). "
+                        + "Пройдите авторизацию заново (/twitch-auth) — после появления "
+                        + "валидного токена в БД подключение восстановится автоматически."
                 );
-            }
 
-            _ = TryReconnectAsync();
+                if (_tokenService is not null)
+                {
+                    await _tokenService.MarkNeedsReauthAsync(
+                        _activeChatKind,
+                        "chat login authentication failed"
+                    );
+                }
+
+                _ = TryReconnectAsync();
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(exception, "Ошибка обработки отказа входа Twitch");
+            }
         };
     }
 
@@ -326,22 +333,42 @@ public class TwitchConnectionManager
 
     private async Task HealthCheckAsync()
     {
-        if (_manualDisconnect)
+        if (_stopping || _manualDisconnect)
         {
             return;
         }
 
-        if (!_client.IsConnected)
+        try
         {
-            _logger.LogWarning("Twitch chat disconnected (health check), attempting reconnect...");
+            await _reconnectLock.WaitAsync();
             try
             {
+                if (_stopping || _manualDisconnect || _client.IsConnected)
+                {
+                    return;
+                }
+
+                _logger.LogWarning(
+                    "Twitch chat disconnected (health check), attempting reconnect..."
+                );
                 await EnsureInitializedAndConnected();
             }
-            catch (Exception ex)
+            finally
             {
-                _logger.LogError(ex, "Health check reconnect failed");
+                _reconnectLock.Release();
             }
+        }
+        catch (ObjectDisposedException)
+        {
+            // Service is stopping or already disposed.
+        }
+        catch (OperationCanceledException)
+        {
+            // Service is stopping.
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Health check reconnect failed");
         }
     }
 
@@ -394,6 +421,10 @@ public class TwitchConnectionManager
             {
                 _reconnectLock.Release();
             }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogInformation("Остановка Twitch client отменена");
         }
         catch (Exception ex)
         {
@@ -502,8 +533,18 @@ public class TwitchConnectionManager
                 _reconnectCts?.Dispose();
                 _reconnectCts = new CancellationTokenSource();
 
-                await EnsureInitializedAndConnected(cancellationToken, forceRecreate: true);
-                return _client.IsConnected;
+                try
+                {
+                    return await EnsureInitializedAndConnected(
+                        cancellationToken,
+                        forceRecreate: true
+                    );
+                }
+                catch
+                {
+                    await ResetForcedConnectionAsync();
+                    throw;
+                }
             }
             finally
             {
@@ -578,9 +619,9 @@ public class TwitchConnectionManager
                     return;
                 }
 
-                await EnsureInitializedAndConnected();
+                var connected = await EnsureInitializedAndConnected(cancellationToken);
 
-                if (_client.IsConnected)
+                if (connected)
                 {
                     _logger.LogInformation("Successfully reconnected to Twitch");
                     IsReconnecting = false;
@@ -616,7 +657,7 @@ public class TwitchConnectionManager
         return TimeSpan.FromSeconds(delaySeconds);
     }
 
-    private async Task EnsureInitializedAndConnected(
+    private async Task<bool> EnsureInitializedAndConnected(
         CancellationToken cancellationToken = default,
         bool forceRecreate = false
     )
@@ -626,7 +667,12 @@ public class TwitchConnectionManager
         if (_tokenService is null)
         {
             _logger.LogWarning("TokenService недоступен — подключение к чату отложено.");
-            return;
+            if (forceRecreate)
+            {
+                await ResetForcedConnectionAsync();
+            }
+
+            return false;
         }
 
         TokenInfo? dbToken = null;
@@ -672,7 +718,12 @@ public class TwitchConnectionManager
                     "Не удалось определить логин владельца токена (GET /users). "
                         + "Подключение к чату отложено."
                 );
-                return;
+                if (forceRecreate)
+                {
+                    await ResetForcedConnectionAsync();
+                }
+
+                return false;
             }
 
             dbToken = candidate;
@@ -687,10 +738,15 @@ public class TwitchConnectionManager
                 "Токен Twitch не найден в БД. Пройдите авторизацию (кнопка на /twitch-auth "
                     + "или ссылка из Telegram). Подключение к чату отложено."
             );
-            return;
+            if (forceRecreate)
+            {
+                await ResetForcedConnectionAsync();
+            }
+
+            return false;
         }
 
-        await ApplyConnectionAsync(
+        return await ApplyConnectionAsync(
             dbToken.AccessToken,
             login,
             selectedKind,
@@ -727,6 +783,11 @@ public class TwitchConnectionManager
 
         if (_credentials is null)
         {
+            if (forceRecreate)
+            {
+                await ResetForcedConnectionAsync();
+            }
+
             return false;
         }
 
@@ -748,20 +809,12 @@ public class TwitchConnectionManager
                 return true;
             }
 
-            await DisconnectClientSafeAsync(cancellationToken);
+            await ReplaceClientCoreAsync(cancellationToken);
 
-            // Старый транспорт больше не используется — освобождаем его сокет и
-            // внутренние буферы, иначе они утекают при каждом переподключении.
-            (_transport as IDisposable)?.Dispose();
-
-            var config = _twitchOptions.CurrentValue;
-            _transport = _transportFactory(config.TransportProtocol);
-            _client = _clientFactory(_transport, config.TransportProtocol);
-            _initialized = false;
-            WireEvents();
-            TwitchClientProxy.GetProxyInstance(Client).ReplaceClient(_client);
-
-            var channels = ResolveChannels(chatAccountKind, config.ChatProbeChannel);
+            var channels = ResolveChannels(
+                chatAccountKind,
+                _twitchOptions.CurrentValue.ChatProbeChannel
+            );
             _client.Initialize(_credentials, channels);
             _initialized = true;
             _initializedWithToken = accessToken;
@@ -791,21 +844,17 @@ public class TwitchConnectionManager
         string? configuredProbeChannel
     )
     {
-        var channels = new List<string> { NormalizeChannel(TwitchConstants.Channel) };
+        var channels = new List<string>
+        {
+            TwitchChatChannels.Normalize(TwitchConstants.Channel) ?? TwitchConstants.Channel,
+        };
         if (chatAccountKind != TwitchAccountKind.Bot)
         {
             return channels;
         }
 
-        var botChannel = NormalizeChannel(
-            string.IsNullOrWhiteSpace(configuredProbeChannel)
-                ? TwitchConstants.BotName
-                : configuredProbeChannel
-        );
-        if (
-            !string.IsNullOrWhiteSpace(botChannel)
-            && !channels.Contains(botChannel, StringComparer.OrdinalIgnoreCase)
-        )
+        var botChannel = TwitchChatChannels.ResolveProbeChannel(configuredProbeChannel);
+        if (!channels.Contains(botChannel, StringComparer.OrdinalIgnoreCase))
         {
             channels.Add(botChannel);
         }
@@ -813,8 +862,35 @@ public class TwitchConnectionManager
         return channels;
     }
 
-    private static string NormalizeChannel(string value) =>
-        value.Trim().TrimStart('#').ToLowerInvariant();
+    private async Task ReplaceClientCoreAsync(CancellationToken cancellationToken)
+    {
+        await DisconnectClientSafeAsync(cancellationToken);
+
+        // Старый транспорт больше не используется — освобождаем его сокет и
+        // внутренние буферы, иначе они утекают при каждом переподключении.
+        (_transport as IDisposable)?.Dispose();
+
+        var config = _twitchOptions.CurrentValue;
+        _transport = _transportFactory(config.TransportProtocol);
+        _client = _clientFactory(_transport, config.TransportProtocol);
+        _initialized = false;
+        _initializedWithToken = string.Empty;
+        WireEvents();
+        TwitchClientProxy.GetProxyInstance(Client).ReplaceClient(_client);
+    }
+
+    private async Task ResetForcedConnectionAsync()
+    {
+        await _connectLock.WaitAsync();
+        try
+        {
+            await ReplaceClientCoreAsync(CancellationToken.None);
+        }
+        finally
+        {
+            _connectLock.Release();
+        }
+    }
 
     private async Task DisconnectClientSafeAsync(CancellationToken cancellationToken)
     {

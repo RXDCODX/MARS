@@ -1,7 +1,5 @@
 using System.Globalization;
 using System.Text;
-using MARS.Shared.Constants.Twitch;
-using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Configuration;
 using Microsoft.Extensions.Options;
 using TwitchLib.Client.Enums;
@@ -25,6 +23,7 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
     private const string ProbeMessagePrefix = "[MARS] probe ";
     private const string PingTimeoutReason = "ping-timeout";
     private const string ProbeTimeoutReason = "probe-timeout";
+    private const string LoginTimeoutReason = "login-timeout";
     private const int MaxErrorLength = 200;
 
     private readonly ITwitchClient _client;
@@ -33,7 +32,6 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
     private readonly IOptionsMonitor<TwitchConfiguration> _options;
     private readonly TimeProvider _timeProvider;
     private readonly ITwitchChatLivenessState _livenessState;
-    private readonly IBusinessActivityLogger _businessActivity;
     private readonly ILogger<TwitchChatLivenessMonitor> _logger;
 
     private readonly Lock _gate = new();
@@ -41,8 +39,10 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
     private readonly HashSet<string> _readyChannels = new(StringComparer.OrdinalIgnoreCase);
 
     private bool _subscribed;
+    private volatile bool _stopping;
     private bool _connected;
     private DateTimeOffset? _watchdogBaseAtUtc;
+    private DateTimeOffset? _handshakeStartedAtUtc;
     private DateTimeOffset? _nextProbeAtUtc;
     private bool _probeAwaitingReadiness;
     private bool _probeAwaitingAck;
@@ -58,7 +58,6 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         IOptionsMonitor<TwitchConfiguration> options,
         TimeProvider timeProvider,
         ITwitchChatLivenessState livenessState,
-        IBusinessActivityLogger businessActivity,
         ILogger<TwitchChatLivenessMonitor> logger
     )
     {
@@ -68,19 +67,20 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         _options = options;
         _timeProvider = timeProvider;
         _livenessState = livenessState;
-        _businessActivity = businessActivity;
         _logger = logger;
         Subscribe();
     }
 
     public override async Task StartAsync(CancellationToken cancellationToken)
     {
+        _stopping = false;
         Subscribe();
         await base.StartAsync(cancellationToken);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
     {
+        _stopping = true;
         try
         {
             await base.StopAsync(cancellationToken);
@@ -131,11 +131,8 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         ProbeMessagePrefix
         + timestamp.UtcDateTime.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
 
-    internal static string ResolveProbeChannel(string? configured)
-    {
-        var value = string.IsNullOrWhiteSpace(configured) ? TwitchConstants.BotName : configured;
-        return NormalizeChannel(value) ?? TwitchConstants.BotName;
-    }
+    internal static string ResolveProbeChannel(string? configured) =>
+        TwitchChatChannels.ResolveProbeChannel(configured);
 
     internal static TimeSpan ResolveProbeInterval(TwitchConfiguration configuration) =>
         ResolvePositive(configuration.ChatProbeInterval, DefaultProbeInterval);
@@ -153,11 +150,8 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         {
             _connected = true;
             _watchdogBaseAtUtc = now;
-            _readyChannels.Clear();
-            _probeAwaitingReadiness = false;
-            _probeAwaitingAck = false;
-            _probeSentAtUtc = default;
-            _pendingProbeChannel = null;
+            _handshakeStartedAtUtc = null;
+            ResetProbeStateLocked();
             _nextProbeAtUtc = now;
         }
 
@@ -170,11 +164,9 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         {
             _connected = false;
             _watchdogBaseAtUtc = null;
+            _handshakeStartedAtUtc = null;
             _nextProbeAtUtc = null;
-            _readyChannels.Clear();
-            _probeAwaitingReadiness = false;
-            _probeAwaitingAck = false;
-            _pendingProbeChannel = null;
+            ResetProbeStateLocked();
         }
     }
 
@@ -194,15 +186,21 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
 
         if (string.Equals(command, "PING", StringComparison.OrdinalIgnoreCase))
         {
+            var activeEpisode = false;
             lock (_gate)
             {
                 if (_connected)
                 {
                     _watchdogBaseAtUtc = now;
+                    activeEpisode = true;
                 }
             }
 
-            _livenessState.RecordPing(now);
+            if (activeEpisode)
+            {
+                _livenessState.RecordPing(now);
+            }
+
             return;
         }
 
@@ -220,6 +218,11 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
 
     internal async Task TickAsync(CancellationToken cancellationToken = default)
     {
+        if (_stopping)
+        {
+            return;
+        }
+
         var now = _timeProvider.GetUtcNow();
         var configuration = _options.CurrentValue;
         var pingTimeout = ResolvePingTimeout(configuration);
@@ -228,9 +231,39 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         var probeChannel = ResolveProbeChannel(configuration.ChatProbeChannel);
         var botActive = IsBotChatActive();
 
+        var loginTimedOut = false;
         var pingTimedOut = false;
         lock (_gate)
         {
+            if (_stopping)
+            {
+                return;
+            }
+
+            if (!_recoveryInProgress)
+            {
+                if (_connectionState.IsConnected && !_connected)
+                {
+                    if (_handshakeStartedAtUtc is { } handshakeStarted)
+                    {
+                        if (now - handshakeStarted >= probeTimeout)
+                        {
+                            loginTimedOut = true;
+                            BeginRecoveryLocked(now);
+                            _handshakeStartedAtUtc = null;
+                        }
+                    }
+                    else
+                    {
+                        _handshakeStartedAtUtc = now;
+                    }
+                }
+                else
+                {
+                    _handshakeStartedAtUtc = null;
+                }
+            }
+
             if (
                 _connected
                 && !_recoveryInProgress
@@ -239,14 +272,18 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
             )
             {
                 pingTimedOut = true;
-                _recoveryInProgress = true;
-                _watchdogBaseAtUtc = now;
-                _readyChannels.Clear();
-                _probeAwaitingReadiness = false;
-                _probeAwaitingAck = false;
-                _pendingProbeChannel = null;
-                _nextProbeAtUtc = null;
+                BeginRecoveryLocked(now);
             }
+        }
+
+        if (loginTimedOut)
+        {
+            _logger.LogWarning(
+                "Twitch chat connection did not complete login within {Timeout}; forcing reconnect",
+                probeTimeout
+            );
+            await TriggerRecoveryAsync(LoginTimeoutReason, cancellationToken);
+            return;
         }
 
         if (pingTimedOut)
@@ -254,10 +291,6 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
             _logger.LogWarning(
                 "Twitch chat PING watchdog timeout after {Timeout} without server PING; forcing reconnect",
                 pingTimeout
-            );
-            LogBusinessActivity(
-                "ping-timeout",
-                "PING watchdog: нет PING от Twitch дольше допустимого"
             );
             await TriggerRecoveryAsync(PingTimeoutReason, cancellationToken);
             return;
@@ -276,7 +309,7 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
 
         lock (_gate)
         {
-            if (!_connected || _recoveryInProgress)
+            if (_stopping || !_connected || _recoveryInProgress)
             {
                 return;
             }
@@ -286,12 +319,7 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
                 if (now - _probeSentAtUtc >= probeTimeout)
                 {
                     ackTimedOut = true;
-                    _recoveryInProgress = true;
-                    _watchdogBaseAtUtc = now;
-                    _probeAwaitingAck = false;
-                    _probeSentAtUtc = default;
-                    _pendingProbeChannel = null;
-                    _nextProbeAtUtc = null;
+                    BeginRecoveryLocked(now);
                 }
             }
             else if (_probeAwaitingReadiness)
@@ -299,15 +327,12 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
                 if (now - _probeAttemptStartedAtUtc >= probeTimeout)
                 {
                     readinessTimedOut = true;
-                    _recoveryInProgress = true;
-                    _watchdogBaseAtUtc = now;
-                    _probeAwaitingReadiness = false;
-                    _pendingProbeChannel = null;
-                    _nextProbeAtUtc = null;
+                    BeginRecoveryLocked(now);
                 }
                 else if (
                     _pendingProbeChannel is { } pendingChannel
                     && _readyChannels.Contains(pendingChannel)
+                    && IsChannelJoined(pendingChannel)
                 )
                 {
                     sendProbe = true;
@@ -316,7 +341,8 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
             else if (_nextProbeAtUtc is { } dueAt && now >= dueAt)
             {
                 startAttempt = true;
-                channelReady = _readyChannels.Contains(probeChannel);
+                channelReady =
+                    _readyChannels.Contains(probeChannel) && IsChannelJoined(probeChannel);
                 _probeAwaitingReadiness = true;
                 _probeAttemptStartedAtUtc = now;
                 _pendingProbeChannel = probeChannel;
@@ -338,29 +364,9 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
             return;
         }
 
-        if (startAttempt)
+        if (startAttempt && channelReady)
         {
-            if (channelReady)
-            {
-                sendProbe = true;
-            }
-            else
-            {
-                await EnsureProbeChannelJoinedAsync(probeChannel, cancellationToken);
-                lock (_gate)
-                {
-                    if (
-                        _connected
-                        && !_recoveryInProgress
-                        && _probeAwaitingReadiness
-                        && _pendingProbeChannel is { } pendingChannel
-                        && _readyChannels.Contains(pendingChannel)
-                    )
-                    {
-                        sendProbe = true;
-                    }
-                }
-            }
+            sendProbe = true;
         }
 
         if (sendProbe)
@@ -379,7 +385,7 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
 
     private void ProcessUserState(DateTimeOffset now, string? channelParam)
     {
-        var channel = NormalizeChannel(channelParam);
+        var channel = TwitchChatChannels.Normalize(channelParam);
         if (string.IsNullOrEmpty(channel))
         {
             return;
@@ -435,7 +441,7 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
 
         lock (_gate)
         {
-            if (!_connected || !_probeAwaitingAck)
+            if (!_connected || (!_probeAwaitingAck && !_probeAwaitingReadiness))
             {
                 return;
             }
@@ -453,46 +459,7 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
             "Активная проверка чата Twitch получила NOTICE (соединение живо, переподключение не требуется): {Error}",
             error
         );
-        LogBusinessActivity("probe-failed", "проверка чата Twitch получила NOTICE: " + error);
         SignalWake();
-    }
-
-    private async Task EnsureProbeChannelJoinedAsync(
-        string channel,
-        CancellationToken cancellationToken
-    )
-    {
-        try
-        {
-            var joined = _client.JoinedChannels;
-            if (
-                joined is not null
-                && joined.Any(item =>
-                    string.Equals(
-                        NormalizeChannel(item.Channel),
-                        channel,
-                        StringComparison.OrdinalIgnoreCase
-                    )
-                )
-            )
-            {
-                return;
-            }
-
-            await _client.JoinChannelAsync(channel);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(
-                exception,
-                "Не удалось войти в канал проверки Twitch {Channel}",
-                channel
-            );
-        }
     }
 
     private async Task SendProbeAsync(
@@ -543,7 +510,6 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
                 "Не удалось отправить активную проверку чата Twitch в {Channel}",
                 activeChannel
             );
-            LogBusinessActivity("probe-failed", "не удалось отправить проверку чата Twitch");
             await TriggerRecoveryAsync("probe-send-failed", cancellationToken);
         }
     }
@@ -552,27 +518,28 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
     {
         _livenessState.RecordProbe(now, succeeded: false, error: error, latencyMs: null);
         _logger.LogWarning("Активная проверка чата Twitch не подтверждена: {Error}", error);
-        LogBusinessActivity("probe-failed", "проверка чата Twitch не подтверждена: " + error);
     }
 
     private async Task TriggerRecoveryAsync(string reason, CancellationToken cancellationToken)
     {
-        _logger.LogWarning(
-            "Принудительное восстановление подключения чата Twitch: {Reason}",
-            reason
-        );
-        LogBusinessActivity(
-            "recovery-triggered",
-            "запущено принудительное переподключение чата Twitch: " + reason
-        );
+        if (_stopping)
+        {
+            return;
+        }
 
         try
         {
             var recovered = await _recovery.ForceReconnectAsync(reason, cancellationToken);
+            if (!recovered)
+            {
+                MarkRecoveryFailed();
+            }
+
             LogRecoveryOutcome(reason, recovered, exception: null);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            MarkRecoveryFailed();
             _logger.LogInformation(
                 "Принудительное восстановление подключения чата Twitch отменено: {Reason}",
                 reason
@@ -580,6 +547,7 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         }
         catch (Exception exception)
         {
+            MarkRecoveryFailed();
             LogRecoveryOutcome(reason, recovered: false, exception);
         }
         finally
@@ -612,39 +580,11 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         }
     }
 
-    private void LogBusinessActivity(string action, string summary)
-    {
-        try
-        {
-            _businessActivity.Log(
-                new BusinessActivity
-                {
-                    Category = "twitch-chat",
-                    Action = action,
-                    Outcome = BusinessActivityOutcome.Failed,
-                    ActorType = "system",
-                    ActorDisplayName = "MARS.Twitch",
-                    Platform = "Twitch",
-                    SubjectType = "twitch-chat",
-                    Summary = summary,
-                    Level = BusinessActivityLevel.Warning,
-                }
-            );
-        }
-        catch (Exception exception)
-        {
-            _logger.LogDebug(exception, "Не удалось записать бизнес-активность чата Twitch");
-        }
-    }
-
     private void ClearPendingProbe(TimeSpan? nextInterval = null)
     {
         lock (_gate)
         {
-            _probeAwaitingAck = false;
-            _probeAwaitingReadiness = false;
-            _probeSentAtUtc = default;
-            _pendingProbeChannel = null;
+            ResetProbeStateLocked();
             if (nextInterval is { } interval)
             {
                 _nextProbeAtUtc = _timeProvider.GetUtcNow() + interval;
@@ -658,12 +598,63 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         {
             _connected = false;
             _watchdogBaseAtUtc = null;
+            _handshakeStartedAtUtc = null;
             _nextProbeAtUtc = null;
-            _readyChannels.Clear();
-            _probeAwaitingReadiness = false;
-            _probeAwaitingAck = false;
-            _probeSentAtUtc = default;
-            _pendingProbeChannel = null;
+            ResetProbeStateLocked();
+        }
+    }
+
+    private void ResetProbeStateLocked()
+    {
+        _readyChannels.Clear();
+        _probeAwaitingReadiness = false;
+        _probeAwaitingAck = false;
+        _probeSentAtUtc = default;
+        _pendingProbeChannel = null;
+    }
+
+    private void BeginRecoveryLocked(DateTimeOffset now)
+    {
+        _recoveryInProgress = true;
+        _watchdogBaseAtUtc = now;
+        _nextProbeAtUtc = null;
+        ResetProbeStateLocked();
+    }
+
+    private void MarkRecoveryFailed()
+    {
+        lock (_gate)
+        {
+            _connected = false;
+            _watchdogBaseAtUtc = null;
+            _handshakeStartedAtUtc = null;
+            _nextProbeAtUtc = null;
+            ResetProbeStateLocked();
+        }
+    }
+
+    private bool IsChannelJoined(string channel)
+    {
+        try
+        {
+            var joined = _client.JoinedChannels;
+            if (joined is null)
+            {
+                return false;
+            }
+
+            return joined.Any(item =>
+                string.Equals(
+                    TwitchChatChannels.Normalize(item.Channel),
+                    channel,
+                    StringComparison.OrdinalIgnoreCase
+                )
+            );
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "Не удалось прочитать список подключённых каналов Twitch");
+            return false;
         }
     }
 
@@ -942,16 +933,6 @@ public sealed class TwitchChatLivenessMonitor : BackgroundService
         }
 
         return true;
-    }
-
-    private static string? NormalizeChannel(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        return value.Trim().TrimStart('#').ToLowerInvariant();
     }
 
     private static string SanitizeNoticeError(string rawLine, string? trailing)

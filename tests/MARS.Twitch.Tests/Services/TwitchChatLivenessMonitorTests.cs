@@ -1,4 +1,3 @@
-using MARS.Shared.Kernel.Observability;
 using MARS.Twitch.Application.Configuration;
 using MARS.Twitch.Infrastructure.Services;
 using MARS.Twitch.Infrastructure.Services.Connection;
@@ -42,6 +41,8 @@ public class TwitchChatLivenessMonitorTests
 
         Assert.Equal("catisaai", TwitchChatLivenessMonitor.ResolveProbeChannel(null));
         Assert.Equal("catisaai", TwitchChatLivenessMonitor.ResolveProbeChannel("  "));
+        Assert.Equal("catisaai", TwitchChatLivenessMonitor.ResolveProbeChannel("#"));
+        Assert.Equal("catisaai", TwitchChatLivenessMonitor.ResolveProbeChannel(" # "));
         Assert.Equal("other-bot", TwitchChatLivenessMonitor.ResolveProbeChannel(" #Other-Bot "));
         Assert.Equal(
             TimeSpan.FromMinutes(30),
@@ -72,8 +73,8 @@ public class TwitchChatLivenessMonitorTests
         context.Monitor.HandleConnected();
         await context.Monitor.TickAsync(ct);
         context.Client.Verify(
-            client => client.JoinChannelAsync("catisaai", It.IsAny<bool>()),
-            Times.Once
+            client => client.JoinChannelAsync(It.IsAny<string>(), It.IsAny<bool>()),
+            Times.Never
         );
 
         // Первый USERSTATE — подтверждение входа в канал; он не считается ответом
@@ -113,10 +114,6 @@ public class TwitchChatLivenessMonitorTests
                 recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never
         );
-        context.Business.Verify(
-            business => business.Log(It.IsAny<BusinessActivity>()),
-            Times.Never
-        );
 
         // Следующая проверка — через 30 минут; с уже готовым каналом сообщение
         // уходит в том же тике, без ожидания USERSTATE входа.
@@ -133,6 +130,52 @@ public class TwitchChatLivenessMonitorTests
         context.Client.Verify(
             client => client.SendMessageAsync("catisaai", It.IsAny<string>(), It.IsAny<bool>()),
             Times.Exactly(2)
+        );
+    }
+
+    [Fact]
+    public async Task InitialTwoChannelConnectionNeverJoinsOrAcksOnJoinUserState()
+    {
+        var context = CreateMonitor(activeAccount: "bot", probeChannel: "other-bot");
+        var ct = TestContext.Current.CancellationToken;
+
+        context.Monitor.HandleConnected();
+        await context.Monitor.TickAsync(ct);
+
+        context.Client.Verify(
+            client => client.JoinChannelAsync(It.IsAny<string>(), It.IsAny<bool>()),
+            Times.Never
+        );
+
+        // Вход в основной канал — это ещё не готовность канала проверки.
+        context.Monitor.ProcessRawLine(":tmi.twitch.tv USERSTATE #rxdcodx");
+        await context.Monitor.TickAsync(ct);
+        context.Client.Verify(
+            client =>
+                client.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()),
+            Times.Never
+        );
+        Assert.Null(context.Liveness.Snapshot.LastProbeSucceeded);
+
+        // Первый USERSTATE канала проверки — только готовность, не подтверждение.
+        context.Monitor.ProcessRawLine(":tmi.twitch.tv USERSTATE #other-bot");
+        await context.Monitor.TickAsync(ct);
+        context.Client.Verify(
+            client =>
+                client.SendMessageAsync(
+                    "other-bot",
+                    "[MARS] probe 2026-12-26T12:00:00Z",
+                    It.IsAny<bool>()
+                ),
+            Times.Once
+        );
+        Assert.Null(context.Liveness.Snapshot.LastProbeSucceeded);
+
+        context.Monitor.ProcessRawLine(":tmi.twitch.tv USERSTATE #other-bot");
+        Assert.True(context.Liveness.Snapshot.LastProbeSucceeded);
+        context.Client.Verify(
+            client => client.JoinChannelAsync(It.IsAny<string>(), It.IsAny<bool>()),
+            Times.Never
         );
     }
 
@@ -154,28 +197,6 @@ public class TwitchChatLivenessMonitorTests
         context.Recovery.Verify(
             recovery =>
                 recovery.ForceReconnectAsync("probe-timeout", It.IsAny<CancellationToken>()),
-            Times.Once
-        );
-        context.Business.Verify(
-            business =>
-                business.Log(
-                    It.Is<BusinessActivity>(activity =>
-                        activity.Category == "twitch-chat"
-                        && activity.Action == "probe-failed"
-                        && activity.Outcome == BusinessActivityOutcome.Failed
-                    )
-                ),
-            Times.Once
-        );
-        context.Business.Verify(
-            business =>
-                business.Log(
-                    It.Is<BusinessActivity>(activity =>
-                        activity.Category == "twitch-chat"
-                        && activity.Action == "recovery-triggered"
-                        && activity.Outcome == BusinessActivityOutcome.Failed
-                    )
-                ),
             Times.Once
         );
 
@@ -234,16 +255,6 @@ public class TwitchChatLivenessMonitorTests
                 recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
             Times.Never
         );
-        context.Business.Verify(
-            business =>
-                business.Log(
-                    It.Is<BusinessActivity>(activity =>
-                        activity.Action == "probe-failed"
-                        && activity.Outcome == BusinessActivityOutcome.Failed
-                    )
-                ),
-            Times.Once
-        );
 
         // NOTICE — не повод рвать живое соединение: следующая проверка по расписанию.
         AdvanceWithPings(context, TimeSpan.FromMinutes(29).Add(TimeSpan.FromSeconds(59)));
@@ -263,6 +274,45 @@ public class TwitchChatLivenessMonitorTests
         context.Recovery.Verify(
             recovery =>
                 recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task NoticeDuringReadinessWaitRecordsFailureWithoutReconnect()
+    {
+        var context = CreateMonitor(activeAccount: "bot");
+        var ct = TestContext.Current.CancellationToken;
+
+        context.Monitor.HandleConnected();
+        await context.Monitor.TickAsync(ct);
+
+        context.Monitor.ProcessRawLine(
+            "@msg-id=msg_channel_suspended :tmi.twitch.tv NOTICE #catisaai :This channel has been suspended"
+        );
+
+        var snapshot = context.Liveness.Snapshot;
+        Assert.False(snapshot.LastProbeSucceeded);
+        Assert.Equal(
+            "msg_channel_suspended: This channel has been suspended",
+            snapshot.LastProbeError
+        );
+        Assert.Null(snapshot.LastProbeLatencyMs);
+        context.Client.Verify(
+            client =>
+                client.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()),
+            Times.Never
+        );
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+
+        await context.Monitor.TickAsync(ct);
+        context.Client.Verify(
+            client =>
+                client.SendMessageAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<bool>()),
             Times.Never
         );
     }
@@ -338,6 +388,169 @@ public class TwitchChatLivenessMonitorTests
     }
 
     [Fact]
+    public void StalePingWhileDisconnectedIsIgnored()
+    {
+        var context = CreateMonitor(activeAccount: "owner", fallback: true);
+
+        context.Monitor.ProcessRawLine("PING :tmi.twitch.tv");
+        Assert.Null(context.Liveness.Snapshot.LastPingAtUtc);
+
+        context.Monitor.HandleConnected();
+        context.Clock.Advance(TimeSpan.FromMinutes(1));
+        context.Monitor.ProcessRawLine("PING :tmi.twitch.tv");
+        Assert.Equal(Start.AddMinutes(1), context.Liveness.Snapshot.LastPingAtUtc);
+
+        context.Monitor.HandleDisconnected();
+        context.Clock.Advance(TimeSpan.FromMinutes(1));
+        context.Monitor.ProcessRawLine("PING :tmi.twitch.tv");
+        Assert.Equal(Start.AddMinutes(1), context.Liveness.Snapshot.LastPingAtUtc);
+    }
+
+    [Fact]
+    public async Task LoginStallAfterSocketOpenForcesReconnect()
+    {
+        var context = CreateMonitor(activeAccount: "bot");
+        var ct = TestContext.Current.CancellationToken;
+
+        context.ConnectionState.IsConnected = true;
+        await context.Monitor.TickAsync(ct);
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+
+        context.Clock.Advance(TimeSpan.FromSeconds(31));
+        await context.Monitor.TickAsync(ct);
+
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync("login-timeout", It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task ConnectedEventCancelsLoginTimeoutDeadline()
+    {
+        var context = CreateMonitor(activeAccount: "bot");
+        var ct = TestContext.Current.CancellationToken;
+
+        context.ConnectionState.IsConnected = true;
+        await context.Monitor.TickAsync(ct);
+        context.Clock.Advance(TimeSpan.FromSeconds(20));
+
+        context.Monitor.HandleConnected();
+        context.Clock.Advance(TimeSpan.FromSeconds(15));
+        await context.Monitor.TickAsync(ct);
+
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task DisconnectResetsLoginTimeoutDeadline()
+    {
+        var context = CreateMonitor(activeAccount: "bot");
+        var ct = TestContext.Current.CancellationToken;
+
+        context.ConnectionState.IsConnected = true;
+        await context.Monitor.TickAsync(ct);
+        context.Clock.Advance(TimeSpan.FromSeconds(20));
+        context.Monitor.HandleDisconnected();
+
+        await context.Monitor.TickAsync(ct);
+        context.Clock.Advance(TimeSpan.FromSeconds(20));
+        await context.Monitor.TickAsync(ct);
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+
+        context.Clock.Advance(TimeSpan.FromSeconds(11));
+        await context.Monitor.TickAsync(ct);
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync("login-timeout", It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task FailedRecoveryResetsMonitorStateAndAllowsRetry()
+    {
+        var context = CreateMonitor(activeAccount: "owner", fallback: true);
+        context
+            .Recovery.Setup(instance =>
+                instance.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(false);
+        var ct = TestContext.Current.CancellationToken;
+
+        context.Monitor.HandleConnected();
+        context.Clock.Advance(TimeSpan.FromMinutes(10).Add(TimeSpan.FromSeconds(1)));
+        await context.Monitor.TickAsync(ct);
+
+        context.Recovery.Verify(
+            recovery => recovery.ForceReconnectAsync("ping-timeout", It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+
+        // После неудачного восстановления соединение считается потерянным:
+        // устаревший PING не обновляет диагностику, а следующий тик не крутит
+        // восстановление в цикле.
+        context.Monitor.ProcessRawLine("PING :tmi.twitch.tv");
+        Assert.Null(context.Liveness.Snapshot.LastPingAtUtc);
+        await context.Monitor.TickAsync(ct);
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+
+        context.ConnectionState.IsConnected = true;
+        await context.Monitor.TickAsync(ct);
+        context.Clock.Advance(TimeSpan.FromSeconds(31));
+        await context.Monitor.TickAsync(ct);
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync("login-timeout", It.IsAny<CancellationToken>()),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task StopAsyncPreventsTimeoutRecovery()
+    {
+        var context = CreateMonitor(activeAccount: "bot");
+        var ct = TestContext.Current.CancellationToken;
+
+        await context.Monitor.StartAsync(ct);
+        try
+        {
+            context.ConnectionState.IsConnected = true;
+            await context.Monitor.TickAsync(ct);
+            context.Clock.Advance(TimeSpan.FromSeconds(31));
+            await context.Monitor.StopAsync(ct);
+            await context.Monitor.TickAsync(ct);
+        }
+        finally
+        {
+            context.Monitor.Dispose();
+        }
+
+        context.Recovery.Verify(
+            recovery =>
+                recovery.ForceReconnectAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
     public async Task ConfigurableProbeIntervalIsRespected()
     {
         var context = CreateMonitor(
@@ -375,8 +588,8 @@ public class TwitchChatLivenessMonitorTests
     {
         var clock = new FakeTimeProvider(Start);
         var proxy = TwitchClientProxy.Create();
-        var firstClient = CreateClientMock();
-        var secondClient = CreateClientMock();
+        var firstClient = CreateClientMock(["rxdcodx", "catisaai"]);
+        var secondClient = CreateClientMock(["rxdcodx", "catisaai"]);
         TwitchClientProxy.GetProxyInstance(proxy).ReplaceClient(firstClient.Object);
 
         var recovery = new Mock<ITwitchChatRecovery>();
@@ -389,13 +602,13 @@ public class TwitchChatLivenessMonitorTests
             new StaticOptionsMonitor<TwitchConfiguration>(new TwitchConfiguration()),
             clock,
             liveness,
-            Mock.Of<IBusinessActivityLogger>(),
             NullLogger<TwitchChatLivenessMonitor>.Instance
         );
 
         await monitor.StartAsync(TestContext.Current.CancellationToken);
         try
         {
+            monitor.HandleConnected();
             firstClient.Raise(
                 client => client.OnSendReceiveData += null,
                 firstClient.Object,
@@ -456,7 +669,8 @@ public class TwitchChatLivenessMonitorTests
     )
     {
         var clock = new FakeTimeProvider(Start);
-        var client = CreateClientMock();
+        var effectiveProbeChannel = probeChannel ?? "catisaai";
+        var client = CreateClientMock(["rxdcodx", effectiveProbeChannel]);
         var recovery = new Mock<ITwitchChatRecovery>();
         recovery
             .Setup(instance =>
@@ -470,10 +684,9 @@ public class TwitchChatLivenessMonitorTests
             IsChatFallback = fallback,
         };
         var liveness = new TwitchChatLivenessState();
-        var business = new Mock<IBusinessActivityLogger>();
         var configuration = new TwitchConfiguration
         {
-            ChatProbeChannel = probeChannel ?? "catisaai",
+            ChatProbeChannel = effectiveProbeChannel,
             ChatProbeInterval = probeInterval ?? TimeSpan.FromMinutes(30),
             ChatProbeTimeout = probeTimeout ?? TimeSpan.FromSeconds(30),
             ChatPingTimeout = pingTimeout ?? TimeSpan.FromMinutes(10),
@@ -485,17 +698,17 @@ public class TwitchChatLivenessMonitorTests
             new StaticOptionsMonitor<TwitchConfiguration>(configuration),
             clock,
             liveness,
-            business.Object,
             NullLogger<TwitchChatLivenessMonitor>.Instance
         );
 
-        return new MonitorContext(monitor, clock, client, recovery, liveness, business);
+        return new MonitorContext(monitor, clock, client, recovery, liveness, connectionState);
     }
 
-    private static Mock<ITwitchClient> CreateClientMock()
+    private static Mock<ITwitchClient> CreateClientMock(string[] joinedChannels)
     {
+        var joined = joinedChannels.Select(channel => JoinedChannelOf(channel)).ToArray();
         var client = new Mock<ITwitchClient>();
-        client.SetupGet(instance => instance.JoinedChannels).Returns(Array.Empty<JoinedChannel>());
+        client.SetupGet(instance => instance.JoinedChannels).Returns(joined);
         client
             .Setup(instance => instance.JoinChannelAsync(It.IsAny<string>(), It.IsAny<bool>()))
             .Returns(Task.CompletedTask);
@@ -509,13 +722,15 @@ public class TwitchChatLivenessMonitorTests
         return client;
     }
 
+    private static JoinedChannel JoinedChannelOf(string channel) => new(channel);
+
     private sealed record MonitorContext(
         TwitchChatLivenessMonitor Monitor,
         FakeTimeProvider Clock,
         Mock<ITwitchClient> Client,
         Mock<ITwitchChatRecovery> Recovery,
         TwitchChatLivenessState Liveness,
-        Mock<IBusinessActivityLogger> Business
+        TestConnectionState ConnectionState
     );
 
     private sealed class FakeTimeProvider(DateTimeOffset start) : TimeProvider
