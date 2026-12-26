@@ -18,10 +18,10 @@ namespace MARS.Shikimori.Models;
 /// адрес для тех, кому склеивать ничего не нужно.
 /// </para>
 /// <para>
-/// <c>AnimeTitle</c> и <c>MangaTitle</c> — самые короткие названия среди
-/// произведений персонажа: правило из монолитного
-/// <c>ShikimoriService.GetCharacterAnimeTitle</c>, перенесено в
-/// <c>MARS.Shikimori</c>, где и живут данные.
+/// <c>AnimeTitle</c> — основное произведение персонажа: TV-сезон с самой ранней
+/// датой выхода, иначе самое раннее не-PV произведение, и только затем самое
+/// короткое название. <c>MangaTitle</c> — самое короткое название манги. Правило
+/// живёт в <c>MARS.Shikimori</c>, где и данные.
 /// </para>
 /// </remarks>
 public sealed record ShikimoriCharacterRef(

@@ -118,10 +118,9 @@ public class ShikimoriService
     }
 
     /// <summary>
-    /// Персонаж по id. Названия аниме и манги — самые короткие среди
-    /// произведений персонажа, как выбирал монолитный
-    /// <c>GetCharacterAnimeTitle</c>: длинные японские названия в чате читаются
-    /// хуже.
+    /// Персонаж по id. Для аниме берётся основное произведение: TV-сезон с самой
+    /// ранней датой выхода, иначе самое раннее не-PV произведение, и только если
+    /// таких нет — самое короткое название. Для манги — самое короткое название.
     /// </summary>
     public async Task<ShikimoriCharacterRef?> GetCharacterAsync(
         long id,
@@ -147,7 +146,7 @@ public class ShikimoriService
                         character.Description,
                         BuildUrl(character.ImagePath ?? string.Empty),
                         character.ImagePath ?? string.Empty,
-                        PickShortestTitle(character.AnimeTitles),
+                        PickAnimeTitle(character.Animes),
                         PickShortestTitle(character.MangaTitles)
                     );
                 }
@@ -176,6 +175,57 @@ public class ShikimoriService
             info.TimeToResetSecond.TotalSeconds,
             info.TimeToResetMinute.TotalSeconds
         );
+    }
+
+    /// <summary>
+    /// Основное название аниме персонажа: сначала TV-сезон с самой ранней датой
+    /// выхода, затем самое раннее не-PV произведение, затем самое короткое
+    /// название. Работы без даты идут в конец, пустые названия отбрасываются.
+    /// </summary>
+    private static string? PickAnimeTitle(IReadOnlyList<ShikimoriAnimeWork>? animes)
+    {
+        if (animes is null)
+        {
+            return null;
+        }
+
+        var titled = animes.Where(anime => !string.IsNullOrWhiteSpace(anime.Title)).ToList();
+
+        if (titled.Count == 0)
+        {
+            return null;
+        }
+
+        var tv = titled
+            .Where(anime => string.Equals(anime.Kind, "tv", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (tv.Count > 0)
+        {
+            return PickEarliest(tv);
+        }
+
+        var nonPv = titled
+            .Where(anime => !string.Equals(anime.Kind, "pv", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (nonPv.Count > 0)
+        {
+            return PickEarliest(nonPv);
+        }
+
+        return PickShortestTitle(titled.Select(anime => anime.Title));
+    }
+
+    private static string? PickEarliest(IReadOnlyList<ShikimoriAnimeWork> works)
+    {
+        return works
+            .OrderBy(work => work.AiredOn is null)
+            .ThenBy(work => work.AiredOn)
+            .ThenBy(work => work.Title!.Length)
+            .ThenBy(work => work.Title, StringComparer.Ordinal)
+            .Select(work => work.Title)
+            .FirstOrDefault();
     }
 
     /// <summary>
