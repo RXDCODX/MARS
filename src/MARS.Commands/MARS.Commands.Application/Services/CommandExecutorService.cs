@@ -397,13 +397,11 @@ public class CommandExecutorService(CommandFactory commandFactory)
                 {
                     var commandInfo = command.GetParameterInfo();
                     var requiredParams = commandInfo.Where(p => p.Required).ToArray();
-                    var inputParts = string.IsNullOrWhiteSpace(input)
-                        ? []
-                        : BaseCommand.ParseParametersWithQuotes(input);
+                    Dictionary<string, object>? parameters = null;
 
-                    if (inputParts.Length < requiredParams.Length)
+                    if (string.IsNullOrWhiteSpace(input) && requiredParams.Length > 0)
                     {
-                        var missingParam = requiredParams[inputParts.Length];
+                        var missingParam = requiredParams[0];
                         result = CommandResult.Fail(
                             $"Не хватает параметра '{missingParam.Name}'. Использование: {commandName} {string.Join(" ", requiredParams.Select(p => $"<{p.Name}>"))}",
                             CommandErrorCode.BadArguments
@@ -411,8 +409,18 @@ public class CommandExecutorService(CommandFactory commandFactory)
                     }
                     else
                     {
-                        var parameters = command.ParseParameters(input);
+                        try
+                        {
+                            parameters = command.ParseParameters(input);
+                        }
+                        catch (CommandParameterException ex)
+                        {
+                            result = CommandResult.Fail(ex.Message, CommandErrorCode.BadArguments);
+                        }
+                    }
 
+                    if (parameters is not null)
+                    {
                         result = await ExecuteCommandAsync(
                             commandName,
                             parameters,

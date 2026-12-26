@@ -109,13 +109,9 @@ public sealed class CommandRequestListener(
             .Where(p => p.Required)
             .ToArray();
 
-        var inputParts = string.IsNullOrWhiteSpace(message.Input)
-            ? Array.Empty<string>()
-            : BaseCommand.ParseParametersWithQuotes(message.Input);
-
-        if (inputParts.Length < requiredParams.Length)
+        if (string.IsNullOrWhiteSpace(message.Input) && requiredParams.Length > 0)
         {
-            var missing = requiredParams[inputParts.Length];
+            var missing = requiredParams[0];
             await DeliverAsync(
                 message,
                 $"Не хватает параметра '{missing.Name}'. Использование: {prefix}{commandName} {string.Join(" ", requiredParams.Select(p => $"<{p.Name}>"))}",
@@ -179,6 +175,16 @@ public sealed class CommandRequestListener(
                 );
 
                 await ledger.AcceptAsync(invocation, cancellationToken);
+            }
+            catch (CommandParameterException ex)
+            {
+                await DeliverAsync(message, ex.Message, cancellationToken);
+                LogRejected(
+                    message,
+                    commandName,
+                    "invalid-parameters",
+                    $"команда {prefix}{commandName} отклонена: неверные параметры"
+                );
             }
             catch (Exception ex)
             {
@@ -245,6 +251,16 @@ public sealed class CommandRequestListener(
             {
                 await DeliverAsync(message, text, cancellationToken);
             }
+        }
+        catch (CommandParameterException ex)
+        {
+            await DeliverAsync(message, ex.Message, cancellationToken);
+            LogRejected(
+                message,
+                commandName,
+                "invalid-parameters",
+                $"команда {prefix}{commandName} отклонена: неверные параметры"
+            );
         }
         catch (Exception ex)
         {
