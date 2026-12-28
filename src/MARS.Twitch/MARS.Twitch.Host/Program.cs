@@ -39,6 +39,7 @@ using MARS.Twitch.Infrastructure.Services.TekkenStreams;
 using MARS.Twitch.Infrastructure.Services.TwitchFollowers;
 using MARS.Twitch.Infrastructure.Services.UserSync;
 using MARS.Twitch.Infrastructure.Services.Validation;
+using MARS.Twitch.Infrastructure.Services.VoiceClips;
 using MARS.Twitch.Infrastructure.Services.WeddingAnniversary;
 using MARS.Twitch.Infrastructure.Services.YouTube;
 using Microsoft.AspNetCore.Builder;
@@ -280,6 +281,11 @@ public class Program
         // Возврат ожидающих погашений: Helix-адаптер и обход управляемых наград.
         builder.Services.AddSingleton<ITwitchRedemptionApi, TwitchLibRedemptionApi>();
         builder.Services.AddSingleton<PendingRedemptionRefunder>();
+
+        // Голосовые клипы: настройки/история в БД, кулдаун и создание клипа на Twitch.
+        builder.Services.AddHttpClient(VoiceClipConstants.HttpClientName);
+        builder.Services.AddSingleton<ITwitchClipsApi, TwitchClipsApi>();
+        builder.Services.AddSingleton<IVoiceClipsService, VoiceClipsService>();
 
         // TwitchFollowers
         builder.Services.AddSingleton<FollowerDbService>();
