@@ -22,9 +22,17 @@ public sealed class VoiceClipNotificationProcessor(
 
     public async Task<int> ProcessPendingAsync(CancellationToken cancellationToken)
     {
+        var now = Now();
+        var timeoutCutoff = now - ClipCreationTimeout;
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var pending = await db
-            .VoiceClipHistoryEntries.Where(entry => entry.NotificationProcessedAtUtc == null)
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .Where(entry => entry.NotificationProcessedAtUtc == null)
+            .Where(entry =>
+                entry.Status != VoiceClipConstants.StatusCreating
+                || (entry.TwitchClipId != null && entry.TwitchClipId != "")
+                || entry.CreatedAtUtc <= timeoutCutoff
+            )
             .OrderBy(entry => entry.CreatedAtUtc)
             .ThenBy(entry => entry.Id)
             .Take(VoiceClipConstants.NotificationBatchSize)
@@ -42,7 +50,6 @@ public sealed class VoiceClipNotificationProcessor(
                     cancellationToken
                 )
             ?? new VoiceClipSettings();
-        var now = Now();
         var processedCount = 0;
         foreach (var entry in pending)
         {
@@ -71,7 +78,7 @@ public sealed class VoiceClipNotificationProcessor(
                 entry,
                 now,
                 cancellationToken
-            ),
+            ) == 1,
             VoiceClipConstants.StatusReady => await ProcessReadyAsync(
                 db,
                 entry,
@@ -86,7 +93,7 @@ public sealed class VoiceClipNotificationProcessor(
                 now,
                 cancellationToken
             ),
-            _ => await MarkProcessedAsync(db, entry, now, cancellationToken),
+            _ => await MarkProcessedAsync(db, entry, now, cancellationToken) == 1,
         };
     }
 
@@ -103,7 +110,7 @@ public sealed class VoiceClipNotificationProcessor(
             await NotifyReadyAsync(entry, settings, cancellationToken);
         }
 
-        return await MarkProcessedAsync(db, entry, now, cancellationToken);
+        return await MarkProcessedAsync(db, entry, now, cancellationToken) == 1;
     }
 
     private async Task<bool> ProcessCreatingAsync(
@@ -122,9 +129,14 @@ public sealed class VoiceClipNotificationProcessor(
                 return false;
             }
 
-            entry.Status = VoiceClipConstants.StatusFailed;
-            entry.Error = VoiceClipConstants.MissingClipIdError;
-            return await MarkProcessedAsync(db, entry, now, cancellationToken);
+            return await FailCreatingAsync(
+                    db,
+                    entry.Id,
+                    VoiceClipConstants.MissingClipIdError,
+                    requireClipId: false,
+                    now,
+                    cancellationToken
+                ) == 1;
         }
 
         string? clipUrl = null;
@@ -147,11 +159,25 @@ public sealed class VoiceClipNotificationProcessor(
 
         if (!string.IsNullOrWhiteSpace(clipUrl))
         {
-            entry.Status = VoiceClipConstants.StatusReady;
-            entry.ClipUrl = clipUrl;
-            entry.Error = null;
-            await NotifyReadyAsync(entry, settings, cancellationToken);
-            return await MarkProcessedAsync(db, entry, now, cancellationToken);
+            var transitioned = await MarkCreatingReadyAsync(
+                db,
+                entry.Id,
+                clipUrl,
+                cancellationToken
+            );
+            if (transitioned != 1)
+            {
+                return false;
+            }
+
+            var ready = await LoadEntryAsync(db, entry.Id, cancellationToken);
+            if (ready is null)
+            {
+                return false;
+            }
+
+            await NotifyReadyAsync(ready, settings, cancellationToken);
+            return await MarkProcessedAsync(db, ready, now, cancellationToken) == 1;
         }
 
         if (!expired)
@@ -159,22 +185,89 @@ public sealed class VoiceClipNotificationProcessor(
             return false;
         }
 
-        entry.Status = VoiceClipConstants.StatusFailed;
-        entry.Error = VoiceClipConstants.ClipTimeoutError;
-        return await MarkProcessedAsync(db, entry, now, cancellationToken);
+        return await FailCreatingAsync(
+                db,
+                entry.Id,
+                VoiceClipConstants.ClipTimeoutError,
+                requireClipId: true,
+                now,
+                cancellationToken
+            ) == 1;
     }
 
-    private async Task<bool> MarkProcessedAsync(
+    private static Task<int> MarkProcessedAsync(
         TwitchDbContext db,
         VoiceClipHistoryEntry entry,
         DateTime now,
         CancellationToken cancellationToken
+    ) =>
+        db
+            .VoiceClipHistoryEntries.Where(item =>
+                item.Id == entry.Id
+                && item.Status == entry.Status
+                && item.NotificationProcessedAtUtc == null
+            )
+            .ExecuteUpdateAsync(
+                setters => setters.SetProperty(item => item.NotificationProcessedAtUtc, now),
+                cancellationToken
+            );
+
+    private static Task<int> MarkCreatingReadyAsync(
+        TwitchDbContext db,
+        Guid id,
+        string clipUrl,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .VoiceClipHistoryEntries.Where(entry =>
+                entry.Id == id
+                && entry.Status == VoiceClipConstants.StatusCreating
+                && entry.NotificationProcessedAtUtc == null
+            )
+            .ExecuteUpdateAsync(
+                setters =>
+                    setters
+                        .SetProperty(entry => entry.Status, VoiceClipConstants.StatusReady)
+                        .SetProperty(entry => entry.ClipUrl, clipUrl)
+                        .SetProperty(entry => entry.Error, (string?)null),
+                cancellationToken
+            );
+
+    private static Task<int> FailCreatingAsync(
+        TwitchDbContext db,
+        Guid id,
+        string error,
+        bool requireClipId,
+        DateTime now,
+        CancellationToken cancellationToken
     )
     {
-        entry.NotificationProcessedAtUtc = now;
-        await db.SaveChangesAsync(cancellationToken);
-        return true;
+        var query = db.VoiceClipHistoryEntries.Where(entry =>
+            entry.Id == id
+            && entry.Status == VoiceClipConstants.StatusCreating
+            && entry.NotificationProcessedAtUtc == null
+        );
+        query = requireClipId
+            ? query.Where(entry => entry.TwitchClipId != null && entry.TwitchClipId != "")
+            : query.Where(entry => entry.TwitchClipId == null || entry.TwitchClipId == "");
+        return query.ExecuteUpdateAsync(
+            setters =>
+                setters
+                    .SetProperty(entry => entry.Status, VoiceClipConstants.StatusFailed)
+                    .SetProperty(entry => entry.Error, error)
+                    .SetProperty(entry => entry.NotificationProcessedAtUtc, now),
+            cancellationToken
+        );
     }
+
+    private static Task<VoiceClipHistoryEntry?> LoadEntryAsync(
+        TwitchDbContext db,
+        Guid id,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .SingleOrDefaultAsync(entry => entry.Id == id, cancellationToken);
 
     private async Task NotifyReadyAsync(
         VoiceClipHistoryEntry entry,

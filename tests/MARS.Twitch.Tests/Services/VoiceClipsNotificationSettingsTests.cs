@@ -442,6 +442,34 @@ public class VoiceClipsNotificationSettingsTests : IDisposable
         Assert.Empty(_sender.TwitchMessages);
     }
 
+    [Fact]
+    public async Task SendTestNotificationIsolatesChannelExceptions()
+    {
+        _sender.TwitchHandler = (_, _) => throw new InvalidOperationException("secret-boom");
+
+        var outcome = await _service.SendTestNotificationAsync(
+            new TestVoiceClipNotificationRequest
+            {
+                NotifyTwitchChat = true,
+                NotifyTelegram = true,
+                TwitchNotificationTemplate = "{phrase}",
+                TelegramNotificationTemplate = "{phrase}",
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Null(outcome.Error);
+        Assert.NotNull(outcome.Response);
+        Assert.Equal(2, outcome.Response.Results.Count);
+        Assert.Equal("twitch", outcome.Response.Results[0].Channel);
+        Assert.False(outcome.Response.Results[0].Success);
+        Assert.Equal("Не удалось отправить уведомление.", outcome.Response.Results[0].Message);
+        Assert.Equal("telegram", outcome.Response.Results[1].Channel);
+        Assert.True(outcome.Response.Results[1].Success);
+        Assert.Single(_sender.TwitchMessages);
+        Assert.Single(_sender.TelegramMessages);
+    }
+
     public void Dispose() => _factory.Dispose();
 
     private sealed class FakeTimeProvider(DateTimeOffset start) : TimeProvider

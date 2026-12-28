@@ -75,7 +75,10 @@ public sealed class VoiceClipNotificationSender(
         }
         catch (RpcException exception)
         {
-            logger.LogWarning(exception, "MARS.Telegram не доставил уведомление о голосовом клипе");
+            logger.LogWarning(
+                "MARS.Telegram не доставил уведомление о голосовом клипе: статус {StatusCode}",
+                exception.StatusCode
+            );
             return new(false, "Не удалось отправить сообщение администраторам.");
         }
         catch (Exception exception)

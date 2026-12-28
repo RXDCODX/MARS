@@ -4,6 +4,7 @@ using MARS.Platform.Infrastructure.Grpc.Telegram;
 using MARS.Shared.Constants.Twitch;
 using MARS.Shared.Contracts.TelegramAdmin;
 using MARS.Twitch.Infrastructure.Services.VoiceClips;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using TwitchLib.Client.Interfaces;
@@ -141,13 +142,24 @@ public class VoiceClipNotificationSenderTests
             .ThrowsAsync(
                 new RpcException(new Status(StatusCode.FailedPrecondition, "bot token secret-123"))
             );
+        var logger = new CapturingLogger();
 
-        var result = await Create(Mock.Of<ITwitchClient>(), grpc.Object)
-            .SendToTelegramAsync("<b>Клип</b>", TestContext.Current.CancellationToken);
+        var result = await new VoiceClipNotificationSender(
+            Mock.Of<ITwitchClient>(),
+            grpc.Object,
+            logger
+        ).SendToTelegramAsync("<b>Клип</b>", TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Equal("Не удалось отправить сообщение администраторам.", result.Message);
         Assert.DoesNotContain("secret-123", result.Message);
+        Assert.Single(logger.Entries);
+        Assert.All(logger.Entries, entry => Assert.Null(entry.Exception));
+        Assert.Contains("FailedPrecondition", logger.Entries[0].Message);
+        Assert.DoesNotContain(
+            "secret-123",
+            string.Join(" ", logger.Entries.Select(entry => entry.Message))
+        );
     }
 
     [Fact]
@@ -191,6 +203,27 @@ public class VoiceClipNotificationSenderTests
             )
             .Returns(Task.CompletedTask);
         return client;
+    }
+
+    private sealed class CapturingLogger : ILogger<VoiceClipNotificationSender>
+    {
+        public List<(string Message, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter
+        )
+        {
+            Entries.Add((formatter(state, exception), exception));
+        }
     }
 
     private static (Mock<IMarsGrpcClient> Grpc, Mock<ITelegramAdminApi> Admin) CreateGrpc(

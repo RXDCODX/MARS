@@ -469,6 +469,179 @@ public class VoiceClipNotificationProcessorTests : IDisposable
         Assert.Equal(1, await _processor.ProcessPendingAsync(ct));
     }
 
+    [Fact]
+    public async Task YoungCreatingEntriesWithoutClipIdDoNotBlockActionableBatch()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var readyId = Guid.NewGuid();
+        await using (var db = await _factory.CreateDbContextAsync(ct))
+        {
+            for (var index = 0; index <= VoiceClipConstants.NotificationBatchSize; index++)
+            {
+                db.VoiceClipHistoryEntries.Add(
+                    new VoiceClipHistoryEntry
+                    {
+                        Id = Guid.NewGuid(),
+                        CreatedAtUtc = Start.UtcDateTime.AddSeconds(-100 + index),
+                        Phrase = $"молодая {index}",
+                        Source = VoiceClipConstants.SourceManual,
+                        Status = VoiceClipConstants.StatusCreating,
+                    }
+                );
+            }
+
+            db.VoiceClipHistoryEntries.Add(
+                new VoiceClipHistoryEntry
+                {
+                    Id = readyId,
+                    CreatedAtUtc = Start.UtcDateTime.AddSeconds(-1),
+                    Phrase = "готовая",
+                    Source = VoiceClipConstants.SourceManual,
+                    Status = VoiceClipConstants.StatusReady,
+                    TwitchClipId = "clip-ready",
+                    ClipUrl = "https://clips.twitch.tv/Ready",
+                }
+            );
+            await db.SaveChangesAsync(ct);
+        }
+
+        await SeedSettingsAsync(
+            new VoiceClipSettings
+            {
+                NotifyTelegram = true,
+                TelegramNotificationTemplate = "{phrase}|{clipUrl}",
+            },
+            ct
+        );
+
+        Assert.Equal(1, await _processor.ProcessPendingAsync(ct));
+        Assert.Equal(["готовая|https://clips.twitch.tv/Ready"], _sender.TelegramMessages);
+        Assert.NotNull((await LoadEntryAsync(readyId, ct)).NotificationProcessedAtUtc);
+        Assert.Empty(_clips.RequestedClipIds);
+
+        await using var verifyDb = await _factory.CreateDbContextAsync(ct);
+        Assert.Equal(
+            VoiceClipConstants.NotificationBatchSize + 1,
+            await verifyDb.VoiceClipHistoryEntries.CountAsync(
+                entry =>
+                    entry.Status == VoiceClipConstants.StatusCreating
+                    && entry.NotificationProcessedAtUtc == null,
+                ct
+            )
+        );
+    }
+
+    [Fact]
+    public async Task UiReadyDuringWorkerClipLookupIsNotOverwrittenByWorkerTimeout()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var id = await SeedEntryAsync(
+            new VoiceClipHistoryEntry
+            {
+                CreatedAtUtc = Start.UtcDateTime.AddSeconds(
+                    -VoiceClipConstants.ClipCreationTimeoutSeconds
+                ),
+                Phrase = "фраза",
+                Source = VoiceClipConstants.SourceManual,
+                Status = VoiceClipConstants.StatusCreating,
+                TwitchClipId = "clip-1",
+                EditUrl = "https://clips.twitch.tv/edit/clip-1",
+            },
+            ct
+        );
+        await SeedSettingsAsync(new VoiceClipSettings { NotifyTwitchChat = true }, ct);
+        var uiClips = new FakeClipsApi
+        {
+            GetUrlHandler = _ => Task.FromResult<string?>("https://clips.twitch.tv/UiReady"),
+        };
+        var uiService = new VoiceClipsService(
+            _factory,
+            uiClips,
+            _sender,
+            _time,
+            _activity.Object,
+            NullLogger<VoiceClipsService>.Instance
+        );
+        _clips.GetUrlHandler = async _ =>
+        {
+            var ready = await uiService.GetHistoryEntryAsync(id, ct);
+            Assert.NotNull(ready);
+            Assert.Equal(VoiceClipConstants.StatusReady, ready.Status);
+            Assert.Equal("https://clips.twitch.tv/UiReady", ready.ClipUrl);
+            return null;
+        };
+
+        Assert.Equal(0, await _processor.ProcessPendingAsync(ct));
+        var afterWorker = await LoadEntryAsync(id, ct);
+        Assert.Equal(VoiceClipConstants.StatusReady, afterWorker.Status);
+        Assert.Equal("https://clips.twitch.tv/UiReady", afterWorker.ClipUrl);
+        Assert.Null(afterWorker.Error);
+        Assert.Null(afterWorker.NotificationProcessedAtUtc);
+        Assert.Empty(_sender.TwitchMessages);
+
+        Assert.Equal(1, await _processor.ProcessPendingAsync(ct));
+        var processed = await LoadEntryAsync(id, ct);
+        Assert.Equal(VoiceClipConstants.StatusReady, processed.Status);
+        Assert.Equal(Start.UtcDateTime, processed.NotificationProcessedAtUtc);
+        Assert.Single(_sender.TwitchMessages);
+        Assert.Contains("https://clips.twitch.tv/UiReady", _sender.TwitchMessages[0]);
+
+        Assert.Equal(0, await _processor.ProcessPendingAsync(ct));
+        Assert.Single(_sender.TwitchMessages);
+    }
+
+    [Fact]
+    public async Task WorkerFailureDuringUiClipLookupIsNotOverwrittenByUiReady()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var id = await SeedEntryAsync(
+            new VoiceClipHistoryEntry
+            {
+                CreatedAtUtc = Start.UtcDateTime.AddSeconds(
+                    -VoiceClipConstants.ClipCreationTimeoutSeconds
+                ),
+                Phrase = "фраза",
+                Source = VoiceClipConstants.SourceManual,
+                Status = VoiceClipConstants.StatusCreating,
+                TwitchClipId = "clip-1",
+                EditUrl = "https://clips.twitch.tv/edit/clip-1",
+            },
+            ct
+        );
+        await SeedSettingsAsync(
+            new VoiceClipSettings { NotifyTwitchChat = true, NotifyTelegram = true },
+            ct
+        );
+        _clips.GetUrlHandler = _ => Task.FromResult<string?>(null);
+        var uiClips = new FakeClipsApi();
+        var uiService = new VoiceClipsService(
+            _factory,
+            uiClips,
+            _sender,
+            _time,
+            _activity.Object,
+            NullLogger<VoiceClipsService>.Instance
+        );
+        uiClips.GetUrlHandler = async _ =>
+        {
+            Assert.Equal(1, await _processor.ProcessPendingAsync(ct));
+            return "https://clips.twitch.tv/UiTooLate";
+        };
+
+        var result = await uiService.GetHistoryEntryAsync(id, ct);
+
+        Assert.NotNull(result);
+        Assert.Equal(VoiceClipConstants.StatusFailed, result.Status);
+        Assert.Equal(VoiceClipConstants.ClipTimeoutError, result.Error);
+        Assert.Null(result.ClipUrl);
+        var stored = await LoadEntryAsync(id, ct);
+        Assert.Equal(VoiceClipConstants.StatusFailed, stored.Status);
+        Assert.Equal(Start.UtcDateTime, stored.NotificationProcessedAtUtc);
+        Assert.Equal(0, await _processor.ProcessPendingAsync(ct));
+        Assert.Empty(_sender.TwitchMessages);
+        Assert.Empty(_sender.TelegramMessages);
+    }
+
     public void Dispose() => _factory.Dispose();
 
     private static VoiceClipHistoryEntry CreateReadyEntry() =>
