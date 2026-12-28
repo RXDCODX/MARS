@@ -288,6 +288,37 @@ describe("VoiceClipsApi", () => {
     );
   });
 
+  it("принимает частичный успех и неизвестный канал в тестовом уведомлении", async () => {
+    const { api, request } = stubClient();
+    const response = {
+      results: [
+        { channel: "twitch", success: true, message: "Отправлено в чат." },
+        { channel: "telegram", success: false, message: "Бот недоступен." },
+        { channel: "sms", success: true, message: "Отправлено SMS." },
+      ],
+    };
+
+    expect(isVoiceClipNotificationTestResponse(response)).toBe(true);
+    expect(
+      isVoiceClipNotificationTestResultDto({
+        channel: "sms",
+        success: true,
+        message: "Отправлено SMS.",
+      })
+    ).toBe(true);
+
+    request.mockResolvedValue({ data: response });
+
+    await expect(
+      api.testNotification({
+        notifyTwitchChat: true,
+        notifyTelegram: true,
+        twitchNotificationTemplate: "{phrase}",
+        telegramNotificationTemplate: "{clipUrl}",
+      })
+    ).resolves.toEqual(response);
+  });
+
   it("возвращает 400 { error } тестового уведомления как VoiceClipsApiError", async () => {
     const { api, request } = stubClient();
 

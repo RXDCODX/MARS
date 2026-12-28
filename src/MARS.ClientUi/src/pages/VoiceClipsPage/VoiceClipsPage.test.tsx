@@ -148,6 +148,16 @@ const progressEvent = (engine: MockEngine, progress: AsrLoadProgress) => {
 
 const renderPage = () => renderWithProviders(<VoiceClipsPage />);
 
+const describedText = (element: HTMLElement): string =>
+  (element.getAttribute("aria-describedby") ?? "")
+    .split(" ")
+    .filter(Boolean)
+    .map(
+      id =>
+        document.querySelector(`[id="${CSS.escape(id)}"]`)?.textContent ?? ""
+    )
+    .join(" ");
+
 const waitForSettings = async () => {
   await screen.findByTestId("voice-clips-settings-card");
 };
@@ -420,6 +430,10 @@ describe("VoiceClipsPage", () => {
       )
     ).toBeTruthy();
     expect(twitchTemplate).toHaveAttribute("aria-invalid", "true");
+    expect(describedText(twitchTemplate)).toContain(
+      "Шаблон для чата Twitch: заполните шаблон или отключите уведомления для этого канала."
+    );
+    expect(describedText(twitchTemplate)).toContain("Доступные переменные");
     expect(apiMocks.updateSettings).not.toHaveBeenCalled();
 
     fireEvent.click(
@@ -436,7 +450,14 @@ describe("VoiceClipsPage", () => {
       within(errors).getByText(/неизвестные переменные \{bad\}/)
     ).toBeTruthy();
     expect(within(errors).getByText(/не длиннее 1000 символов/)).toBeTruthy();
+    expect(twitchTemplate).toHaveAttribute("aria-invalid", "true");
     expect(telegramTemplate).toHaveAttribute("aria-invalid", "true");
+    expect(describedText(twitchTemplate)).toContain(
+      "неизвестные переменные {bad}"
+    );
+    expect(describedText(telegramTemplate)).toContain(
+      "не длиннее 1000 символов"
+    );
     expect(apiMocks.updateSettings).not.toHaveBeenCalled();
   });
 
@@ -534,6 +555,145 @@ describe("VoiceClipsPage", () => {
       )
     ).toBeTruthy();
     expect(apiMocks.testNotification).not.toHaveBeenCalled();
+  });
+
+  it("показывает частичный успех и неизвестный канал в результатах тестового уведомления", async () => {
+    apiMocks.testNotification.mockResolvedValueOnce({
+      results: [
+        { channel: "twitch", success: true, message: "Отправлено в чат." },
+        { channel: "telegram", success: false, message: "Бот недоступен." },
+        { channel: "sms", success: true, message: "Отправлено SMS." },
+      ],
+    });
+
+    renderPage();
+    await waitForSettings();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Отправить тестовое уведомление" })
+    );
+
+    const twitchResult = await screen.findByTestId(
+      "voice-clips-notification-test-result-twitch"
+    );
+    expect(twitchResult).toHaveAttribute("role", "status");
+    expect(twitchResult).toHaveTextContent("Twitch: успешно");
+    expect(twitchResult).toHaveTextContent("Отправлено в чат.");
+
+    const telegramResult = screen.getByTestId(
+      "voice-clips-notification-test-result-telegram"
+    );
+    expect(telegramResult).toHaveAttribute("role", "alert");
+    expect(telegramResult).toHaveTextContent("Telegram: ошибка");
+    expect(telegramResult).toHaveTextContent("Бот недоступен.");
+
+    const unknownResult = screen.getByTestId(
+      "voice-clips-notification-test-result-sms"
+    );
+    expect(unknownResult).toHaveAttribute("role", "status");
+    expect(unknownResult).toHaveTextContent("Неизвестный канал (sms): успешно");
+    expect(unknownResult).toHaveTextContent("Отправлено SMS.");
+    expect(unknownResult).not.toHaveTextContent("Twitch");
+    expect(unknownResult).not.toHaveTextContent("Telegram");
+  });
+
+  it("игнорирует устаревший успешный результат теста после изменения формы", async () => {
+    const stale = deferred<VoiceClipNotificationTestResponse>();
+    const fresh = deferred<VoiceClipNotificationTestResponse>();
+    apiMocks.testNotification
+      .mockReturnValueOnce(stale.promise)
+      .mockReturnValueOnce(fresh.promise);
+
+    renderPage();
+    await waitForSettings();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Отправить тестовое уведомление" })
+    );
+    expect(
+      screen.getByRole("button", { name: /Отправить тестовое уведомление/ })
+    ).toBeDisabled();
+
+    fireEvent.change(screen.getByLabelText("Шаблон для чата Twitch"), {
+      target: { value: "Новый {phrase}" },
+    });
+    const testButton = screen.getByRole("button", {
+      name: "Отправить тестовое уведомление",
+    });
+    expect(testButton).not.toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Сохранить" })
+    ).not.toBeDisabled();
+
+    fireEvent.click(testButton);
+    expect(apiMocks.testNotification).toHaveBeenCalledTimes(2);
+    expect(apiMocks.testNotification).toHaveBeenLastCalledWith({
+      notifyTwitchChat: true,
+      notifyTelegram: false,
+      twitchNotificationTemplate: "Новый {phrase}",
+      telegramNotificationTemplate: "Новый клип: {phrase}",
+    });
+    expect(
+      screen.getByRole("button", { name: /Отправить тестовое уведомление/ })
+    ).toBeDisabled();
+
+    await act(async () => {
+      stale.resolve({
+        results: [
+          { channel: "twitch", success: true, message: "Старый результат." },
+        ],
+      });
+    });
+    expect(
+      screen.queryByTestId("voice-clips-notification-test-results")
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: /Отправить тестовое уведомление/ })
+    ).toBeDisabled();
+
+    await act(async () => {
+      fresh.resolve({
+        results: [
+          { channel: "twitch", success: true, message: "Новый результат." },
+        ],
+      });
+    });
+    const result = await screen.findByTestId(
+      "voice-clips-notification-test-result-twitch"
+    );
+    expect(result).toHaveTextContent("Новый результат.");
+    expect(
+      screen.getByRole("button", { name: "Отправить тестовое уведомление" })
+    ).not.toBeDisabled();
+  });
+
+  it("игнорирует устаревшую ошибку теста после изменения формы", async () => {
+    const stale = deferred<VoiceClipNotificationTestResponse>();
+    apiMocks.testNotification.mockReturnValueOnce(stale.promise);
+
+    renderPage();
+    await waitForSettings();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Отправить тестовое уведомление" })
+    );
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Отправлять в чат Twitch" })
+    );
+    expect(
+      screen.getByRole("button", { name: "Отправить тестовое уведомление" })
+    ).not.toBeDisabled();
+
+    await act(async () => {
+      stale.reject(new VoiceClipsApiError("Старая ошибка.", 500, {}));
+    });
+
+    expect(
+      screen.queryByTestId("voice-clips-notification-test-error")
+    ).toBeNull();
+    expect(screen.queryByText("Старая ошибка.")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Отправить тестовое уведомление" })
+    ).not.toBeDisabled();
   });
 
   it("показывает ошибку API тестового уведомления и состояние загрузки", async () => {
