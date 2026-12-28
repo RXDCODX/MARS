@@ -72,6 +72,7 @@ public class DiscordGatewayService(
     private Task<DiscordReconnectResult>? _manualReconnectTask;
     private long _connectionGeneration;
     private long _clientBuildGeneration;
+    private long _stopGeneration;
 
     internal DiscordGatewayReliabilityOptions ReliabilityOptions => _statusTracker.Options;
 
@@ -470,6 +471,7 @@ public class DiscordGatewayService(
     {
         var timeout = ReliabilityOptions.ManualReconnectTimeout;
         var deadline = _timeProvider.GetUtcNow() + timeout;
+        var stopGeneration = Volatile.Read(ref _stopGeneration);
 
         try
         {
@@ -523,7 +525,7 @@ public class DiscordGatewayService(
 
             while (true)
             {
-                if (IsStopping)
+                if (IsStopping || Volatile.Read(ref _stopGeneration) != stopGeneration)
                 {
                     return ManualReconnectFailure(
                         "Discord gateway остановлен",
@@ -707,6 +709,7 @@ public class DiscordGatewayService(
             lock (_lifecycleLock)
             {
                 _stopping = true;
+                Interlocked.Increment(ref _stopGeneration);
                 supervisorCancellation = _supervisorCancellation;
                 supervisorTask = _supervisorTask;
             }
