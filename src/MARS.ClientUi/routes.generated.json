@@ -231,6 +231,11 @@
       "name": "Cookies медиа"
     },
     {
+      "path": "/voice-clips",
+      "type": "control panel",
+      "name": "Голосовые клипы"
+    },
+    {
       "path": "/steam",
       "type": "control panel",
       "name": "Steam"
