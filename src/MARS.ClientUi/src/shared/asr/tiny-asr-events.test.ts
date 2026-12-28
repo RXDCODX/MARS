@@ -52,6 +52,36 @@ describe("parseTinyAsrEvents", () => {
     ]);
   });
 
+  it("ignores malformed event entries and non-array word lists", () => {
+    expect(
+      parseTinyAsrEvents(
+        JSON.stringify([
+          undefined,
+          1,
+          "x",
+          { type: "commit", words: "bad" },
+          { type: "partial", open: {}, tail: undefined },
+        ])
+      )
+    ).toEqual([
+      { type: "commit", words: [] },
+      { type: "partial", open: [], tail: [] },
+    ]);
+  });
+
+  it("replaces non-finite timings with zero", () => {
+    expect(
+      parseTinyAsrEvents(
+        JSON.stringify([
+          {
+            type: "commit",
+            words: [{ text: "a", start: NaN, end: Infinity }],
+          },
+        ])
+      )
+    ).toEqual([{ type: "commit", words: [{ text: "a", start: 0, end: 0 }] }]);
+  });
+
   it("handles empty input and malformed words safely", () => {
     expect(parseTinyAsrEvents("")).toEqual([]);
     expect(parseTinyAsrEvents("[]")).toEqual([]);
