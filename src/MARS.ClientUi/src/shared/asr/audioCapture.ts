@@ -302,6 +302,7 @@ async function setupWorklet(
     onChunk((event as MessageEvent<Float32Array>).data);
   };
   node.port.addEventListener("message", handleMessage);
+  node.port.start();
   source.connect(node);
   node.connect(destination);
   return { node, handleMessage };

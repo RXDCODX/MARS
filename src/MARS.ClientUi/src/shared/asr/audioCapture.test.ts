@@ -113,6 +113,7 @@ type Listener = (event: unknown) => void;
 
 class FakeTarget {
   readonly listeners = new Map<string, Set<Listener>>();
+  readonly start = vi.fn();
   readonly addEventListener = vi.fn((type: string, listener: Listener) => {
     const set = this.listeners.get(type) ?? new Set<Listener>();
     set.add(listener);
@@ -597,6 +598,7 @@ describe("openMicrophone", () => {
     expect(context.resume).not.toHaveBeenCalled();
 
     const chunk = new Float32Array([0.1, 0.2]);
+    expect(worklet.port.start).toHaveBeenCalledTimes(1);
     worklet.port.emit("message", { data: chunk });
     expect(chunks).toEqual([chunk]);
 
