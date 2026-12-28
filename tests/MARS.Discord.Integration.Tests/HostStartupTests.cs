@@ -1,11 +1,17 @@
-﻿using MARS.TestKit.Hosting;
+﻿using System.Net;
+using MARS.TestKit.Hosting;
 
 namespace MARS.Discord.Integration.Tests;
 
 public sealed class HostStartupTests
 {
+    /// <summary>
+    /// Без токена Discord gateway обязан быть Unhealthy: именно так прод-инцидент
+    /// с незапущенным gateway становится видимым в readiness, а не маскируется
+    /// зелёным healthy контейнера.
+    /// </summary>
     [Fact]
-    public async Task RealHostStartsAndAnswersHealth()
+    public async Task RealHostStartsAndReportsDiscordReadinessUnhealthyWithoutToken()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
 
@@ -19,10 +25,14 @@ public sealed class HostStartupTests
         );
         using var http = new HttpClient { BaseAddress = scenario.BaseAddress };
 
-        using var root = await http.GetAsync("health/live", cancellationToken);
-        var body = await root.Content.ReadAsStringAsync(cancellationToken);
+        using var live = await http.GetAsync("health/live", cancellationToken);
+        var body = await live.Content.ReadAsStringAsync(cancellationToken);
+        Assert.True(live.IsSuccessStatusCode, body);
 
-        Assert.True(root.IsSuccessStatusCode, body);
-        Assert.True(await scenario.IsReadyAsync(cancellationToken), body);
+        using var ready = await http.GetAsync("health/ready", cancellationToken);
+        var readyBody = await ready.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+        Assert.Contains("Unhealthy", readyBody, StringComparison.OrdinalIgnoreCase);
+        Assert.False(await scenario.IsReadyAsync(cancellationToken));
     }
 }

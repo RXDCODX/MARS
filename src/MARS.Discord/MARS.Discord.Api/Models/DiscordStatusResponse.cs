@@ -18,4 +18,15 @@ public sealed record DiscordStatusResponse(bool IsConnected, TtsRelayStatus TtsR
     public int? LastHeartbeatLatencyMs { get; init; }
     public int ReconnectAttempts { get; init; }
     public DateTimeOffset? NextReconnectAtUtc { get; init; }
+
+    public bool HealthCheckConfigured { get; init; }
+    public string? HealthCheckChannelId { get; init; }
+    public DiscordHealthProbeState HealthCheckState { get; init; } =
+        DiscordHealthProbeState.Disabled;
+    public DateTimeOffset? HealthCheckLastRunAtUtc { get; init; }
+    public DateTimeOffset? HealthCheckLastSuccessAtUtc { get; init; }
+    public int? HealthCheckLastLatencyMs { get; init; }
+    public DateTimeOffset? HealthCheckNextRunAtUtc { get; init; }
+    public int HealthCheckConsecutiveFailures { get; init; }
+    public string? HealthCheckLastError { get; init; }
 }

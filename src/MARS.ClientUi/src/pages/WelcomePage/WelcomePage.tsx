@@ -97,6 +97,51 @@ const DISCORD_DISCONNECT_REASONS: Record<string, string> = {
   "token-missing": "токен Discord не задан",
 };
 
+const MAX_PROBE_ERROR_LENGTH = 80;
+
+const compactProbeError = (error?: string | null): string => {
+  const trimmed = error?.trim();
+  if (!trimmed) return "неизвестная ошибка";
+  return trimmed.length > MAX_PROBE_ERROR_LENGTH
+    ? `${trimmed.slice(0, MAX_PROBE_ERROR_LENGTH - 1)}…`
+    : trimmed;
+};
+
+const describeDiscordHealthProbe = (stats: ServerStats): string => {
+  const isConfigured = stats.discordHealthCheckConfigured === true;
+  const state = stats.discordHealthCheckState;
+
+  if (!isConfigured && (!state || state === "Disabled")) {
+    return "Проба: не настроена";
+  }
+
+  switch (state) {
+    case "Succeeded": {
+      const latency = stats.discordHealthCheckLastLatencyMs;
+      return `Проба: OK${
+        typeof latency === "number" ? ` · RTT ${latency} мс` : ""
+      }`;
+    }
+    case "Failed":
+    case "ConfigError": {
+      const error = stats.discordHealthCheckLastError?.trim();
+      return `Проба: ошибка${error ? `: ${compactProbeError(error)}` : ""}`;
+    }
+    case "Checking": {
+      return "Проба: проверка идёт";
+    }
+    case "Idle": {
+      return "Проба: ожидает подключения";
+    }
+    case "Disabled": {
+      return "Проба: выключена";
+    }
+    default: {
+      return isConfigured ? "Проба: нет данных" : "Проба: не настроена";
+    }
+  }
+};
+
 interface DiscordGatewayView {
   state: string;
   tone: StatusTone;
@@ -152,21 +197,13 @@ const describeDiscordGateway = (stats: ServerStats): DiscordGatewayView => {
     );
   }
 
+  parts.push(describeDiscordHealthProbe(stats));
+
   return {
     state: state.state,
     tone: state.tone,
     description: parts.join(" · "),
   };
-};
-
-const MAX_PROBE_ERROR_LENGTH = 80;
-
-const compactProbeError = (error?: string | null): string => {
-  const trimmed = error?.trim();
-  if (!trimmed) return "неизвестная ошибка";
-  return trimmed.length > MAX_PROBE_ERROR_LENGTH
-    ? `${trimmed.slice(0, MAX_PROBE_ERROR_LENGTH - 1)}…`
-    : trimmed;
 };
 
 const describeTwitchChatProbe = (stats: ServerStats): string => {
@@ -438,6 +475,7 @@ const WelcomePage: React.FC = () => {
                 icon="🛰️"
                 tone={gateway.tone}
                 dataTestId="stat-discord-gateway"
+                to="/discord"
               />
               <StatusCard
                 title="Discord TTS Relay"

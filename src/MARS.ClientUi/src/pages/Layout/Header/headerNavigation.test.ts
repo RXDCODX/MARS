@@ -52,6 +52,12 @@ describe("CONTROL_ROOM_PAGES", () => {
       })
     );
   });
+
+  it("содержит страницу Discord", () => {
+    expect(CONTROL_ROOM_PAGES).toContainEqual(
+      expect.objectContaining({ label: "Discord", path: "/discord" })
+    );
+  });
 });
 
 describe("SWAGGER_ENTRIES", () => {

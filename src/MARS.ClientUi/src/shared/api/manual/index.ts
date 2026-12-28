@@ -393,5 +393,6 @@ export enum TelegramusMakeScreenParticlesCreateParamsParticlesEnum {
   Fireworks = "Fireworks",
 }
 
+export * from "./discord";
 export * from "./linkRules";
 export * from "./youtubeCookies";

@@ -12,6 +12,13 @@ public interface IDiscordGatewayService
     DiscordClient? Client { get; }
 
     /// <summary>
+    /// Поколение подключения: увеличивается при каждом успешном подключении,
+    /// переподключении и смене сессии, чтобы устаревшие сигналы пробы не
+    /// применялись к уже другому соединению.
+    /// </summary>
+    long ConnectionGeneration { get; }
+
+    /// <summary>
     /// Голосовой канал, в котором сейчас находится пользователь, или
     /// <c>null</c>, если он не в голосе или состояние ещё не пришло.
     /// </summary>
@@ -102,6 +109,35 @@ public interface IDiscordGatewayService
     void RegisterComponentInteractionCreatedHandler(
         Func<DiscordClient, ComponentInteractionCreatedEventArgs, Task> handler
     );
+
+    /// <summary>Хук успешного подключения или переподключения gateway.</summary>
+    void RegisterConnectionEstablishedHandler(Func<Task> handler);
+
+    /// <summary>Диагностический снимок подключения gateway.</summary>
+    DiscordGatewayStatusSnapshot GetGatewayStatus();
+
+    /// <summary>
+    /// Ручное переподключение с полным пересозданием клиента. Параллельные
+    /// запросы коалесцируются и ждут один результат.
+    /// </summary>
+    Task<DiscordReconnectResult> ReconnectWithRebuildAsync(
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Отмечает жизнь клиента поколения <paramref name="expectedGeneration"/> после успешной пробы.</summary>
+    void NotifyHealthProbeSucceeded(long expectedGeneration);
+
+    /// <summary>
+    /// Фиксирует провал пробы для поколения <paramref name="expectedGeneration"/>
+    /// и запускает восстановление gateway; устаревшее поколение игнорируется.
+    /// </summary>
+    void NotifyHealthProbeFailed(long expectedGeneration, string? error = null);
+
+    /// <summary>
+    /// Фиксирует 401 пробы для поколения <paramref name="expectedGeneration"/>:
+    /// gateway переводится в Faulted с пересозданием; устаревшее поколение игнорируется.
+    /// </summary>
+    void NotifyHealthProbeUnauthorized(long expectedGeneration, string? error = null);
 
     Task<DiscordClient?> EnsureConnectedAsync(CancellationToken cancellationToken = default);
     Task<DiscordOperationResult> SendMessageAsync(

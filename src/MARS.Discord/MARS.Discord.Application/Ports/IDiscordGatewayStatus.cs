@@ -28,4 +28,9 @@ public interface IDiscordGatewayStatus
     /// бросает исключений даже до первого подключения.
     /// </summary>
     DiscordGatewayStatusSnapshot GetGatewayStatus();
+
+    /// <summary>Ручной перезапуск gateway с пересозданием клиента.</summary>
+    Task<DiscordReconnectResult> ReconnectWithRebuildAsync(
+        CancellationToken cancellationToken = default
+    );
 }

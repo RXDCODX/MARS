@@ -41,6 +41,9 @@ public sealed class MarsGrpcClient(
     );
     private readonly Lazy<ITtsApi> _tts = new(() => new TtsApi(clientFactory));
     private readonly Lazy<ILinkRulesApi> _settings = new(() => new LinkRulesApi(clientFactory));
+    private readonly Lazy<ISettingsHealthApi> _settingsHealth = new(() =>
+        new SettingsHealthApi(clientFactory)
+    );
     private readonly Lazy<ISteamAuthApi> _steamAuth = new(() => new SteamAuthApi(clientFactory));
 
     public IWaifuGachaApi WaifuGacha
@@ -144,6 +147,15 @@ public sealed class MarsGrpcClient(
         {
             ThrowIfSelf("Settings");
             return _settings.Value;
+        }
+    }
+
+    public ISettingsHealthApi SettingsHealth
+    {
+        get
+        {
+            ThrowIfSelf("Settings");
+            return _settingsHealth.Value;
         }
     }
 

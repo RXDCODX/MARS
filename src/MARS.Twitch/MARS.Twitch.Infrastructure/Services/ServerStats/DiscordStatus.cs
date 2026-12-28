@@ -15,5 +15,14 @@ public sealed record DiscordStatus(
     DateTimeOffset? LastHeartbeatAtUtc = null,
     int? LastHeartbeatLatencyMs = null,
     int ReconnectAttempts = 0,
-    DateTimeOffset? NextReconnectAtUtc = null
+    DateTimeOffset? NextReconnectAtUtc = null,
+    bool HealthCheckConfigured = false,
+    string? HealthCheckChannelId = null,
+    string? HealthCheckState = null,
+    DateTimeOffset? HealthCheckLastRunAtUtc = null,
+    DateTimeOffset? HealthCheckLastSuccessAtUtc = null,
+    int? HealthCheckLastLatencyMs = null,
+    DateTimeOffset? HealthCheckNextRunAtUtc = null,
+    int HealthCheckConsecutiveFailures = 0,
+    string? HealthCheckLastError = null
 );

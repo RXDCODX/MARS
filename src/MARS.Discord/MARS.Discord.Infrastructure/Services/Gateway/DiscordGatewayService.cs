@@ -40,6 +40,7 @@ public class DiscordGatewayService(
     private readonly List<
         Func<DiscordClient, ComponentInteractionCreatedEventArgs, Task>
     > _componentInteractionHandlers = [];
+    private readonly List<Func<Task>> _connectionEstablishedHandlers = [];
     private static readonly TimeSpan VoiceJoinTimeout = TimeSpan.FromSeconds(20);
     private static readonly Regex SecretValuePattern = new(
         @"(?i)((?:token|access_token|refresh_token|interaction_token)=)[^&\s""']+",
@@ -54,6 +55,7 @@ public class DiscordGatewayService(
     private readonly Lock _lifecycleLock = new();
     private readonly Lock _sampleLock = new();
     private readonly Lock _recoveryFlagsLock = new();
+    private readonly Lock _manualReconnectLock = new();
     private readonly SemaphoreSlim _stopGate = new(1, 1);
     private readonly DiscordGatewayRecoverySequence _recoverySequence = new(logger);
     private readonly DiscordGatewaySignal _wakeSignal = new();
@@ -67,6 +69,9 @@ public class DiscordGatewayService(
     private long _sampledReceivedFrames = -1;
     private DateTimeOffset? _nextTokenCheckAtUtc;
     private bool _forceRebuildOnRecovery;
+    private Task<DiscordReconnectResult>? _manualReconnectTask;
+    private long _connectionGeneration;
+    private long _clientBuildGeneration;
 
     internal DiscordGatewayReliabilityOptions ReliabilityOptions => _statusTracker.Options;
 
@@ -85,6 +90,8 @@ public class DiscordGatewayService(
 
     public bool IsConnected =>
         _statusTracker.IsConnected && _client is { } client && IsSessionAlive(client);
+
+    public long ConnectionGeneration => Volatile.Read(ref _connectionGeneration);
 
     public DiscordClient? Client => IsConnected ? _client?.Client : null;
 
@@ -423,6 +430,245 @@ public class DiscordGatewayService(
         }
     }
 
+    public void RegisterConnectionEstablishedHandler(Func<Task> handler)
+    {
+        lock (_handlersLock)
+        {
+            _connectionEstablishedHandlers.Add(handler);
+        }
+    }
+
+    public Task<DiscordReconnectResult> ReconnectWithRebuildAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(_configuration.Token))
+        {
+            return Task.FromResult(
+                ManualReconnectFailure(
+                    "Токен Discord не задан в конфигурации",
+                    _statusTracker.Snapshot
+                )
+            );
+        }
+
+        Task<DiscordReconnectResult> operation;
+        lock (_manualReconnectLock)
+        {
+            if (_manualReconnectTask is null || _manualReconnectTask.IsCompleted)
+            {
+                _manualReconnectTask = Task.Run(RunManualReconnectAsync);
+            }
+
+            operation = _manualReconnectTask;
+        }
+
+        return operation.WaitAsync(cancellationToken);
+    }
+
+    private async Task<DiscordReconnectResult> RunManualReconnectAsync()
+    {
+        var timeout = ReliabilityOptions.ManualReconnectTimeout;
+        var deadline = _timeProvider.GetUtcNow() + timeout;
+
+        try
+        {
+            if (IsStopping)
+            {
+                return ManualReconnectFailure(
+                    "Discord gateway остановлен",
+                    _statusTracker.Snapshot
+                );
+            }
+
+            if (!StartSupervisor())
+            {
+                return ManualReconnectFailure(
+                    "Discord gateway недоступен для переподключения",
+                    _statusTracker.Snapshot
+                );
+            }
+
+            var observedGeneration = Volatile.Read(ref _connectionGeneration);
+            var observedBuildGeneration = Volatile.Read(ref _clientBuildGeneration);
+
+            if (IsConnected && _client is { } connectedClient)
+            {
+                MarkConnectionLost(
+                    connectedClient,
+                    "manual-reconnect",
+                    "ручное переподключение gateway",
+                    tokenInvalid: false,
+                    forceRebuild: true
+                );
+            }
+            else
+            {
+                lock (_recoveryFlagsLock)
+                {
+                    _forceRebuildOnRecovery = true;
+                }
+
+                _statusTracker.PrepareManualReconnect();
+                SignalWake();
+                SignalStateChanged();
+            }
+
+            var initialSnapshot = _statusTracker.Snapshot;
+            var observedAttempts = initialSnapshot.ReconnectAttempts;
+            var sawProgress =
+                initialSnapshot.State
+                is DiscordGatewayConnectionState.Connecting
+                    or DiscordGatewayConnectionState.Reconnecting;
+
+            while (true)
+            {
+                if (IsStopping)
+                {
+                    return ManualReconnectFailure(
+                        "Discord gateway остановлен",
+                        _statusTracker.Snapshot
+                    );
+                }
+
+                if (IsConnected && Volatile.Read(ref _connectionGeneration) != observedGeneration)
+                {
+                    if (Volatile.Read(ref _clientBuildGeneration) > observedBuildGeneration)
+                    {
+                        var connectedSnapshot = _statusTracker.Snapshot;
+                        return new DiscordReconnectResult(
+                            true,
+                            null,
+                            connectedSnapshot with
+                            {
+                                IsConnected = true,
+                            }
+                        );
+                    }
+
+                    if (_client is { } recoveredClient)
+                    {
+                        // Восстановление завершилось штатным reconnect того же клиента:
+                        // ручной запрос требует именно пересоздания клиента.
+                        MarkConnectionLost(
+                            recoveredClient,
+                            "manual-reconnect",
+                            "ручное переподключение gateway",
+                            tokenInvalid: false,
+                            forceRebuild: true
+                        );
+                        continue;
+                    }
+                }
+
+                var snapshot = _statusTracker.Snapshot;
+                if (
+                    snapshot.State
+                        is DiscordGatewayConnectionState.Connecting
+                            or DiscordGatewayConnectionState.Reconnecting
+                    || snapshot.ReconnectAttempts > observedAttempts
+                )
+                {
+                    sawProgress = true;
+                }
+
+                if (snapshot.State == DiscordGatewayConnectionState.Faulted && sawProgress)
+                {
+                    return ManualReconnectFailure(
+                        snapshot.LastError ?? "Discord отклонил токен или подключение невозможно",
+                        snapshot
+                    );
+                }
+
+                var remaining = deadline - _timeProvider.GetUtcNow();
+                if (remaining <= TimeSpan.Zero)
+                {
+                    return ManualReconnectFailure(
+                        $"Переподключение Discord не завершилось за {timeout.TotalSeconds:0.#} с",
+                        snapshot
+                    );
+                }
+
+                var observedVersion = _stateSignal.Version;
+                await _stateSignal.WaitAsync(
+                    observedVersion,
+                    remaining,
+                    _timeProvider,
+                    CancellationToken.None
+                );
+            }
+        }
+        catch (Exception exception)
+        {
+            LogGateway(LogLevel.Error, exception, "Ошибка ручного переподключения Discord gateway");
+            return ManualReconnectFailure(
+                $"Ошибка переподключения: {DescribeException(exception)}",
+                _statusTracker.Snapshot
+            );
+        }
+    }
+
+    private static DiscordReconnectResult ManualReconnectFailure(
+        string error,
+        DiscordGatewayStatusSnapshot status
+    ) => new(false, error, status);
+
+    public void NotifyHealthProbeSucceeded(long expectedGeneration)
+    {
+        if (
+            Volatile.Read(ref _connectionGeneration) != expectedGeneration
+            || !IsConnected
+            || _client is not { } client
+        )
+        {
+            return;
+        }
+
+        RecordClientAlive(client, "health-probe");
+    }
+
+    public void NotifyHealthProbeFailed(long expectedGeneration, string? error = null)
+    {
+        if (
+            Volatile.Read(ref _connectionGeneration) != expectedGeneration
+            || !IsConnected
+            || _client is not { } client
+        )
+        {
+            return;
+        }
+
+        MarkConnectionLost(
+            client,
+            "probe-timeout",
+            error ?? "проверочное сообщение не вернулось через gateway",
+            tokenInvalid: false,
+            forceRebuild: false,
+            expectedGeneration: expectedGeneration
+        );
+    }
+
+    public void NotifyHealthProbeUnauthorized(long expectedGeneration, string? error = null)
+    {
+        if (
+            Volatile.Read(ref _connectionGeneration) != expectedGeneration
+            || !IsConnected
+            || _client is not { } client
+        )
+        {
+            return;
+        }
+
+        MarkConnectionLost(
+            client,
+            "token-unauthorized",
+            error ?? "Discord отклонил токен бота при проверке техканала (401 Unauthorized)",
+            tokenInvalid: true,
+            forceRebuild: true,
+            expectedGeneration: expectedGeneration
+        );
+    }
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(_configuration.Token))
@@ -464,6 +710,7 @@ public class DiscordGatewayService(
                 supervisorCancellation = _supervisorCancellation;
                 supervisorTask = _supervisorTask;
             }
+            SignalStateChanged();
 
             if (supervisorCancellation is not null)
             {
@@ -1248,7 +1495,7 @@ public class DiscordGatewayService(
 
         if (recovered && _client is { } establishedClient)
         {
-            OnConnectionEstablished(establishedClient, hadConnectedBefore);
+            await OnConnectionEstablishedAsync(establishedClient, hadConnectedBefore);
         }
     }
 
@@ -1293,6 +1540,7 @@ public class DiscordGatewayService(
 
     private void SetClientForConnect(IDiscordGatewayClient client)
     {
+        Interlocked.Increment(ref _clientBuildGeneration);
         _client = client;
         _nextTokenCheckAtUtc = null;
         ResetSamplingBaseline(client);
@@ -1399,7 +1647,10 @@ public class DiscordGatewayService(
         _voiceJoinCoordinator.ClearAllSessions();
     }
 
-    private void OnConnectionEstablished(IDiscordGatewayClient client, bool hadConnectedBefore)
+    private async Task OnConnectionEstablishedAsync(
+        IDiscordGatewayClient client,
+        bool hadConnectedBefore
+    )
     {
         if (!ReferenceEquals(client, _client))
         {
@@ -1409,6 +1660,7 @@ public class DiscordGatewayService(
         var latency = client.ReadLatencyMs();
         ResetSamplingBaseline(client);
         _voiceJoinCoordinator.ClearAllSessions();
+        Interlocked.Increment(ref _connectionGeneration);
         _statusTracker.MarkConnected(latency);
         _nextTokenCheckAtUtc = _timeProvider.GetUtcNow() + ReliabilityOptions.TokenCheckInterval;
 
@@ -1428,6 +1680,24 @@ public class DiscordGatewayService(
             }
         );
         SignalStateChanged();
+
+        List<Func<Task>> handlersCopy;
+        lock (_handlersLock)
+        {
+            handlersCopy = [.. _connectionEstablishedHandlers];
+        }
+
+        foreach (var handler in handlersCopy)
+        {
+            try
+            {
+                await handler();
+            }
+            catch (Exception ex)
+            {
+                LogGateway(LogLevel.Error, ex, "Ошибка обработчика подключения Discord gateway");
+            }
+        }
     }
 
     private async Task<bool> WaitForLivenessAsync(
@@ -1566,9 +1836,18 @@ public class DiscordGatewayService(
         string reason,
         string? error,
         bool tokenInvalid,
-        bool forceRebuild
+        bool forceRebuild,
+        long? expectedGeneration = null
     )
     {
+        if (
+            expectedGeneration is { } generation
+            && Volatile.Read(ref _connectionGeneration) != generation
+        )
+        {
+            return;
+        }
+
         if (!ReferenceEquals(client, _client))
         {
             return;
@@ -1606,14 +1885,15 @@ public class DiscordGatewayService(
         SignalStateChanged();
     }
 
-    private void RecordClientAlive(DiscordClient discordClient, string source)
+    private bool RecordClientAlive(DiscordClient discordClient, string source)
     {
         if (_client is not { } client || !ReferenceEquals(client.Client, discordClient))
         {
-            return;
+            return false;
         }
 
         RecordClientAlive(client, source);
+        return true;
     }
 
     private void RecordClientAlive(IDiscordGatewayClient client, string source)
@@ -1637,13 +1917,21 @@ public class DiscordGatewayService(
 
     private Task HandleSessionCreatedAsync(DiscordClient client, SessionCreatedEventArgs args)
     {
-        RecordClientAlive(client, "session-created");
+        if (RecordClientAlive(client, "session-created"))
+        {
+            Interlocked.Increment(ref _connectionGeneration);
+        }
+
         return Task.CompletedTask;
     }
 
     private Task HandleSessionResumedAsync(DiscordClient client, SessionResumedEventArgs args)
     {
-        RecordClientAlive(client, "session-resumed");
+        if (RecordClientAlive(client, "session-resumed"))
+        {
+            Interlocked.Increment(ref _connectionGeneration);
+        }
+
         return Task.CompletedTask;
     }
 

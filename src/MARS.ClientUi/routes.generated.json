@@ -226,6 +226,11 @@
       "name": "Правила ссылок"
     },
     {
+      "path": "/discord",
+      "type": "control panel",
+      "name": "Discord"
+    },
+    {
       "path": "/media-cookies",
       "type": "control panel",
       "name": "Cookies медиа"

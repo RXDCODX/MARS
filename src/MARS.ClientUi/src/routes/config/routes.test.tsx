@@ -18,6 +18,16 @@ describe("routes config", () => {
     expect(allRoutes.length).toBeGreaterThan(40);
   });
 
+  it("содержит страницу Discord в панели управления", () => {
+    expect(allRoutes).toContainEqual(
+      expect.objectContaining({
+        path: "/discord",
+        name: "Discord",
+        type: "control panel",
+      })
+    );
+  });
+
   it("внешние маршруты отделены от react-router", () => {
     expect(externalRoutes.length).toBeGreaterThan(0);
     for (const route of externalRoutes) {

@@ -82,6 +82,7 @@ public class MarsGrpcClientTests
         var exception = Assert.Throws<InvalidOperationException>(() => _ = client.Settings);
 
         Assert.Contains("self-call", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Throws<InvalidOperationException>(() => _ = client.SettingsHealth);
     }
 
     [Theory]
@@ -121,6 +122,7 @@ public class MarsGrpcClientTests
         var client = provider.GetRequiredService<IMarsGrpcClient>();
 
         Assert.IsAssignableFrom<ILinkRulesApi>(client.Settings);
+        Assert.IsAssignableFrom<ISettingsHealthApi>(client.SettingsHealth);
     }
 
     [Theory]
@@ -136,6 +138,7 @@ public class MarsGrpcClientTests
     [InlineData(typeof(SoundRequestControlService.SoundRequestControlServiceClient))]
     [InlineData(typeof(TtsControlService.TtsControlServiceClient))]
     [InlineData(typeof(LinkRulesService.LinkRulesServiceClient))]
+    [InlineData(typeof(DiscordHealthSettingService.DiscordHealthSettingServiceClient))]
     [InlineData(typeof(SteamAuthService.SteamAuthServiceClient))]
     public void EveryGrpcFacadeHasRegisteredGeneratedClient(Type clientType)
     {
