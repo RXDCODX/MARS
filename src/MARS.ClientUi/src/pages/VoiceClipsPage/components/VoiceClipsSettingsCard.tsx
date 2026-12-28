@@ -1,7 +1,7 @@
 /* eslint-disable unicorn/filename-case -- каталог страницы назван по компоненту, как остальные страницы */
 import { Checkbox, Slider } from "antd";
 import { Save, Send } from "lucide-react";
-import { useId, useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 
 import { Alert, Button, Card } from "@/components/ui";
 import type {
@@ -50,7 +50,7 @@ const notificationResultTitle = (
       ? "Twitch"
       : result.channel === "telegram"
         ? "Telegram"
-        : result.channel;
+        : `Неизвестный канал (${result.channel})`;
 
   return `${channel}: ${result.success ? "успешно" : "ошибка"}`;
 };
@@ -75,6 +75,7 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
     kind: "success" | "error";
     text: string;
   }>();
+  const testRequestReference = useRef(0);
   const ids = useId();
   const phrasesId = `${ids}-phrases`;
   const phrasesHintId = `${ids}-phrases-hint`;
@@ -94,10 +95,12 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
   );
 
   const updateValues = (patch: Partial<VoiceClipSettingsFormValues>) => {
+    testRequestReference.current += 1;
     setValues(previous => ({ ...previous, ...patch }));
     setErrors([]);
     setSaveMessage(undefined);
     setNotificationTest(undefined);
+    setTestingNotification(false);
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -113,7 +116,9 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
     setSaving(true);
     try {
       const saved = await onSave(validation.request);
+      testRequestReference.current += 1;
       setValues(settingsToForm(saved));
+      setTestingNotification(false);
       setSaveMessage({ kind: "success", text: "Настройки сохранены." });
     } catch (error) {
       setSaveMessage({
@@ -128,6 +133,7 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
   const handleTestNotification = async () => {
     if (testingNotification) return;
 
+    const requestId = ++testRequestReference.current;
     const validation = validateSettingsForm(values);
     const testErrors = [...validation.errors];
     if (!values.notifyTwitchChat && !values.notifyTelegram) {
@@ -138,7 +144,10 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
     setSaveMessage(undefined);
     setNotificationTest(undefined);
 
-    if (testErrors.length > 0 || !validation.request) return;
+    if (testErrors.length > 0 || !validation.request) {
+      setTestingNotification(false);
+      return;
+    }
 
     setTestingNotification(true);
     try {
@@ -148,24 +157,30 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
         twitchNotificationTemplate: values.twitchNotificationTemplate,
         telegramNotificationTemplate: values.telegramNotificationTemplate,
       });
+      if (testRequestReference.current !== requestId) return;
       setNotificationTest({ kind: "results", results: response.results });
     } catch (error) {
+      if (testRequestReference.current !== requestId) return;
       setNotificationTest({
         kind: "error",
         text: messageOf(error, "Не удалось отправить тестовое уведомление."),
       });
     } finally {
-      setTestingNotification(false);
+      if (testRequestReference.current === requestId) {
+        setTestingNotification(false);
+      }
     }
   };
 
   const phrasesInvalid = errors.some(error => error.includes("фраз"));
-  const twitchTemplateInvalid = errors.some(error =>
-    error.startsWith("Шаблон для чата Twitch")
+  const twitchTemplateErrorIds = errors.flatMap((error, index) =>
+    error.startsWith("Шаблон для чата Twitch") ? [`${ids}-error-${index}`] : []
   );
-  const telegramTemplateInvalid = errors.some(error =>
-    error.startsWith("Шаблон для Telegram")
+  const telegramTemplateErrorIds = errors.flatMap((error, index) =>
+    error.startsWith("Шаблон для Telegram") ? [`${ids}-error-${index}`] : []
   );
+  const isTwitchTemplateInvalid = twitchTemplateErrorIds.length > 0;
+  const isTelegramTemplateInvalid = telegramTemplateErrorIds.length > 0;
 
   return (
     <Card data-testid="voice-clips-settings-card">
@@ -360,8 +375,11 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
                     })
                   }
                   rows={4}
-                  aria-invalid={twitchTemplateInvalid || undefined}
-                  aria-describedby={twitchTemplateHintId}
+                  aria-invalid={isTwitchTemplateInvalid || undefined}
+                  aria-describedby={[
+                    twitchTemplateHintId,
+                    ...twitchTemplateErrorIds,
+                  ].join(" ")}
                   className={`${inputClass} resize-y font-mono`}
                 />
                 <p
@@ -391,8 +409,11 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
                     })
                   }
                   rows={4}
-                  aria-invalid={telegramTemplateInvalid || undefined}
-                  aria-describedby={telegramTemplateHintId}
+                  aria-invalid={isTelegramTemplateInvalid || undefined}
+                  aria-describedby={[
+                    telegramTemplateHintId,
+                    ...telegramTemplateErrorIds,
+                  ].join(" ")}
                   className={`${inputClass} resize-y font-mono`}
                 />
                 <p
@@ -466,8 +487,10 @@ const VoiceClipsSettingsCard: React.FC<VoiceClipsSettingsCardProperties> = ({
               title="Проверьте настройки"
               description={
                 <ul className="m-0 list-disc pl-4">
-                  {errors.map(error => (
-                    <li key={error}>{error}</li>
+                  {errors.map((error, index) => (
+                    <li key={error} id={`${ids}-error-${index}`}>
+                      {error}
+                    </li>
                   ))}
                 </ul>
               }
