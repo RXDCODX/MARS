@@ -25,6 +25,10 @@ export interface VoiceClipSettingsDto {
   sensitivity: number;
   lastAutoTriggeredAtUtc: string | null;
   cooldownRemainingSeconds: number;
+  notifyTwitchChat: boolean;
+  notifyTelegram: boolean;
+  twitchNotificationTemplate: string;
+  telegramNotificationTemplate: string;
 }
 
 export interface UpdateVoiceClipSettingsRequest {
@@ -32,6 +36,27 @@ export interface UpdateVoiceClipSettingsRequest {
   language: VoiceClipLanguage;
   cooldownSeconds: number;
   sensitivity: number;
+  notifyTwitchChat: boolean;
+  notifyTelegram: boolean;
+  twitchNotificationTemplate: string;
+  telegramNotificationTemplate: string;
+}
+
+export interface TestVoiceClipNotificationRequest {
+  notifyTwitchChat: boolean;
+  notifyTelegram: boolean;
+  twitchNotificationTemplate: string;
+  telegramNotificationTemplate: string;
+}
+
+export interface VoiceClipNotificationTestResultDto {
+  channel: string;
+  success: boolean;
+  message: string;
+}
+
+export interface VoiceClipNotificationTestResponse {
+  results: VoiceClipNotificationTestResultDto[];
 }
 
 export interface VoiceClipHistoryEntryDto {
@@ -120,7 +145,38 @@ export function isVoiceClipSettingsDto(
     typeof candidate.cooldownRemainingSeconds === "number" &&
     Number.isFinite(candidate.cooldownRemainingSeconds) &&
     (candidate.lastAutoTriggeredAtUtc === null ||
-      typeof candidate.lastAutoTriggeredAtUtc === "string")
+      typeof candidate.lastAutoTriggeredAtUtc === "string") &&
+    typeof candidate.notifyTwitchChat === "boolean" &&
+    typeof candidate.notifyTelegram === "boolean" &&
+    typeof candidate.twitchNotificationTemplate === "string" &&
+    typeof candidate.telegramNotificationTemplate === "string"
+  );
+}
+
+export function isVoiceClipNotificationTestResultDto(
+  value: unknown
+): value is VoiceClipNotificationTestResultDto {
+  if (typeof value !== "object" || value === null) return false;
+
+  const candidate = value as Record<string, unknown>;
+
+  return (
+    typeof candidate.channel === "string" &&
+    typeof candidate.success === "boolean" &&
+    typeof candidate.message === "string"
+  );
+}
+
+export function isVoiceClipNotificationTestResponse(
+  value: unknown
+): value is VoiceClipNotificationTestResponse {
+  if (typeof value !== "object" || value === null) return false;
+
+  const candidate = value as Record<string, unknown>;
+
+  return (
+    Array.isArray(candidate.results) &&
+    candidate.results.every(isVoiceClipNotificationTestResultDto)
   );
 }
 
@@ -294,6 +350,28 @@ export class VoiceClipsApi extends HttpClient<unknown> {
     if (!isVoiceClipTriggerResponse(data)) {
       throw new VoiceClipsApiError(
         "Сервис вернул некорректный ответ на создание голосового клипа.",
+        undefined,
+        data
+      );
+    }
+
+    return data;
+  };
+
+  testNotification = async (
+    request: TestVoiceClipNotificationRequest,
+    options: VoiceClipsRequestOptions = {}
+  ): Promise<VoiceClipNotificationTestResponse> => {
+    const data = await this.requestJson<unknown>({
+      url: `${BASE_PATH}/notifications/test`,
+      method: "POST",
+      data: request,
+      signal: options.signal,
+      headers: JSON_HEADERS,
+    });
+    if (!isVoiceClipNotificationTestResponse(data)) {
+      throw new VoiceClipsApiError(
+        "Сервис вернул некорректный ответ на тестовое уведомление.",
         undefined,
         data
       );

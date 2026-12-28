@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   isVoiceClipHistoryEntryDto,
+  isVoiceClipNotificationTestResponse,
+  isVoiceClipNotificationTestResultDto,
   isVoiceClipsCooldownError,
   isVoiceClipSettingsDto,
   isVoiceClipTriggerResponse,
@@ -20,6 +22,10 @@ const settings: VoiceClipSettingsDto = {
   sensitivity: 70,
   lastAutoTriggeredAtUtc: null,
   cooldownRemainingSeconds: 0,
+  notifyTwitchChat: true,
+  notifyTelegram: false,
+  twitchNotificationTemplate: "Клип: {clipUrl}",
+  telegramNotificationTemplate: "Новый клип: {phrase}",
 };
 
 const entry: VoiceClipHistoryEntryDto = {
@@ -85,6 +91,10 @@ describe("VoiceClipsApi", () => {
       language: "en" as const,
       cooldownSeconds: 90,
       sensitivity: 80,
+      notifyTwitchChat: true,
+      notifyTelegram: true,
+      twitchNotificationTemplate: "Twitch {phrase}",
+      telegramNotificationTemplate: "Telegram {clipUrl}",
     };
 
     request.mockResolvedValue({ data: { ...settings, ...body } });
@@ -196,6 +206,10 @@ describe("VoiceClipsApi", () => {
         language: "ru",
         cooldownSeconds: 60,
         sensitivity: 70,
+        notifyTwitchChat: false,
+        notifyTelegram: false,
+        twitchNotificationTemplate: "",
+        telegramNotificationTemplate: "",
       })
     );
 
@@ -239,12 +253,118 @@ describe("VoiceClipsApi", () => {
     });
   });
 
+  it("отправляет тестовое уведомление POST /notifications/test", async () => {
+    const { api, request } = stubClient();
+    const body = {
+      notifyTwitchChat: true,
+      notifyTelegram: true,
+      twitchNotificationTemplate: "Клип: {clipUrl}",
+      telegramNotificationTemplate: "<b>{phrase}</b>",
+    };
+    const response = {
+      results: [
+        { channel: "twitch", success: true, message: "Отправлено в чат." },
+        { channel: "telegram", success: false, message: "Бот недоступен." },
+      ],
+    };
+    const controller = new AbortController();
+
+    request.mockResolvedValue({ data: response });
+
+    await expect(
+      api.testNotification(body, { signal: controller.signal })
+    ).resolves.toEqual(response);
+    expect(request).toHaveBeenCalledWith(
+      expect.objectContaining({
+        url: "/api/Twitch/voice-clips/notifications/test",
+        method: "POST",
+        data: body,
+        signal: controller.signal,
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+      })
+    );
+  });
+
+  it("возвращает 400 { error } тестового уведомления как VoiceClipsApiError", async () => {
+    const { api, request } = stubClient();
+
+    request.mockRejectedValue({
+      response: {
+        status: 400,
+        data: { error: "Выберите хотя бы один канал." },
+      },
+    });
+
+    const caught = await captureError(
+      api.testNotification({
+        notifyTwitchChat: false,
+        notifyTelegram: false,
+        twitchNotificationTemplate: "",
+        telegramNotificationTemplate: "",
+      })
+    );
+
+    expect(caught).toBeInstanceOf(VoiceClipsApiError);
+    expect((caught as VoiceClipsApiError).status).toBe(400);
+    expect((caught as VoiceClipsApiError).message).toBe(
+      "Выберите хотя бы один канал."
+    );
+  });
+
+  it("отклоняет битый и HTML ответ тестового уведомления", async () => {
+    const { api, request } = stubClient();
+    const body = {
+      notifyTwitchChat: true,
+      notifyTelegram: false,
+      twitchNotificationTemplate: "{phrase}",
+      telegramNotificationTemplate: "",
+    };
+
+    request.mockResolvedValueOnce({ data: "<html>fallback</html>" });
+    request.mockResolvedValueOnce({ data: { results: "nope" } });
+    request.mockResolvedValueOnce({
+      data: { results: [{ channel: "twitch", success: "yes", message: 1 }] },
+    });
+
+    await expect(api.testNotification(body)).rejects.toMatchObject({
+      name: "VoiceClipsApiError",
+      message: "Сервис вернул некорректный ответ на тестовое уведомление.",
+    });
+    await expect(api.testNotification(body)).rejects.toBeInstanceOf(
+      VoiceClipsApiError
+    );
+    await expect(api.testNotification(body)).rejects.toBeInstanceOf(
+      VoiceClipsApiError
+    );
+  });
+
   it("отклоняет примитивы в проверках DTO", () => {
     expect(isVoiceClipSettingsDto(null)).toBe(false);
     expect(isVoiceClipSettingsDto("settings")).toBe(false);
+    expect(isVoiceClipNotificationTestResponse(null)).toBe(false);
+    expect(isVoiceClipNotificationTestResultDto("result")).toBe(false);
     expect(isVoiceClipTriggerResponse(null)).toBe(false);
     expect(isVoiceClipTriggerResponse("trigger")).toBe(false);
     expect(isVoiceClipHistoryEntryDto(null)).toBe(false);
+  });
+
+  it("требует новые поля уведомлений в настройках", () => {
+    expect(isVoiceClipSettingsDto(settings)).toBe(true);
+    expect(
+      isVoiceClipSettingsDto({ ...settings, notifyTwitchChat: "true" })
+    ).toBe(false);
+    expect(
+      isVoiceClipSettingsDto({ ...settings, notifyTelegram: undefined })
+    ).toBe(false);
+    expect(
+      isVoiceClipSettingsDto({ ...settings, twitchNotificationTemplate: null })
+    ).toBe(false);
+    expect(
+      isVoiceClipSettingsDto({ ...settings, telegramNotificationTemplate: 1 })
+    ).toBe(false);
   });
 
   it("проверяет форму записи истории и ответа триггера", () => {
