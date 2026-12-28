@@ -44,6 +44,9 @@ internal sealed class DiscordGatewayReliabilityOptions
     public TimeSpan ShutdownTimeout { get; set; } =
         TimeSpan.FromSeconds(DefaultShutdownTimeoutSeconds);
 
+    public TimeSpan ManualReconnectTimeout { get; set; } =
+        TimeSpan.FromSeconds(DefaultManualReconnectTimeoutSeconds);
+
     public TimeSpan HeartbeatTimeout =>
         TimeSpan.FromTicks(HeartbeatInterval.Ticks * Math.Max(1, MissedHeartbeatsBeforeReconnect));
 

@@ -1,4 +1,6 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
@@ -116,5 +118,80 @@ describe("StatusCard следует токенам темы", () => {
     expect(
       screen.getByLabelText("Twitch: Ошибка. Нет соединения")
     ).toBeTruthy();
+  });
+});
+
+const renderLinkedStatusCard = (to?: string) =>
+  renderWithTheme(
+    <MemoryRouter initialEntries={["/"]}>
+      <Routes>
+        <Route
+          path="/"
+          element={
+            <StatusCard
+              title="Discord Gateway"
+              state="Подключено"
+              description="Проба: OK · 37 мс"
+              icon="🛰️"
+              tone="ok"
+              dataTestId="status-discord"
+              to={to}
+            />
+          }
+        />
+        <Route
+          path="/discord"
+          element={<div data-testid="discord-route">Страница Discord</div>}
+        />
+      </Routes>
+    </MemoryRouter>,
+    { mode: "light" }
+  );
+
+describe("StatusCard со ссылкой", () => {
+  afterEach(() => {
+    resetThemeEnvironment();
+  });
+
+  it("делает всю карточку ссылкой и сохраняет доступное имя и aria-label", () => {
+    renderLinkedStatusCard("/discord");
+
+    const link = screen.getByRole("link", {
+      name: /Discord Gateway: Подключено\. Проба: OK · 37 мс/,
+    });
+    expect(link).toHaveAttribute("href", "/discord");
+    expect(link).toContainElement(screen.getByTestId("status-discord"));
+    expect(
+      screen.getByLabelText("Discord Gateway: Подключено. Проба: OK · 37 мс")
+    ).toBe(link);
+    expect(link.tabIndex).toBe(0);
+    expect(link.className).toContain("focus-visible:outline");
+  });
+
+  it("переходит на /discord по клику и с клавиатуры", async () => {
+    const user = userEvent.setup();
+    renderLinkedStatusCard("/discord");
+
+    const link = screen.getByRole("link", { name: /Discord Gateway/ });
+    link.focus();
+    expect(document.activeElement).toBe(link);
+
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("discord-route")).toBeTruthy();
+  });
+
+  it("переходит по клику мышью", () => {
+    renderLinkedStatusCard("/discord");
+
+    fireEvent.click(screen.getByRole("link", { name: /Discord Gateway/ }));
+
+    expect(screen.getByTestId("discord-route")).toBeTruthy();
+  });
+
+  it("без to остаётся неинтерактивной карточкой без ссылки", () => {
+    renderLinkedStatusCard(undefined);
+
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByTestId("status-discord")).toBeTruthy();
   });
 });

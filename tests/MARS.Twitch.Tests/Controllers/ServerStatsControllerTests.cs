@@ -77,7 +77,11 @@ public class ServerStatsControllerTests
                     LastConnectedAtUtc: new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero),
                     LastHeartbeatAtUtc: new DateTimeOffset(2026, 12, 25, 10, 0, 30, TimeSpan.Zero),
                     LastHeartbeatLatencyMs: 42,
-                    ReconnectAttempts: 1
+                    ReconnectAttempts: 1,
+                    HealthCheckConfigured: true,
+                    HealthCheckState: "Succeeded",
+                    HealthCheckLastLatencyMs: 35,
+                    HealthCheckLastError: null
                 )
             );
 
@@ -164,6 +168,10 @@ public class ServerStatsControllerTests
         Assert.Equal("Connected", payload.Result.DiscordGatewayState);
         Assert.Equal(42, payload.Result.DiscordGatewayLastHeartbeatLatencyMs);
         Assert.Equal(1, payload.Result.DiscordGatewayReconnectAttempts);
+        Assert.True(payload.Result.DiscordHealthCheckConfigured);
+        Assert.Equal("Succeeded", payload.Result.DiscordHealthCheckState);
+        Assert.Equal(35, payload.Result.DiscordHealthCheckLastLatencyMs);
+        Assert.Null(payload.Result.DiscordHealthCheckLastError);
         Assert.NotNull(payload.Result.DiscordGatewayLastConnectedAtUtc);
         Assert.NotNull(payload.Result.DiscordGatewayLastHeartbeatAtUtc);
     }

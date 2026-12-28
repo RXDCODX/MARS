@@ -444,6 +444,80 @@ describe("WelcomePage", () => {
     expect(card).toHaveTextContent("Нет соединения с Discord");
   });
 
+  it("делает карточку Discord Gateway ссылкой на /discord", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordGatewayState: "Connected",
+      discordHealthCheckConfigured: true,
+      discordHealthCheckState: "Succeeded",
+      discordHealthCheckLastLatencyMs: 55,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const link = await screen.findByRole("link", {
+      name: /Discord Gateway: Подключено/,
+    });
+    expect(link).toHaveAttribute("href", "/discord");
+    expect(link).toContainElement(screen.getByTestId("stat-discord-gateway"));
+    expect(link).toHaveTextContent("Проба: OK");
+    expect(link).toHaveTextContent("RTT 55 мс");
+  });
+
+  it("показывает ошибку пробы Discord кратко и с обрезкой", async () => {
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordHealthCheckConfigured: true,
+      discordHealthCheckState: "Failed",
+      discordHealthCheckLastError: `Техканал недоступен: ${"x".repeat(120)}`,
+    });
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    renderWithProviders(createElement(WelcomePage));
+
+    const card = await screen.findByTestId("stat-discord-gateway");
+    expect(card).toHaveTextContent("Проба: ошибка: Техканал недоступен");
+    expect(card).toHaveTextContent("…");
+    expect(card).not.toHaveTextContent("x".repeat(100));
+  });
+
+  it("показывает ненастроенную, выключенную и идущую пробу Discord", async () => {
+    const { default: WelcomePage } = await import("./WelcomePage");
+
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordHealthCheckConfigured: false,
+      discordHealthCheckState: "Disabled",
+    });
+    const manual = renderWithProviders(createElement(WelcomePage));
+    expect(await screen.findByTestId("stat-discord-gateway")).toHaveTextContent(
+      "Проба: не настроена"
+    );
+    manual.unmount();
+
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordHealthCheckConfigured: true,
+      discordHealthCheckState: "Checking",
+    });
+    const checking = renderWithProviders(createElement(WelcomePage));
+    expect(await screen.findByTestId("stat-discord-gateway")).toHaveTextContent(
+      "Проба: проверка идёт"
+    );
+    checking.unmount();
+
+    vi.mocked(loadServerStats).mockResolvedValue({
+      ...stats,
+      discordHealthCheckConfigured: true,
+      discordHealthCheckState: "Idle",
+    });
+    renderWithProviders(createElement(WelcomePage));
+    expect(await screen.findByTestId("stat-discord-gateway")).toHaveTextContent(
+      "Проба: ожидает подключения"
+    );
+  });
+
   it("показывает описания relay в состояниях routing-active и lavalink-down", async () => {
     const { default: WelcomePage } = await import("./WelcomePage");
 

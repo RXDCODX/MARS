@@ -84,7 +84,18 @@ public sealed class ServerStatsSnapshotServiceTests
         var discord = new Mock<IDiscordStatusClient>();
         discord
             .Setup(client => client.GetStatusAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync((DiscordStatus?)null);
+            .ReturnsAsync(
+                new DiscordStatus(
+                    true,
+                    null,
+                    HealthCheckConfigured: true,
+                    HealthCheckChannelId: "123",
+                    HealthCheckState: "Failed",
+                    HealthCheckLastLatencyMs: 55,
+                    HealthCheckConsecutiveFailures: 2,
+                    HealthCheckLastError: "probe-timeout"
+                )
+            );
         var at = new DateTimeOffset(2026, 12, 26, 12, 0, 0, TimeSpan.Zero);
         var liveness = new Mock<ITwitchChatLivenessState>();
         liveness
@@ -119,6 +130,10 @@ public sealed class ServerStatsSnapshotServiceTests
         Assert.Equal("msg_ratelimit: slow down", snapshot.TwitchChatLastProbeError);
         Assert.Equal(42, snapshot.TwitchChatLastProbeLatencyMs);
         Assert.Equal(at, snapshot.TwitchChatLastPingAtUtc);
+        Assert.True(snapshot.DiscordHealthCheckConfigured);
+        Assert.Equal("Failed", snapshot.DiscordHealthCheckState);
+        Assert.Equal(55, snapshot.DiscordHealthCheckLastLatencyMs);
+        Assert.Equal("probe-timeout", snapshot.DiscordHealthCheckLastError);
     }
 
     [Theory]

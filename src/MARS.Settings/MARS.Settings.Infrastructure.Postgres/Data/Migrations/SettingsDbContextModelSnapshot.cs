@@ -16,7 +16,7 @@ partial class SettingsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261215061157_SeedLinkRewriteRules";
+    public override string LastMigrationId => "20261228081824_AddDiscordHealthCheckSetting";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -27,6 +27,29 @@ partial class SettingsDbContextModelSnapshot : ModelSnapshot
             .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
         NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+
+        modelBuilder.Entity("MARS.Settings.Domain.DiscordHealthCheckSetting", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<decimal?>("HealthCheckChannelId")
+                    .HasColumnType("numeric(20,0)");
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("Id");
+
+                b.ToTable("DiscordHealthCheckSettings", "settings");
+
+                b.HasData(
+                    new
+                    {
+                        Id = 1,
+                        UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc)
+                    });
+            });
 
         modelBuilder.Entity("MARS.Settings.Domain.LinkRule", b =>
             {

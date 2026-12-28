@@ -16,6 +16,9 @@ const AutoMessagesPage = lazy(autoMessagesPageLoader);
 const linkRulesPageLoader = () => import("@/pages/LinkRulesPage");
 const LinkRulesPage = lazy(linkRulesPageLoader);
 
+const discordPageLoader = () => import("@/pages/DiscordPage");
+const DiscordPage = lazy(discordPageLoader);
+
 const mediaCookiesPageLoader = () => import("@/pages/MediaCookiesPage");
 const MediaCookiesPage = lazy(mediaCookiesPageLoader);
 
@@ -91,6 +94,7 @@ registerPrefetchComponents([
   twitchRewardsPageLoader,
   autoMessagesPageLoader,
   linkRulesPageLoader,
+  discordPageLoader,
   mediaCookiesPageLoader,
   steamPageLoader,
   tekkenPageLoader,
@@ -152,6 +156,18 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <LinkRulesPage />
+        </Suspense>
+      </Layout>
+    ),
+  },
+  {
+    path: "/discord",
+    name: "Discord",
+    type: "control panel",
+    element: (
+      <Layout>
+        <Suspense fallback={<PageLoader />}>
+          <DiscordPage />
         </Suspense>
       </Layout>
     ),

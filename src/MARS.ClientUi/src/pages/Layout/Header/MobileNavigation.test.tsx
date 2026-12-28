@@ -48,4 +48,11 @@ describe("MobileNavigation", () => {
     const link = screen.getByText("Команды");
     expect(link.getAttribute("aria-current")).toBe("page");
   });
+
+  it("содержит ссылку Discord в разделе управления", () => {
+    renderNav();
+    fireEvent.click(screen.getByRole("button", { name: /Управление/ }));
+    const link = screen.getByText("Discord");
+    expect(link.getAttribute("href")).toBe("/discord");
+  });
 });

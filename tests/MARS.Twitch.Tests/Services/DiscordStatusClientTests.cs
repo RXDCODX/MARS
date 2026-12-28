@@ -101,6 +101,55 @@ public sealed class DiscordStatusClientTests
     }
 
     [Fact]
+    public async Task HealthCheckFieldsAreParsed()
+    {
+        var client = CreateClient(_ =>
+            Json(
+                """
+                {
+                  "success": true,
+                  "data": {
+                    "isConnected": true,
+                    "ttsRelay": null,
+                    "healthCheckConfigured": true,
+                    "healthCheckChannelId": "1234567890123456789",
+                    "healthCheckState": "Failed",
+                    "healthCheckLastRunAtUtc": "2026-12-28T10:00:00Z",
+                    "healthCheckLastSuccessAtUtc": "2026-12-28T09:55:00Z",
+                    "healthCheckLastLatencyMs": 55,
+                    "healthCheckNextRunAtUtc": "2026-12-28T10:10:00Z",
+                    "healthCheckConsecutiveFailures": 2,
+                    "healthCheckLastError": "probe-timeout"
+                  }
+                }
+                """
+            )
+        );
+
+        var status = await client.GetStatusAsync(TestContext.Current.CancellationToken);
+
+        Assert.NotNull(status);
+        Assert.True(status.HealthCheckConfigured);
+        Assert.Equal("1234567890123456789", status.HealthCheckChannelId);
+        Assert.Equal("Failed", status.HealthCheckState);
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 28, 10, 0, 0, TimeSpan.Zero),
+            status.HealthCheckLastRunAtUtc
+        );
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 28, 9, 55, 0, TimeSpan.Zero),
+            status.HealthCheckLastSuccessAtUtc
+        );
+        Assert.Equal(55, status.HealthCheckLastLatencyMs);
+        Assert.Equal(
+            new DateTimeOffset(2026, 12, 28, 10, 10, 0, TimeSpan.Zero),
+            status.HealthCheckNextRunAtUtc
+        );
+        Assert.Equal(2, status.HealthCheckConsecutiveFailures);
+        Assert.Equal("probe-timeout", status.HealthCheckLastError);
+    }
+
+    [Fact]
     public async Task UnsuccessfulEnvelopeYieldsNull()
     {
         var client = CreateClient(_ =>

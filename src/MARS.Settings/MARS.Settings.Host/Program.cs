@@ -28,6 +28,7 @@ public class Program
         );
 
         builder.Services.AddLinkRuleServices();
+        builder.Services.AddDiscordHealthCheckSettingServices();
 
         builder.Services.AddControllers();
 
@@ -37,6 +38,8 @@ public class Program
         app.MapControllers();
 
         app.MapGrpcService<LinkRulesGrpcService>()
+            .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
+        app.MapGrpcService<DiscordHealthSettingGrpcService>()
             .RequireAuthorization(ServiceAuthExtensionsConstants.PolicyName);
 
         // Миграции применяются ДО старта хоста: иначе первое чтение правил

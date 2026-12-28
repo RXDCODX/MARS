@@ -30,6 +30,17 @@ public class SettingsServiceRegistrationTests
 
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<ILinkRuleRepository>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<LinkRuleService>());
+        Assert.NotNull(
+            scope.ServiceProvider.GetRequiredService<IDiscordHealthCheckSettingRepository>()
+        );
+        Assert.NotNull(
+            scope.ServiceProvider.GetRequiredService<DiscordHealthCheckSettingService>()
+        );
+        Assert.NotNull(
+            ActivatorUtilities.CreateInstance<DiscordHealthSettingGrpcService>(
+                scope.ServiceProvider
+            )
+        );
 
         // gRPC-служба и контроллер не регистрируются в DI: их создаёт runtime
         // активатором по типу. Проверяем тот же путь, иначе тест утверждал бы
@@ -54,6 +65,7 @@ public class SettingsServiceRegistrationTests
         services.AddSingleton(Mock.Of<IBusinessActivityLogger>());
 
         services.AddLinkRuleServices();
+        services.AddDiscordHealthCheckSettingServices();
 
         return services.BuildServiceProvider(
             new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }

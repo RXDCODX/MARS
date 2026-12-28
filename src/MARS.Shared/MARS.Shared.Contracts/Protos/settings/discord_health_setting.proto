@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package mars.settings;
+
+option csharp_namespace = "MARS.Shared.Contracts.Settings.Control";
+
+// Настройка технического канала проверки Discord (единственная строка).
+service DiscordHealthSettingService {
+  rpc GetDiscordHealthSetting (GetDiscordHealthSettingRequest) returns (DiscordHealthSettingResponse);
+  rpc SetDiscordHealthSetting (SetDiscordHealthSettingRequest) returns (DiscordHealthSettingResponse);
+}
+
+message GetDiscordHealthSettingRequest {
+}
+
+message SetDiscordHealthSettingRequest {
+  // Отсутствует — очистить техканал.
+  optional uint64 channel_id = 1;
+}
+
+message DiscordHealthSettingResponse {
+  bool configured = 1;
+  uint64 channel_id = 2;
+  string updated_at_utc = 3;
+}
