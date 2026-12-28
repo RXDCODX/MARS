@@ -94,6 +94,10 @@ function settings(
     sensitivity: 70,
     lastAutoTriggeredAtUtc: null,
     cooldownRemainingSeconds: 0,
+    notifyTwitchChat: true,
+    notifyTelegram: false,
+    twitchNotificationTemplate: "Клип: {clipUrl}",
+    telegramNotificationTemplate: "Новый клип: {phrase}",
     ...overrides,
   };
 }

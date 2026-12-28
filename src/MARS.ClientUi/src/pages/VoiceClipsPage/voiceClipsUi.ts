@@ -20,18 +20,77 @@ export const MIN_SENSITIVITY = 0;
 export const MAX_SENSITIVITY = 100;
 export const MANUAL_CLIP_PHRASE = "Ручной клип";
 export const MICROPHONE_STORAGE_KEY = "voiceClips.microphoneId";
+export const MAX_VOICE_CLIP_NOTIFICATION_TEMPLATE_LENGTH = 1000;
+export const VOICE_CLIP_NOTIFICATION_PLACEHOLDERS = [
+  "phrase",
+  "clipUrl",
+  "editUrl",
+  "clipId",
+  "source",
+  "createdAt",
+] as const;
+
+const KNOWN_NOTIFICATION_PLACEHOLDERS = new Set<string>(
+  VOICE_CLIP_NOTIFICATION_PLACEHOLDERS
+);
+const NOTIFICATION_PLACEHOLDER_PATTERN = /\{([^{}]*)\}/g;
+const NOTIFICATION_TEMPLATE_LABELS = {
+  twitch: "Шаблон для чата Twitch",
+  telegram: "Шаблон для Telegram",
+} as const;
 
 export interface VoiceClipSettingsFormValues {
   phrasesText: string;
   language: VoiceClipLanguage;
   cooldownSeconds: number | undefined;
   sensitivity: number;
+  notifyTwitchChat: boolean;
+  notifyTelegram: boolean;
+  twitchNotificationTemplate: string;
+  telegramNotificationTemplate: string;
 }
 
 export interface VoiceClipSettingsValidation {
   request: UpdateVoiceClipSettingsRequest | undefined;
   errors: string[];
   phrases: string[];
+}
+
+export function validateNotificationTemplate(
+  template: string,
+  channel: keyof typeof NOTIFICATION_TEMPLATE_LABELS,
+  isEnabled: boolean
+): string[] {
+  const label = NOTIFICATION_TEMPLATE_LABELS[channel];
+  const errors: string[] = [];
+
+  if (template.length > MAX_VOICE_CLIP_NOTIFICATION_TEMPLATE_LENGTH) {
+    errors.push(
+      `${label}: не длиннее ${MAX_VOICE_CLIP_NOTIFICATION_TEMPLATE_LENGTH} символов (сейчас ${template.length}).`
+    );
+  }
+
+  if (isEnabled && template.trim().length === 0) {
+    errors.push(
+      `${label}: заполните шаблон или отключите уведомления для этого канала.`
+    );
+  }
+
+  const unknown = new Set<string>();
+  for (const match of template.matchAll(NOTIFICATION_PLACEHOLDER_PATTERN)) {
+    const name = match[1];
+    if (!KNOWN_NOTIFICATION_PLACEHOLDERS.has(name)) {
+      unknown.add(name);
+    }
+  }
+
+  if (unknown.size > 0) {
+    errors.push(
+      `${label}: неизвестные переменные ${[...unknown].map(name => `{${name}}`).join(", ")}. Допустимые: ${VOICE_CLIP_NOTIFICATION_PLACEHOLDERS.map(name => `{${name}}`).join(", ")}.`
+    );
+  }
+
+  return errors;
 }
 
 export function settingsToForm(
@@ -42,6 +101,10 @@ export function settingsToForm(
     language: settings.language === "en" ? "en" : "ru",
     cooldownSeconds: settings.cooldownSeconds,
     sensitivity: settings.sensitivity,
+    notifyTwitchChat: settings.notifyTwitchChat,
+    notifyTelegram: settings.notifyTelegram,
+    twitchNotificationTemplate: settings.twitchNotificationTemplate,
+    telegramNotificationTemplate: settings.telegramNotificationTemplate,
   };
 }
 
@@ -115,6 +178,19 @@ export function validateSettingsForm(
     );
   }
 
+  errors.push(
+    ...validateNotificationTemplate(
+      values.twitchNotificationTemplate,
+      "twitch",
+      values.notifyTwitchChat
+    ),
+    ...validateNotificationTemplate(
+      values.telegramNotificationTemplate,
+      "telegram",
+      values.notifyTelegram
+    )
+  );
+
   if (errors.length > 0 || values.cooldownSeconds === undefined) {
     return { request: undefined, errors, phrases };
   }
@@ -125,6 +201,10 @@ export function validateSettingsForm(
       language: values.language,
       cooldownSeconds: values.cooldownSeconds,
       sensitivity: values.sensitivity,
+      notifyTwitchChat: values.notifyTwitchChat,
+      notifyTelegram: values.notifyTelegram,
+      twitchNotificationTemplate: values.twitchNotificationTemplate,
+      telegramNotificationTemplate: values.telegramNotificationTemplate,
     },
     errors,
     phrases,

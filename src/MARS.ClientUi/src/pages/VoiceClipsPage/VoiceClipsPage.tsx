@@ -3,7 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button, Card, StateBlock } from "@/components/ui";
 import {
+  type TestVoiceClipNotificationRequest,
   type UpdateVoiceClipSettingsRequest,
+  type VoiceClipNotificationTestResponse,
   VoiceClipsApi,
   VoiceClipsApiError,
   type VoiceClipSettingsDto,
@@ -198,6 +200,14 @@ const VoiceClipsPage: React.FC = () => {
     [api, applyRecognitionSettings, updateCooldownDeadline]
   );
 
+  const handleTestNotification = useCallback(
+    (
+      request: TestVoiceClipNotificationRequest
+    ): Promise<VoiceClipNotificationTestResponse> =>
+      api.testNotification(request),
+    [api]
+  );
+
   const handleResetCooldown = useCallback(async () => {
     const saved = await api.resetCooldown();
     if (mountedReference.current) {
@@ -266,6 +276,7 @@ const VoiceClipsPage: React.FC = () => {
               <VoiceClipsSettingsCard
                 settings={settings}
                 onSave={handleSaveSettings}
+                onTestNotification={handleTestNotification}
               />
               <VoiceClipsActionsCard
                 cooldownRemainingSeconds={cooldownRemaining}

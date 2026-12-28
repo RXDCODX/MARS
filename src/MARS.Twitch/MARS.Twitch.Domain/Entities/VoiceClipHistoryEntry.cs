@@ -23,4 +23,6 @@ public class VoiceClipHistoryEntry
     public string? ClipUrl { get; set; }
 
     public string? Error { get; set; }
+
+    public DateTime? NotificationProcessedAtUtc { get; set; }
 }

@@ -12,6 +12,7 @@ namespace MARS.Twitch.Infrastructure.Services.VoiceClips;
 public class VoiceClipsService(
     IDbContextFactory<TwitchDbContext> dbContextFactory,
     ITwitchClipsApi clipsApi,
+    IVoiceClipNotificationSender notificationSender,
     TimeProvider timeProvider,
     IBusinessActivityLogger businessActivity,
     ILogger<VoiceClipsService> logger
@@ -19,8 +20,6 @@ public class VoiceClipsService(
 {
     private const int MaxErrorLength = 500;
     private const string CancelledCreateError = "Создание клипа отменено.";
-    private const string MissingClipIdError = "Twitch не вернул идентификатор клипа.";
-    private const string ClipTimeoutError = "Twitch не вернул клип за отведённое время.";
     private static readonly TimeSpan ClipCreationTimeout = TimeSpan.FromSeconds(
         VoiceClipConstants.ClipCreationTimeoutSeconds
     );
@@ -74,13 +73,136 @@ public class VoiceClipsService(
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var settings = await GetOrCreateSettingsAsync(db, cancellationToken);
+        var notifyTwitchChat = request.NotifyTwitchChat ?? settings.NotifyTwitchChat;
+        var notifyTelegram = request.NotifyTelegram ?? settings.NotifyTelegram;
+        var twitchTemplate =
+            request.TwitchNotificationTemplate ?? settings.TwitchNotificationTemplate;
+        var telegramTemplate =
+            request.TelegramNotificationTemplate ?? settings.TelegramNotificationTemplate;
+        var twitchTemplateError = VoiceClipNotificationTemplates.Validate(
+            twitchTemplate,
+            notifyTwitchChat,
+            "Twitch"
+        );
+        if (twitchTemplateError is not null)
+        {
+            return new VoiceClipSettingsUpdateResult { Error = twitchTemplateError };
+        }
+
+        var telegramTemplateError = VoiceClipNotificationTemplates.Validate(
+            telegramTemplate,
+            notifyTelegram,
+            "Telegram"
+        );
+        if (telegramTemplateError is not null)
+        {
+            return new VoiceClipSettingsUpdateResult { Error = telegramTemplateError };
+        }
+
         settings.Phrases = phrases;
         settings.Language = language;
         settings.CooldownSeconds = cooldownSeconds;
         settings.Sensitivity = sensitivity;
+        settings.NotifyTwitchChat = notifyTwitchChat;
+        settings.NotifyTelegram = notifyTelegram;
+        settings.TwitchNotificationTemplate = twitchTemplate;
+        settings.TelegramNotificationTemplate = telegramTemplate;
         await db.SaveChangesAsync(cancellationToken);
 
         return new VoiceClipSettingsUpdateResult { Settings = MapSettings(settings, Now()) };
+    }
+
+    public async Task<VoiceClipNotificationTestOutcome> SendTestNotificationAsync(
+        TestVoiceClipNotificationRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!request.NotifyTwitchChat && !request.NotifyTelegram)
+        {
+            return new VoiceClipNotificationTestOutcome
+            {
+                Error = "Включите хотя бы один канал уведомлений.",
+            };
+        }
+
+        var twitchTemplateError = VoiceClipNotificationTemplates.Validate(
+            request.TwitchNotificationTemplate,
+            request.NotifyTwitchChat,
+            "Twitch"
+        );
+        if (twitchTemplateError is not null)
+        {
+            return new VoiceClipNotificationTestOutcome { Error = twitchTemplateError };
+        }
+
+        var telegramTemplateError = VoiceClipNotificationTemplates.Validate(
+            request.TelegramNotificationTemplate,
+            request.NotifyTelegram,
+            "Telegram"
+        );
+        if (telegramTemplateError is not null)
+        {
+            return new VoiceClipNotificationTestOutcome { Error = telegramTemplateError };
+        }
+
+        var data = new VoiceClipNotificationData
+        {
+            Phrase = "Пример фразы",
+            ClipUrl = "https://clips.twitch.tv/ExampleClip",
+            EditUrl = "https://clips.twitch.tv/edit?clip=ExampleClip",
+            ClipId = "ExampleClip",
+            Source = VoiceClipConstants.SourceAuto,
+            CreatedAtUtc = Now(),
+        };
+        var results = new List<VoiceClipNotificationTestResult>();
+        if (request.NotifyTwitchChat)
+        {
+            var message = VoiceClipNotificationTemplates.Render(
+                request.TwitchNotificationTemplate!,
+                data,
+                htmlEncode: false
+            );
+            var result = await SendTestChannelAsync(
+                VoiceClipConstants.NotificationChannelTwitch,
+                () => notificationSender.SendToTwitchChatAsync(message, cancellationToken),
+                cancellationToken
+            );
+            results.Add(
+                new VoiceClipNotificationTestResult
+                {
+                    Channel = VoiceClipConstants.NotificationChannelTwitch,
+                    Success = result.Success,
+                    Message = result.Message,
+                }
+            );
+        }
+
+        if (request.NotifyTelegram)
+        {
+            var message = VoiceClipNotificationTemplates.Render(
+                request.TelegramNotificationTemplate!,
+                data,
+                htmlEncode: true
+            );
+            var result = await SendTestChannelAsync(
+                VoiceClipConstants.NotificationChannelTelegram,
+                () => notificationSender.SendToTelegramAsync(message, cancellationToken),
+                cancellationToken
+            );
+            results.Add(
+                new VoiceClipNotificationTestResult
+                {
+                    Channel = VoiceClipConstants.NotificationChannelTelegram,
+                    Success = result.Success,
+                    Message = result.Message,
+                }
+            );
+        }
+
+        return new VoiceClipNotificationTestOutcome
+        {
+            Response = new VoiceClipNotificationTestResponse { Results = results },
+        };
     }
 
     public async Task<VoiceClipTriggerOutcome> TriggerAsync(
@@ -156,7 +278,7 @@ public class VoiceClipsService(
             var created = await clipsApi.CreateClipAsync(title, cancellationToken);
             if (string.IsNullOrWhiteSpace(created.Id))
             {
-                throw new InvalidOperationException(MissingClipIdError);
+                throw new InvalidOperationException(VoiceClipConstants.MissingClipIdError);
             }
 
             entry.TwitchClipId = created.Id;
@@ -222,26 +344,22 @@ public class VoiceClipsService(
             VoiceClipConstants.MaxHistoryLimit
         );
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var entries = await db
-            .VoiceClipHistoryEntries.OrderByDescending(entry => entry.CreatedAtUtc)
-            .ThenByDescending(entry => entry.Id)
-            .Take(effectiveLimit)
-            .ToListAsync(cancellationToken);
-
+        var entries = await LoadHistoryAsync(db, effectiveLimit, cancellationToken);
         var now = Now();
-        var changed = false;
-        foreach (var entry in entries)
+        var expiredIds = entries
+            .Where(entry =>
+                entry.Status == VoiceClipConstants.StatusCreating && IsCreationExpired(entry, now)
+            )
+            .Select(entry => entry.Id)
+            .ToList();
+        if (expiredIds.Count > 0)
         {
-            if (entry.Status == VoiceClipConstants.StatusCreating && IsCreationExpired(entry, now))
+            foreach (var id in expiredIds)
             {
-                MarkExpired(entry);
-                changed = true;
+                await ExpireCreatingAsync(db, id, cancellationToken);
             }
-        }
 
-        if (changed)
-        {
-            await db.SaveChangesAsync(cancellationToken);
+            entries = await LoadHistoryAsync(db, effectiveLimit, cancellationToken);
         }
 
         return entries.Select(MapEntry).ToList();
@@ -253,10 +371,9 @@ public class VoiceClipsService(
     )
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var entry = await db.VoiceClipHistoryEntries.SingleOrDefaultAsync(
-            item => item.Id == id,
-            cancellationToken
-        );
+        var entry = await db
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (entry is null)
         {
             return null;
@@ -269,13 +386,13 @@ public class VoiceClipsService(
 
         if (string.IsNullOrWhiteSpace(entry.TwitchClipId))
         {
-            if (IsCreationExpired(entry, Now()))
+            if (!IsCreationExpired(entry, Now()))
             {
-                MarkExpired(entry);
-                await db.SaveChangesAsync(cancellationToken);
+                return MapEntry(entry);
             }
 
-            return MapEntry(entry);
+            await ExpireCreatingAsync(db, id, cancellationToken);
+            return await ReloadEntryAsync(db, id, cancellationToken);
         }
 
         string? clipUrl = null;
@@ -298,19 +415,104 @@ public class VoiceClipsService(
 
         if (!string.IsNullOrWhiteSpace(clipUrl))
         {
-            entry.Status = VoiceClipConstants.StatusReady;
-            entry.ClipUrl = clipUrl;
-            entry.Error = null;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        else if (IsCreationExpired(entry, Now()))
-        {
-            MarkExpired(entry);
-            await db.SaveChangesAsync(cancellationToken);
+            await MarkReadyAsync(db, id, clipUrl, cancellationToken);
+            return await ReloadEntryAsync(db, id, cancellationToken);
         }
 
-        return MapEntry(entry);
+        if (!IsCreationExpired(entry, Now()))
+        {
+            return MapEntry(entry);
+        }
+
+        await ExpireCreatingAsync(db, id, cancellationToken);
+        return await ReloadEntryAsync(db, id, cancellationToken);
     }
+
+    private async Task<VoiceClipNotificationSendResult> SendTestChannelAsync(
+        string channel,
+        Func<Task<VoiceClipNotificationSendResult>> send,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await send();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось отправить тестовое уведомление о голосовом клипе в канал {Channel}",
+                channel
+            );
+            return new(false, "Не удалось отправить уведомление.");
+        }
+    }
+
+    private static Task<List<VoiceClipHistoryEntry>> LoadHistoryAsync(
+        TwitchDbContext db,
+        int limit,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .OrderByDescending(entry => entry.CreatedAtUtc)
+            .ThenByDescending(entry => entry.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    private static async Task<VoiceClipHistoryEntryDto?> ReloadEntryAsync(
+        TwitchDbContext db,
+        Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        var entry = await db
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        return entry is null ? null : MapEntry(entry);
+    }
+
+    private static Task<int> MarkReadyAsync(
+        TwitchDbContext db,
+        Guid id,
+        string clipUrl,
+        CancellationToken cancellationToken
+    ) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE twitch."VoiceClipHistoryEntries"
+            SET "Status" = {VoiceClipConstants.StatusReady},
+                "ClipUrl" = {clipUrl},
+                "Error" = NULL
+            WHERE "Id" = {id}
+              AND "Status" = {VoiceClipConstants.StatusCreating}
+            """,
+            cancellationToken
+        );
+
+    private static Task<int> ExpireCreatingAsync(
+        TwitchDbContext db,
+        Guid id,
+        CancellationToken cancellationToken
+    ) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE twitch."VoiceClipHistoryEntries"
+            SET "Status" = {VoiceClipConstants.StatusFailed},
+                "Error" = CASE
+                    WHEN "TwitchClipId" IS NULL OR "TwitchClipId" = '' THEN {VoiceClipConstants.MissingClipIdError}
+                    ELSE {VoiceClipConstants.ClipTimeoutError}
+                END
+            WHERE "Id" = {id}
+              AND "Status" = {VoiceClipConstants.StatusCreating}
+            """,
+            cancellationToken
+        );
 
     private async Task PruneHistoryBestEffortAsync(
         TwitchDbContext db,
@@ -344,14 +546,6 @@ public class VoiceClipsService(
 
     private static bool IsCreationExpired(VoiceClipHistoryEntry entry, DateTime now) =>
         now - AsUtc(entry.CreatedAtUtc) >= ClipCreationTimeout;
-
-    private static void MarkExpired(VoiceClipHistoryEntry entry)
-    {
-        entry.Status = VoiceClipConstants.StatusFailed;
-        entry.Error = string.IsNullOrWhiteSpace(entry.TwitchClipId)
-            ? MissingClipIdError
-            : ClipTimeoutError;
-    }
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -406,12 +600,13 @@ public class VoiceClipsService(
         await db.Database.ExecuteSqlAsync(
             $"""
             DELETE FROM twitch."VoiceClipHistoryEntries"
-            WHERE "Id" IN (
-                SELECT "Id"
-                FROM twitch."VoiceClipHistoryEntries"
-                ORDER BY "CreatedAtUtc" DESC, "Id" DESC
-                OFFSET {VoiceClipConstants.MaxStoredHistoryEntries}
-            )
+            WHERE "NotificationProcessedAtUtc" IS NOT NULL
+              AND "Id" IN (
+                  SELECT "Id"
+                  FROM twitch."VoiceClipHistoryEntries"
+                  ORDER BY "CreatedAtUtc" DESC, "Id" DESC
+                  OFFSET {VoiceClipConstants.MaxStoredHistoryEntries}
+              )
             """,
             cancellationToken
         );
@@ -475,6 +670,10 @@ public class VoiceClipsService(
                 settings.CooldownSeconds,
                 now
             ),
+            NotifyTwitchChat = settings.NotifyTwitchChat,
+            NotifyTelegram = settings.NotifyTelegram,
+            TwitchNotificationTemplate = settings.TwitchNotificationTemplate,
+            TelegramNotificationTemplate = settings.TelegramNotificationTemplate,
         };
     }
 

@@ -285,7 +285,10 @@ public class Program
         // Голосовые клипы: настройки/история в БД, кулдаун и создание клипа на Twitch.
         builder.Services.AddHttpClient(VoiceClipConstants.HttpClientName);
         builder.Services.AddSingleton<ITwitchClipsApi, TwitchClipsApi>();
+        builder.Services.AddSingleton<IVoiceClipNotificationSender, VoiceClipNotificationSender>();
         builder.Services.AddSingleton<IVoiceClipsService, VoiceClipsService>();
+        builder.Services.AddSingleton<VoiceClipNotificationProcessor>();
+        builder.Services.AddHostedService<VoiceClipNotificationWorker>();
 
         // TwitchFollowers
         builder.Services.AddSingleton<FollowerDbService>();
