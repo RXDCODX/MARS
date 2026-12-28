@@ -422,7 +422,8 @@ public class VoiceClipsServiceTests : IDisposable
                         CreatedAtUtc = Start.UtcDateTime.AddSeconds(index),
                         Phrase = $"старая {index}",
                         Source = VoiceClipConstants.SourceManual,
-                        Status = VoiceClipConstants.StatusCreating,
+                        Status = VoiceClipConstants.StatusReady,
+                        NotificationProcessedAtUtc = Start.UtcDateTime,
                     }
                 );
             }
@@ -454,6 +455,77 @@ public class VoiceClipsServiceTests : IDisposable
         Assert.Single(await _service.GetHistoryAsync(-5, ct));
         Assert.Equal(50, (await _service.GetHistoryAsync(500, ct)).Count);
         Assert.Equal(7, (await _service.GetHistoryAsync(7, ct)).Count);
+    }
+
+    [Fact]
+    public async Task PruneKeepsPendingEntriesOlderThanLast100AndDeletesProcessed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var pendingOldId = Guid.NewGuid();
+        var processedOldId = Guid.NewGuid();
+        var processedBoundaryId = Guid.NewGuid();
+        await using (var db = await _factory.CreateDbContextAsync(ct))
+        {
+            db.VoiceClipHistoryEntries.AddRange(
+                new VoiceClipHistoryEntry
+                {
+                    Id = pendingOldId,
+                    CreatedAtUtc = Start.UtcDateTime.AddSeconds(-200),
+                    Phrase = "pending старая",
+                    Source = VoiceClipConstants.SourceManual,
+                    Status = VoiceClipConstants.StatusFailed,
+                },
+                new VoiceClipHistoryEntry
+                {
+                    Id = processedOldId,
+                    CreatedAtUtc = Start.UtcDateTime.AddSeconds(-199),
+                    Phrase = "обработанная старая",
+                    Source = VoiceClipConstants.SourceManual,
+                    Status = VoiceClipConstants.StatusFailed,
+                    NotificationProcessedAtUtc = Start.UtcDateTime,
+                }
+            );
+            for (var index = 0; index < VoiceClipConstants.MaxStoredHistoryEntries; index++)
+            {
+                db.VoiceClipHistoryEntries.Add(
+                    new VoiceClipHistoryEntry
+                    {
+                        Id = index == 0 ? processedBoundaryId : Guid.NewGuid(),
+                        CreatedAtUtc = Start.UtcDateTime.AddSeconds(-100 + index),
+                        Phrase = $"обработанная {index}",
+                        Source = VoiceClipConstants.SourceManual,
+                        Status = VoiceClipConstants.StatusReady,
+                        NotificationProcessedAtUtc = Start.UtcDateTime,
+                    }
+                );
+            }
+
+            await db.SaveChangesAsync(ct);
+        }
+
+        var created = await _service.TriggerAsync(
+            new TriggerVoiceClipRequest { Phrase = "новая", Source = "manual" },
+            ct
+        );
+
+        Assert.NotNull(created.Entry);
+        await using var verifyDb = await _factory.CreateDbContextAsync(ct);
+        Assert.True(
+            await verifyDb.VoiceClipHistoryEntries.AnyAsync(entry => entry.Id == pendingOldId, ct)
+        );
+        Assert.False(
+            await verifyDb.VoiceClipHistoryEntries.AnyAsync(entry => entry.Id == processedOldId, ct)
+        );
+        Assert.False(
+            await verifyDb.VoiceClipHistoryEntries.AnyAsync(
+                entry => entry.Id == processedBoundaryId,
+                ct
+            )
+        );
+        Assert.Equal(
+            VoiceClipConstants.MaxStoredHistoryEntries + 1,
+            await verifyDb.VoiceClipHistoryEntries.CountAsync(ct)
+        );
     }
 
     [Fact]

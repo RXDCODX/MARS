@@ -162,7 +162,11 @@ public class VoiceClipsService(
                 data,
                 htmlEncode: false
             );
-            var result = await notificationSender.SendToTwitchChatAsync(message, cancellationToken);
+            var result = await SendTestChannelAsync(
+                VoiceClipConstants.NotificationChannelTwitch,
+                () => notificationSender.SendToTwitchChatAsync(message, cancellationToken),
+                cancellationToken
+            );
             results.Add(
                 new VoiceClipNotificationTestResult
                 {
@@ -180,7 +184,11 @@ public class VoiceClipsService(
                 data,
                 htmlEncode: true
             );
-            var result = await notificationSender.SendToTelegramAsync(message, cancellationToken);
+            var result = await SendTestChannelAsync(
+                VoiceClipConstants.NotificationChannelTelegram,
+                () => notificationSender.SendToTelegramAsync(message, cancellationToken),
+                cancellationToken
+            );
             results.Add(
                 new VoiceClipNotificationTestResult
                 {
@@ -336,26 +344,22 @@ public class VoiceClipsService(
             VoiceClipConstants.MaxHistoryLimit
         );
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var entries = await db
-            .VoiceClipHistoryEntries.OrderByDescending(entry => entry.CreatedAtUtc)
-            .ThenByDescending(entry => entry.Id)
-            .Take(effectiveLimit)
-            .ToListAsync(cancellationToken);
-
+        var entries = await LoadHistoryAsync(db, effectiveLimit, cancellationToken);
         var now = Now();
-        var changed = false;
-        foreach (var entry in entries)
+        var expiredIds = entries
+            .Where(entry =>
+                entry.Status == VoiceClipConstants.StatusCreating && IsCreationExpired(entry, now)
+            )
+            .Select(entry => entry.Id)
+            .ToList();
+        if (expiredIds.Count > 0)
         {
-            if (entry.Status == VoiceClipConstants.StatusCreating && IsCreationExpired(entry, now))
+            foreach (var id in expiredIds)
             {
-                MarkExpired(entry);
-                changed = true;
+                await ExpireCreatingAsync(db, id, cancellationToken);
             }
-        }
 
-        if (changed)
-        {
-            await db.SaveChangesAsync(cancellationToken);
+            entries = await LoadHistoryAsync(db, effectiveLimit, cancellationToken);
         }
 
         return entries.Select(MapEntry).ToList();
@@ -367,10 +371,9 @@ public class VoiceClipsService(
     )
     {
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
-        var entry = await db.VoiceClipHistoryEntries.SingleOrDefaultAsync(
-            item => item.Id == id,
-            cancellationToken
-        );
+        var entry = await db
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
         if (entry is null)
         {
             return null;
@@ -383,13 +386,13 @@ public class VoiceClipsService(
 
         if (string.IsNullOrWhiteSpace(entry.TwitchClipId))
         {
-            if (IsCreationExpired(entry, Now()))
+            if (!IsCreationExpired(entry, Now()))
             {
-                MarkExpired(entry);
-                await db.SaveChangesAsync(cancellationToken);
+                return MapEntry(entry);
             }
 
-            return MapEntry(entry);
+            await ExpireCreatingAsync(db, id, cancellationToken);
+            return await ReloadEntryAsync(db, id, cancellationToken);
         }
 
         string? clipUrl = null;
@@ -412,19 +415,104 @@ public class VoiceClipsService(
 
         if (!string.IsNullOrWhiteSpace(clipUrl))
         {
-            entry.Status = VoiceClipConstants.StatusReady;
-            entry.ClipUrl = clipUrl;
-            entry.Error = null;
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        else if (IsCreationExpired(entry, Now()))
-        {
-            MarkExpired(entry);
-            await db.SaveChangesAsync(cancellationToken);
+            await MarkReadyAsync(db, id, clipUrl, cancellationToken);
+            return await ReloadEntryAsync(db, id, cancellationToken);
         }
 
-        return MapEntry(entry);
+        if (!IsCreationExpired(entry, Now()))
+        {
+            return MapEntry(entry);
+        }
+
+        await ExpireCreatingAsync(db, id, cancellationToken);
+        return await ReloadEntryAsync(db, id, cancellationToken);
     }
+
+    private async Task<VoiceClipNotificationSendResult> SendTestChannelAsync(
+        string channel,
+        Func<Task<VoiceClipNotificationSendResult>> send,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            return await send();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось отправить тестовое уведомление о голосовом клипе в канал {Channel}",
+                channel
+            );
+            return new(false, "Не удалось отправить уведомление.");
+        }
+    }
+
+    private static Task<List<VoiceClipHistoryEntry>> LoadHistoryAsync(
+        TwitchDbContext db,
+        int limit,
+        CancellationToken cancellationToken
+    ) =>
+        db
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .OrderByDescending(entry => entry.CreatedAtUtc)
+            .ThenByDescending(entry => entry.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
+    private static async Task<VoiceClipHistoryEntryDto?> ReloadEntryAsync(
+        TwitchDbContext db,
+        Guid id,
+        CancellationToken cancellationToken
+    )
+    {
+        var entry = await db
+            .VoiceClipHistoryEntries.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == id, cancellationToken);
+        return entry is null ? null : MapEntry(entry);
+    }
+
+    private static Task<int> MarkReadyAsync(
+        TwitchDbContext db,
+        Guid id,
+        string clipUrl,
+        CancellationToken cancellationToken
+    ) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE twitch."VoiceClipHistoryEntries"
+            SET "Status" = {VoiceClipConstants.StatusReady},
+                "ClipUrl" = {clipUrl},
+                "Error" = NULL
+            WHERE "Id" = {id}
+              AND "Status" = {VoiceClipConstants.StatusCreating}
+            """,
+            cancellationToken
+        );
+
+    private static Task<int> ExpireCreatingAsync(
+        TwitchDbContext db,
+        Guid id,
+        CancellationToken cancellationToken
+    ) =>
+        db.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE twitch."VoiceClipHistoryEntries"
+            SET "Status" = {VoiceClipConstants.StatusFailed},
+                "Error" = CASE
+                    WHEN "TwitchClipId" IS NULL OR "TwitchClipId" = '' THEN {VoiceClipConstants.MissingClipIdError}
+                    ELSE {VoiceClipConstants.ClipTimeoutError}
+                END
+            WHERE "Id" = {id}
+              AND "Status" = {VoiceClipConstants.StatusCreating}
+            """,
+            cancellationToken
+        );
 
     private async Task PruneHistoryBestEffortAsync(
         TwitchDbContext db,
@@ -458,14 +546,6 @@ public class VoiceClipsService(
 
     private static bool IsCreationExpired(VoiceClipHistoryEntry entry, DateTime now) =>
         now - AsUtc(entry.CreatedAtUtc) >= ClipCreationTimeout;
-
-    private static void MarkExpired(VoiceClipHistoryEntry entry)
-    {
-        entry.Status = VoiceClipConstants.StatusFailed;
-        entry.Error = string.IsNullOrWhiteSpace(entry.TwitchClipId)
-            ? VoiceClipConstants.MissingClipIdError
-            : VoiceClipConstants.ClipTimeoutError;
-    }
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
 
@@ -520,12 +600,13 @@ public class VoiceClipsService(
         await db.Database.ExecuteSqlAsync(
             $"""
             DELETE FROM twitch."VoiceClipHistoryEntries"
-            WHERE "Id" IN (
-                SELECT "Id"
-                FROM twitch."VoiceClipHistoryEntries"
-                ORDER BY "CreatedAtUtc" DESC, "Id" DESC
-                OFFSET {VoiceClipConstants.MaxStoredHistoryEntries}
-            )
+            WHERE "NotificationProcessedAtUtc" IS NOT NULL
+              AND "Id" IN (
+                  SELECT "Id"
+                  FROM twitch."VoiceClipHistoryEntries"
+                  ORDER BY "CreatedAtUtc" DESC, "Id" DESC
+                  OFFSET {VoiceClipConstants.MaxStoredHistoryEntries}
+              )
             """,
             cancellationToken
         );
