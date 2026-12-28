@@ -16,7 +16,7 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261222045910_AddTwitchAccountTokens";
+    public override string LastMigrationId => "20261228080344_AddVoiceClips";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -405,6 +405,80 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("TwitchId");
 
                 b.ToTable("TwitchUsers", "twitch");
+            });
+
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.VoiceClipHistoryEntry", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uuid");
+
+                b.Property<string>("ClipUrl")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string>("EditUrl")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("Error")
+                    .HasMaxLength(1000)
+                    .HasColumnType("character varying(1000)");
+
+                b.Property<string>("Phrase")
+                    .IsRequired()
+                    .HasColumnType("text");
+
+                b.Property<string>("Source")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("TwitchClipId")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedAtUtc");
+
+                b.ToTable("VoiceClipHistoryEntries", "twitch");
+            });
+
+        modelBuilder.Entity("MARS.Twitch.Domain.Entities.VoiceClipSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<int>("CooldownSeconds")
+                    .HasColumnType("integer");
+
+                b.Property<string>("Language")
+                    .IsRequired()
+                    .HasMaxLength(2)
+                    .HasColumnType("character varying(2)");
+
+                b.Property<DateTime?>("LastAutoTriggeredAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<string[]>("Phrases")
+                    .IsRequired()
+                    .HasColumnType("text[]");
+
+                b.Property<int>("Sensitivity")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.ToTable("VoiceClipSettings", "twitch");
             });
 
         modelBuilder.Entity("MARS.Twitch.Domain.Entities.FollowerInfo", b =>

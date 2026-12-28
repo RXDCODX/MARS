@@ -43,6 +43,16 @@ describe("CONTROL_ROOM_PAGES", () => {
     );
   });
 
+  it("содержит страницу Голосовые клипы", () => {
+    expect(CONTROL_ROOM_PAGES).toContainEqual(
+      expect.objectContaining({
+        label: "Голосовые клипы",
+        path: "/voice-clips",
+        icon: "🎙️",
+      })
+    );
+  });
+
   it("содержит страницу Discord", () => {
     expect(CONTROL_ROOM_PAGES).toContainEqual(
       expect.objectContaining({ label: "Discord", path: "/discord" })

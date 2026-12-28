@@ -18,6 +18,8 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
     public DbSet<SevenTvEmote> SevenTvEmotes { get; set; } = null!;
     public DbSet<ChatEmote> Emotes { get; set; } = null!;
     public DbSet<EmoteProviderState> EmoteProviderStates { get; set; } = null!;
+    public DbSet<VoiceClipSettings> VoiceClipSettings { get; set; } = null!;
+    public DbSet<VoiceClipHistoryEntry> VoiceClipHistoryEntries { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -83,6 +85,27 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
                 e.EmoteId,
             });
         modelBuilder.Entity<ChatEmote>().HasIndex(e => new { e.Provider, e.Name });
+
+        modelBuilder.Entity<VoiceClipSettings>(entity =>
+        {
+            entity.ToTable("VoiceClipSettings");
+            entity.Property(e => e.Id).ValueGeneratedNever();
+            entity.Property(e => e.Phrases).HasColumnType("text[]").IsRequired();
+            entity.Property(e => e.Language).HasMaxLength(2).IsRequired();
+        });
+
+        modelBuilder.Entity<VoiceClipHistoryEntry>(entity =>
+        {
+            entity.ToTable("VoiceClipHistoryEntries");
+            entity.Property(e => e.Phrase).IsRequired();
+            entity.Property(e => e.Source).HasMaxLength(16).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(16).IsRequired();
+            entity.Property(e => e.TwitchClipId).HasMaxLength(64);
+            entity.Property(e => e.EditUrl).HasMaxLength(1000);
+            entity.Property(e => e.ClipUrl).HasMaxLength(1000);
+            entity.Property(e => e.Error).HasMaxLength(1000);
+            entity.HasIndex(e => e.CreatedAtUtc);
+        });
     }
 
     /// <summary>

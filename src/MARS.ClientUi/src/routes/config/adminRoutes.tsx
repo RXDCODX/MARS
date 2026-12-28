@@ -22,6 +22,9 @@ const DiscordPage = lazy(discordPageLoader);
 const mediaCookiesPageLoader = () => import("@/pages/MediaCookiesPage");
 const MediaCookiesPage = lazy(mediaCookiesPageLoader);
 
+const voiceClipsPageLoader = () => import("@/pages/VoiceClipsPage");
+const VoiceClipsPage = lazy(voiceClipsPageLoader);
+
 const steamPageLoader = () => import("@/pages/SteamPage");
 const SteamPage = lazy(steamPageLoader);
 
@@ -96,6 +99,7 @@ registerPrefetchComponents([
   linkRulesPageLoader,
   discordPageLoader,
   mediaCookiesPageLoader,
+  voiceClipsPageLoader,
   steamPageLoader,
   tekkenPageLoader,
   environmentVariablesPageLoader,
@@ -180,6 +184,18 @@ export const adminRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <MediaCookiesPage />
+        </Suspense>
+      </Layout>
+    ),
+  },
+  {
+    path: "/voice-clips",
+    name: "Голосовые клипы",
+    type: "control panel",
+    element: (
+      <Layout>
+        <Suspense fallback={<PageLoader />}>
+          <VoiceClipsPage />
         </Suspense>
       </Layout>
     ),
