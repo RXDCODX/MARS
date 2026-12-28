@@ -255,8 +255,10 @@ describe("useVoiceClipsOverlay", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("обновляет транскрипт по partial/commit/replace/reset", async () => {
-    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+  it("обновляет транскрипт по partial/commit/replace/reset в debug", async () => {
+    const { result, unmount } = renderHook(() =>
+      useVoiceClipsOverlay({ debug: true })
+    );
     await settle();
     const engine = asrMocks.engines[0]!;
 
@@ -279,6 +281,34 @@ describe("useVoiceClipsOverlay", () => {
 
     act(() => commitWords(engine, [], "reset"));
     expect(result.current.transcript.committed).toEqual([]);
+    unmount();
+  });
+
+  it("в обычном режиме не обновляет транскрипт на событиях, но матчит commit", async () => {
+    let renderCount = 0;
+    const { result, unmount } = renderHook(() => {
+      renderCount += 1;
+      return useVoiceClipsOverlay();
+    });
+    await settle();
+    const engine = asrMocks.engines[0]!;
+    const rendersBeforeEvents = renderCount;
+
+    act(() => {
+      commitWords(engine, ["прив"], "partial");
+      commitWords(engine, ["привет", "мир"]);
+    });
+
+    expect(renderCount).toBe(rendersBeforeEvents);
+    expect(result.current.transcript).toEqual({
+      committed: [],
+      replaced: [],
+      open: [],
+      tail: [],
+    });
+
+    await settle();
+    expect(apiMocks.trigger).toHaveBeenCalledTimes(1);
     unmount();
   });
 
@@ -379,6 +409,22 @@ describe("useVoiceClipsOverlay", () => {
     );
   });
 
+  it("в debug получает список микрофонов даже при ошибке открытия устройства", async () => {
+    localStorage.setItem("voiceClipsOverlay.microphoneId", "mic-1");
+    asrMocks.openMicrophone.mockRejectedValueOnce(new Error("нет доступа"));
+    const { result, unmount } = renderHook(() =>
+      useVoiceClipsOverlay({ debug: true })
+    );
+    await settle();
+
+    expect(result.current.status.kind).toBe("retry");
+    expect(asrMocks.listMicrophones).toHaveBeenCalledTimes(1);
+    expect(result.current.microphones).toEqual([
+      { deviceId: "mic-2", label: "USB Mic" },
+    ]);
+    unmount();
+  });
+
   it("игнорирует ошибку и поздний ответ listMicrophones", async () => {
     asrMocks.listMicrophones.mockRejectedValueOnce(new Error("нет списка"));
     const first = renderHook(() => useVoiceClipsOverlay({ debug: true }));
@@ -472,6 +518,41 @@ describe("useVoiceClipsOverlay", () => {
       { signal: expect.any(AbortSignal) }
     );
     expect(asrMocks.engines).toHaveLength(1);
+    unmount();
+  });
+
+  it("не перезаписывает свежий кулдаун триггера устаревшим ответом настроек", async () => {
+    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+    const engine = asrMocks.engines[0]!;
+    const stalePoll = Promise.withResolvers<VoiceClipSettingsDto>();
+    apiMocks.getSettings.mockReturnValueOnce(stalePoll.promise);
+    apiMocks.trigger.mockResolvedValueOnce(triggerResponse({}, 30));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+    });
+
+    act(() => commitWords(engine, ["привет", "мир"]));
+    await settle();
+    expect(result.current.cooldownDeadline).toBe(FIXED_NOW + 60_000);
+
+    await act(async () => {
+      stalePoll.resolve(
+        settings({ phrases: ["новая фраза"], cooldownRemainingSeconds: 0 })
+      );
+      await flush();
+    });
+    expect(result.current.cooldownDeadline).toBe(FIXED_NOW + 60_000);
+    expect(result.current.settings?.phrases).toEqual(["новая фраза"]);
+
+    apiMocks.getSettings.mockResolvedValueOnce(
+      settings({ cooldownRemainingSeconds: 0 })
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+      await flush();
+    });
+    expect(result.current.cooldownDeadline).toBeUndefined();
     unmount();
   });
 
@@ -1048,6 +1129,7 @@ describe("useVoiceClipsOverlay", () => {
       selectAfterUnmount("mic-late");
     });
     expect(asrMocks.engines).toHaveLength(1);
+    expect(localStorage.getItem("voiceClipsOverlay.microphoneId")).toBeNull();
   });
 
   it("игнорирует отклонённый init после размонтирования", async () => {

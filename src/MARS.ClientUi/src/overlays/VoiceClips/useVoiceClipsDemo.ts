@@ -216,6 +216,7 @@ export function useVoiceClipsDemo(): VoiceClipsDemoResult {
 
   const setLanguage = useCallback(
     (next: AsrLanguage) => {
+      if (!mountedReference.current) return;
       if (next === languageReference.current) return;
 
       languageReference.current = next;

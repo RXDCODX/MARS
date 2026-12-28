@@ -107,6 +107,7 @@ export function useVoiceClipsOverlay({
   const matcherReference = useRef<KeywordStreamMatcher>();
   const triggerInFlightReference = useRef(false);
   const triggerAbortReference = useRef<AbortController>();
+  const cooldownRevisionReference = useRef(0);
   const startSessionReference = useRef<(() => void) | undefined>(undefined);
 
   const updateStatus = useCallback((next: VoiceClipsOverlayStatus) => {
@@ -188,6 +189,7 @@ export function useVoiceClipsOverlay({
           );
           if (!mountedReference.current || controller.signal.aborted) return;
 
+          cooldownRevisionReference.current += 1;
           setLastTrigger({
             phrase,
             status: overlayTriggerStatusFromEntry(response.entry.status),
@@ -202,6 +204,7 @@ export function useVoiceClipsOverlay({
           if (!mountedReference.current || controller.signal.aborted) return;
 
           if (isVoiceClipsCooldownError(error)) {
+            cooldownRevisionReference.current += 1;
             const remaining = error.cooldownRemainingSeconds;
             if (remaining !== undefined) {
               updateCooldownDeadline(deadlineFromRemainingSeconds(remaining));
@@ -242,7 +245,9 @@ export function useVoiceClipsOverlay({
         return;
       }
 
-      setTranscript(previous => applyAsrEvent(previous, event));
+      if (debug) {
+        setTranscript(previous => applyAsrEvent(previous, event));
+      }
 
       if (event.type === "commit") {
         const matcher = matcherReference.current;
@@ -253,7 +258,7 @@ export function useVoiceClipsOverlay({
         }
       }
     },
-    [handleAutoTrigger]
+    [debug, handleAutoTrigger]
   );
 
   const failSession = useCallback(
@@ -313,6 +318,7 @@ export function useVoiceClipsOverlay({
       phrases,
       current.sensitivity
     );
+    if (debug) void refreshMicrophones();
 
     const isCurrent = (): boolean =>
       mountedReference.current && token === sessionTokenReference.current;
@@ -344,7 +350,6 @@ export function useVoiceClipsOverlay({
       microphoneReference.current = microphone;
       retryAttemptReference.current = 0;
       updateStatus(LISTENING_STATUS);
-      if (debug) void refreshMicrophones();
     } catch (error) {
       if (!isCurrent()) return;
       failSession(
@@ -364,12 +369,14 @@ export function useVoiceClipsOverlay({
   ]);
 
   const applySettings = useCallback(
-    (next: VoiceClipSettingsDto) => {
+    (next: VoiceClipSettingsDto, shouldSyncCooldown = true) => {
       const previous = settingsReference.current;
       settingsReference.current = next;
       setSettings(next);
       setSettingsError(undefined);
-      updateCooldownDeadline(cooldownDeadlineFromSettings(next));
+      if (shouldSyncCooldown) {
+        updateCooldownDeadline(cooldownDeadlineFromSettings(next));
+      }
 
       const nextPhrases = activeOverlayPhrases(next.phrases);
 
@@ -429,6 +436,7 @@ export function useVoiceClipsOverlay({
 
   const selectMicrophone = useCallback(
     (deviceId: string) => {
+      if (!mountedReference.current) return;
       if (!debug || deviceId === selectedDeviceIdReference.current) return;
 
       selectedDeviceIdReference.current = deviceId;
@@ -467,12 +475,16 @@ export function useVoiceClipsOverlay({
 
     const load = async () => {
       const requestId = ++sequence;
+      const cooldownRevision = cooldownRevisionReference.current;
       try {
         const result = await api.getSettings({ signal: controller.signal });
         if (!isActive || controller.signal.aborted || requestId !== sequence) {
           return;
         }
-        applySettings(result);
+        applySettings(
+          result,
+          cooldownRevision === cooldownRevisionReference.current
+        );
       } catch (error) {
         if (!isActive || controller.signal.aborted || requestId !== sequence) {
           return;
