@@ -206,6 +206,11 @@
       "name": "Предсказания"
     },
     {
+      "path": "/voice-clips-overlay",
+      "type": "obs",
+      "name": "Голосовые клипы (OBS)"
+    },
+    {
       "path": "/root-state",
       "type": "control panel",
       "name": "RootState"

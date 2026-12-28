@@ -1,6 +1,6 @@
 # Голосовые клипы Twitch
 
-Автоматическое и ручное создание нативных клипов Twitch по фразам, распознанным локально в браузере: ClientUi слушает микрофон или проверяет файл через tinyasr, сопоставляет текст с сохранёнными фразами и вызывает API `MARS.Twitch`, который ведёт настройки, серверный кулдаун и историю в PostgreSQL и обращается к Twitch Helix. Источник истины — `src/MARS.ClientUi/src/shared/asr`, `src/MARS.ClientUi/src/shared/voiceClips/keywordMatcher.ts`, `src/MARS.ClientUi/public/tinyasr`, `src/MARS.Twitch/MARS.Twitch.Api/Controllers/VoiceClipsController.cs`, `src/MARS.Twitch/MARS.Twitch.Infrastructure/Services/VoiceClips`, `src/MARS.Twitch/MARS.Twitch.Domain/Entities/VoiceClipSettings.cs`, `src/MARS.Twitch/MARS.Twitch.Domain/Entities/VoiceClipHistoryEntry.cs`, `src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/Migrations/20261228080344_AddVoiceClips.cs`, `src/MARS.Shared/MARS.Shared.Constants/Twitch/VoiceClipConstants.cs`, `src/MARS.Twitch/MARS.Twitch.Host/Program.cs`, `src/MARS.Gateway/appsettings.json`, тесты `tests/MARS.Twitch.Tests/Controllers/VoiceClipsControllerTests.cs`, `tests/MARS.Twitch.Tests/Services/VoiceClipsServiceTests.cs`, `tests/MARS.Twitch.Tests/Services/TwitchClipsApiTests.cs` и тесты `src/MARS.ClientUi/src/shared/asr/*.test.ts`, `src/MARS.ClientUi/src/shared/voiceClips/keywordMatcher.test.ts`.
+Автоматическое и ручное создание нативных клипов Twitch по фразам, распознанным локально в браузере: ClientUi слушает микрофон или проверяет файл через tinyasr, сопоставляет текст с сохранёнными фразами и вызывает API `MARS.Twitch`, который ведёт настройки, серверный кулдаун и историю в PostgreSQL и обращается к Twitch Helix. Тот же движок используется в OBS-оверлее `/voice-clips-overlay` и Storybook-демо распознавания. Источник истины — `src/MARS.ClientUi/src/shared/asr`, `src/MARS.ClientUi/src/shared/voiceClips/keywordMatcher.ts`, `src/MARS.ClientUi/public/tinyasr`, `src/MARS.ClientUi/src/overlays/VoiceClips`, `src/MARS.ClientUi/src/routes/config/obsComponentRoutes.tsx`, `src/MARS.Twitch/MARS.Twitch.Api/Controllers/VoiceClipsController.cs`, `src/MARS.Twitch/MARS.Twitch.Infrastructure/Services/VoiceClips`, `src/MARS.Twitch/MARS.Twitch.Domain/Entities/VoiceClipSettings.cs`, `src/MARS.Twitch/MARS.Twitch.Domain/Entities/VoiceClipHistoryEntry.cs`, `src/MARS.Twitch/MARS.Twitch.Infrastructure/Data/Migrations/20261228080344_AddVoiceClips.cs`, `src/MARS.Shared/MARS.Shared.Constants/Twitch/VoiceClipConstants.cs`, `src/MARS.Twitch/MARS.Twitch.Host/Program.cs`, `src/MARS.Gateway/appsettings.json`, тесты `tests/MARS.Twitch.Tests/Controllers/VoiceClipsControllerTests.cs`, `tests/MARS.Twitch.Tests/Services/VoiceClipsServiceTests.cs`, `tests/MARS.Twitch.Tests/Services/TwitchClipsApiTests.cs`, `src/MARS.ClientUi/src/shared/asr/*.test.ts`, `src/MARS.ClientUi/src/shared/voiceClips/keywordMatcher.test.ts`, `src/MARS.ClientUi/src/overlays/VoiceClips/*.test.ts*`, `src/MARS.ClientUi/src/routes/config/routes.test.tsx`, `src/MARS.ClientUi/src/overlays/overlayStoriesCoverage.test.ts`.
 
 ## Устройство и поток данных
 
@@ -79,6 +79,45 @@ tinyasr (библиотека и WASM) и модели распространя�
 
 Формат ошибок — JSON-объект `{ "error": "текст" }`. Конфликт кулдауна (`409`) дополнительно содержит `cooldownRemainingSeconds` и `message`, а `error` равен `cooldown`. Отсутствующая запись истории (`GET /history/{id}`) возвращает `404` с `{ "error": "Запись истории не найдена." }`. Внутренние ошибки контроллера логируются и возвращают `500` с `{ "error": "Внутренняя ошибка сервиса голосовых клипов." }`; отмена запроса пробрасывается без преобразования в `500`.
 
+## OBS-оверлей и Storybook
+
+### Маршрут и обычный режим
+
+Маршрут `/voice-clips-overlay` объявлен в `obsComponentRoutes` (`src/MARS.ClientUi/src/routes/config/obsComponentRoutes.tsx`) с названием «Голосовые клипы (OBS)» и типом `obs`. Компонент `VoiceClipsOverlay` загружается лениво через `lazy`/`Suspense` с заглушкой `OBSLazyLoader` и обёрнут в `OBSComponentWrapperNoHub` (`src/MARS.ClientUi/src/overlays/wrapper.tsx`): обёртка делает фон `body` прозрачным и не открывает соединение с оверлейным хабом. Маршрут проверяется тестом `routes.test.tsx`, а в списке покрытия `OverlayTestPanel` (`src/MARS.ClientUi/src/pages/OverlayTestPanel/OverlayTestPanel.tsx`) отображается как «без хаба», потому что не привязан ни к одному событию оверлейного хаба.
+
+`VoiceClipsOverlay` определяет режим по `?debug=1` (`isVoiceClipsOverlayDebug` в `voiceClipsOverlayUi.ts`: только значение `1`, а не `0` или `true`). В обычном режиме компонент возвращает `null` и не рендерит видимый UI, но `useVoiceClipsOverlay` продолжает работать: слушает микрофон, распознаёт речь и срабатывает на фразы. Закрывать или показывать панель в OBS не требуется — оверлей можно держать отдельным браузерным источником с прозрачным фоном.
+
+Поведение `useVoiceClipsOverlay`:
+
+- **Автозапуск и настройки.** Хук сразу запрашивает `GET /api/Twitch/voice-clips/settings` и опрашивает его каждые 30 секунд (`VOICE_CLIPS_SETTINGS_POLL_MS`). Ошибка загрузки или опроса не останавливает уже запущенную сессию; в debug рядом со статусом показывается текст ошибки настроек.
+- **Ожидание фраз.** Если после `trim` список фраз пуст, движок и микрофон не запускаются, статус — «Ожидание фраз: в настройках нет ключевых фраз.». Появление фраз в следующем опросе запускает сессию; очистка списка останавливает её и освобождает ресурсы.
+- **Применение настроек без перезапуска ASR.** Изменение списка фраз или чувствительности при активной сессии пересоздаёт `KeywordStreamMatcher` с новыми параметрами, не перезапуская движок и микрофон. Смена языка (`ru` ↔ `en`) перезапускает сессию распознавания с новым языком.
+- **Ошибки и повтор.** Ошибка запуска движка, открытия микрофона или отсутствие `navigator.mediaDevices` переводят сессию в статус повтора с задержками 2, 5, 10 и 30 секунд (`VOICE_CLIPS_RETRY_DELAYS_MS`, далее 30 секунд); после успешного запуска счётчик попыток сбрасывается. Текст повтора — «Повтор через N с: причина».
+- **Размонтирование.** При размонтировании хук останавливает микрофон, завершает и освобождает движок, сбрасывает таймер повтора, отменяет текущий `POST /trigger` через `AbortController` и игнорирует поздние ответы и события старой сессии.
+
+Микрофон по умолчанию — системный (`openMicrophone(undefined, ...)`). Выбор устройства доступен только в debug-панели: выбранный `deviceId` хранится в `localStorage` под ключом `voiceClipsOverlay.microphoneId` (`OVERLAY_MICROPHONE_STORAGE_KEY`), список устройств запрашивается через `listMicrophones` только в debug, а смена устройства перезапускает сессию. В обычном режиме сохранённый `deviceId` игнорируется, и всегда используется системный микрофон.
+
+### Триггер и debug-панель
+
+На каждом событии `commit` от `TinyAsrEngine` хук передаёт слова в `KeywordStreamMatcher.addCommit`; при совпадении сохранённой фразы отправляется `POST /api/Twitch/voice-clips/trigger` с телом `{ phrase, source: "auto" }`. Локально подавляются параллельные запросы (пока предыдущий триггер в полёте, новый не отправляется) и запросы во время известного кулдауна. Дедлайн кулдауна обновляется из `cooldownRemainingSeconds` ответа `POST /trigger`, из тела `409` (`VoiceClipsApiError.cooldownRemainingSeconds`) и из периодического `GET /settings`; сервер остаётся авторитетным источником кулдауна и правил авто-триггера. Последний результат триггера (`creating`, `ready`, `failed`, `cooldown`, `error`) и остаток кулдауна хранятся в состоянии хука и видны только в debug-панели; ошибки триггера не останавливают распознавание.
+
+При `?debug=1` рендерится `VoiceClipsDebugPanel` (`aside` с `aria-label="Отладка голосовых клипов"`, бейдж «OBS · debug»). Панель показывает:
+
+- статус распознавания с текстом ошибки настроек, если она есть;
+- выбор микрофона (`select` с пунктом «Системный по умолчанию», устройствами из `listMicrophones` и сохранённым устройством «Сохранённый микрофон», если его нет в списке);
+- живой транскрипт (committed и partial слова; при отсутствии текста — «Пока ничего не распознано.»);
+- сохранённые настройки только для чтения: язык («Русский»/«English»), чувствительность и список фраз (или «Фразы не заданы.», «Настройки ещё не загружены.»);
+- последний триггер: фраза, статус («Создаётся», «Готов», «Ошибка», «Кулдаун», «Ошибка запроса»), сообщение ошибки или кулдауна, ссылки «Открыть клип» (`clipUrl`) и «Редактировать клип» (`editUrl`);
+- остаток кулдауна через `useCooldownRemaining` (`formatDuration`) или «не активен».
+
+В обычном режиме debug-панель не рендерится.
+
+### Storybook-демо распознавания
+
+История `OBS Components/VoiceClips` (`src/MARS.ClientUi/src/overlays/VoiceClips/VoiceClips.stories.tsx`, теги `autodocs` и `overlay`, история `Default`) показывает компонент `VoiceClipsDemo` с хуком `useVoiceClipsDemo`. Демо использует только `TinyAsrEngine` и `openMicrophone`: кнопка «Начать запись» / «Остановить запись», статус, ошибки, прогресс загрузки модели, живой транскрипт и переключатель языка `ru`/`en`. Переключение языка во время записи (в том числе во время загрузки модели) перезапускает сессию с новым языком; без `navigator.mediaDevices` кнопка запуска заблокирована и показано предупреждение. Запросов к backend, `KeywordStreamMatcher` и создания клипов в демо нет — только локальное распознавание речи. При остановке и размонтировании микрофон и движок освобождаются.
+
+Тег `overlay` обязателен: `overlayStoriesCoverage.test.ts` требует у каждого каталога в `src/MARS.ClientUi/src/overlays` собственную историю `<Каталог>.stories.tsx` с тегом `overlay`, иначе история не попадает в браузерный прогон `npx vitest run --project storybook`.
+
 ## Проверка и диагностика
 
 Сборка сервиса:
@@ -101,9 +140,15 @@ dotnet test tests/MARS.Twitch.Tests/MARS.Twitch.Tests.csproj -c Release -- --fil
 cd src/MARS.ClientUi && npx tsc -b --noEmit && yarn test --run src/shared/asr src/shared/voiceClips && yarn build
 ```
 
+Проверка OBS-оверлея и Storybook-демо:
+
+```bash
+cd src/MARS.ClientUi && npx vitest run src/overlays/VoiceClips src/routes/config/routes.test.tsx src/overlays/overlayStoriesCoverage.test.ts && npx vitest run --project storybook src/overlays/VoiceClips/VoiceClips.stories.tsx
+```
+
 Где смотреть причины проблем:
 
-- **UI и браузер.** Страница `/voice-clips`; в DevTools → Network — запросы к `/api/Twitch/voice-clips/...`, в Console/Worker — ошибки `AsrError` с `code` (`unsupported`, `worker`, `asset`, `model`, `session`, `permission`, `no-device`, `device-busy`, `decode`, `disposed`, `unknown`) и прогресс загрузки (`wasm`, `vad`, `model`). В `localStorage` хранится только выбранный микрофон.
+- **UI и браузер.** Страница `/voice-clips` и отладочная панель оверлея `/voice-clips-overlay?debug=1`; в DevTools → Network — запросы к `/api/Twitch/voice-clips/...`, в Console/Worker — ошибки `AsrError` с `code` (`unsupported`, `worker`, `asset`, `model`, `session`, `permission`, `no-device`, `device-busy`, `decode`, `disposed`, `unknown`) и прогресс загрузки (`wasm`, `vad`, `model`). В `localStorage` хранится только выбранный микрофон (на странице и в debug-панели оверлея под ключом `voiceClipsOverlay.microphoneId`).
 - **API.** `GET /api/Twitch/voice-clips/settings` показывает сохранённые фразы, язык, кулдаун и `cooldownRemainingSeconds`; `GET /history?limit=10` и `GET /history/{id}` — статус, `error`, `twitchClipId`, `editUrl`, `clipUrl`. Запись `failed` содержит санитизированную причину сбоя Create Clip.
 - **Логи сервиса.** Ошибки получения ссылки на клип пишутся предупреждением `Не удалось получить ссылку на клип Twitch {ClipId}`; ошибки контроллера — `ILogger<VoiceClipsController>`; успех/ошибка создания клипа — бизнес-активности `voice-clips`/`clip-created` и `voice-clips`/`clip-create-failed`.
 
@@ -115,3 +160,4 @@ cd src/MARS.ClientUi && npx tsc -b --noEmit && yarn test --run src/shared/asr sr
 - Нативный клип Twitch не гарантирует ровно 30 секунд, требует активного эфира и действующего токена владельца со scope клипов; готовность ссылки зависит от Twitch, поэтому UI опрашивает `GET /history/{id}`.
 - Авто-триггер срабатывает только на фразу из сохранённых настроек и расходует общий серверный кулдаун (в том числе при ошибке Twitch); ручной триггер обходит кулдаун и не расходует его.
 - Доступны только языки `ru` и `en`; автоопределение языка и `tinypar` не подключены.
+- OBS-оверлей `/voice-clips-overlay` подчиняется тем же ограничениям микрофона (защищённый контекст и разрешение браузера) и автоматически запускает распознавание при открытии; видимую debug-панель включает только параметр `?debug=1`.

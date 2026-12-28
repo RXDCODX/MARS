@@ -1,10 +1,14 @@
 import { renderHook, waitFor } from "@testing-library/react";
+import { isValidElement } from "react";
 import { describe, expect, it } from "vitest";
+
+import { OBSComponentWrapperNoHub } from "@/overlays/wrapper";
 
 import { usePrefetchRoutes } from "../hooks/usePrefetchRoutes";
 import { prefetchComponents } from "../utils/prefetchRoutes";
 import { allRoutes } from "./allRoutes";
 import { externalRoutes } from "./externalRoutes";
+import { obsComponentRoutes } from "./obsComponentRoutes";
 
 describe("routes config", () => {
   it("все маршруты имеют уникальные пути и допустимые типы", () => {
@@ -25,6 +29,22 @@ describe("routes config", () => {
         name: "Discord",
         type: "control panel",
       })
+    );
+  });
+
+  it("содержит OBS-оверлей голосовых клипов в NoHub-обёртке", () => {
+    const route = obsComponentRoutes.find(
+      item => item.path === "/voice-clips-overlay"
+    );
+    if (!route) throw new Error("Маршрут /voice-clips-overlay не найден");
+
+    expect(route).toMatchObject({
+      path: "/voice-clips-overlay",
+      name: "Голосовые клипы (OBS)",
+      type: "obs",
+    });
+    expect(isValidElement(route.element) && route.element.type).toBe(
+      OBSComponentWrapperNoHub
     );
   });
 

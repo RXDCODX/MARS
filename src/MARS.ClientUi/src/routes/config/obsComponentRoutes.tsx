@@ -108,6 +108,10 @@ const TikTokLayoutManager = lazy(tikTokEditLoader);
 const predictionsLoader = () => import("@/overlays/Predictions");
 const Predictions = lazy(predictionsLoader);
 
+const voiceClipsOverlayLoader = () =>
+  import("@/overlays/VoiceClips/VoiceClipsOverlay");
+const VoiceClipsOverlay = lazy(voiceClipsOverlayLoader);
+
 import { AllRefundManager } from "./AllRefundLoader";
 import { EmojiRouletteManager } from "./EmojiRouletteLoader";
 
@@ -477,6 +481,18 @@ export const obsComponentRoutes: RouteConfig[] = [
           <Predictions />
         </Suspense>
       </OBSComponentWrapper>
+    ),
+  },
+  {
+    path: "/voice-clips-overlay",
+    name: "Голосовые клипы (OBS)",
+    type: "obs",
+    element: (
+      <OBSComponentWrapperNoHub>
+        <Suspense fallback={<OBSLazyLoader />}>
+          <VoiceClipsOverlay />
+        </Suspense>
+      </OBSComponentWrapperNoHub>
     ),
   },
 ];
