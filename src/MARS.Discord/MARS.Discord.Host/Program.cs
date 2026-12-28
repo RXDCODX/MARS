@@ -3,6 +3,7 @@ using MARS.Discord.Application.Configuration;
 using MARS.Discord.Application.Ports;
 using MARS.Discord.Infrastructure.Services.CommandForwarder;
 using MARS.Discord.Infrastructure.Services.Gateway;
+using MARS.Discord.Infrastructure.Services.HealthCheck;
 using MARS.Discord.Infrastructure.Services.Lavalink;
 using MARS.Discord.Infrastructure.Services.LinkRules;
 using MARS.Discord.Infrastructure.Services.Media;
@@ -45,6 +46,7 @@ public class Program
 
         builder.Services.AddDiscordGateway();
         builder.Services.AddSingleton(TimeProvider.System);
+        builder.Services.AddDiscordHealthProbe();
         builder.Services.AddSingleton<ILinkRuleProvider, GrpcLinkRuleProvider>();
         builder.Services.AddHostedService<DiscordLinkRuleReplacer>();
         builder.Services.AddSingleton<ILavalinkNodeClient, LavalinkNodeClient>();

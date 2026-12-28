@@ -48,10 +48,14 @@ public sealed class DiscordLinkRuleReplacer(
         (ulong ChannelId, ulong MessageId),
         DateTimeOffset
     > _seen = new();
+    private readonly DiscordGatewaySignal _backfillSignal = new();
+    private readonly SemaphoreSlim _backfillGate = new(1, 1);
 
     private DateTimeOffset _lastSeenCleanup;
     private bool _registered;
     private int _backfillStarted;
+    private int _pendingBackfill;
+    private int _backfillPassStarted;
     private CancellationTokenSource? _backfillCts;
     private Task? _backfillTask;
 
@@ -60,16 +64,18 @@ public sealed class DiscordLinkRuleReplacer(
         if (!_registered)
         {
             gatewayService.RegisterMessageCreatedHandler(HandleMessageCreatedAsync);
+            gatewayService.RegisterConnectionEstablishedHandler(HandleConnectionEstablishedAsync);
             _registered = true;
         }
 
-        // Догон не должен задерживать старт хоста: он ждёт подключения клиента
-        // в фоне и выполняется один раз за процесс.
+        // Догон не должен задерживать старт хоста: фоновый насос ждёт
+        // подключения и сериализует проходы, перезапуская их после reconnect.
         if (Interlocked.Exchange(ref _backfillStarted, 1) == 0)
         {
+            Interlocked.Exchange(ref _pendingBackfill, 1);
             var cts = new CancellationTokenSource();
             _backfillCts = cts;
-            _backfillTask = RunBackfillWhenConnectedAsync(cts.Token);
+            _backfillTask = Task.Run(() => RunBackfillPumpAsync(cts.Token));
         }
 
         return Task.CompletedTask;
@@ -138,11 +144,82 @@ public sealed class DiscordLinkRuleReplacer(
         }
     }
 
+    private Task HandleConnectionEstablishedAsync()
+    {
+        if (Volatile.Read(ref _backfillPassStarted) == 1)
+        {
+            Interlocked.Exchange(ref _pendingBackfill, 1);
+            _backfillSignal.Signal();
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task RunBackfillPumpAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                var observedVersion = _backfillSignal.Version;
+                if (Volatile.Read(ref _pendingBackfill) == 0)
+                {
+                    await _backfillSignal.WaitAsync(
+                        observedVersion,
+                        Timeout.InfiniteTimeSpan,
+                        timeProvider,
+                        cancellationToken
+                    );
+                    continue;
+                }
+
+                Interlocked.Exchange(ref _pendingBackfill, 0);
+                try
+                {
+                    await WaitForConnectionAsync(cancellationToken);
+                    Interlocked.Exchange(ref _backfillPassStarted, 1);
+                    await BackfillAsync(cancellationToken);
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch (Exception exception)
+                {
+                    logger.LogError(
+                        "Ошибка догона сообщений замены ссылок Discord: {Error}",
+                        DiscordLogSanitizer.Describe(exception)
+                    );
+                }
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Остановка хоста — штатное прерывание догона.
+        }
+    }
+
     /// <summary>
     /// Разово применяет правила к сообщениям, пришедшим пока бот был офлайн:
     /// в каналах включённых правил Discord, за последние <see cref="BackfillWindow"/>.
+    /// Проходы сериализуются: параллельный догон не плодит ответы.
     /// </summary>
     internal async Task<DiscordLinkRuleBackfillReport> BackfillAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        await _backfillGate.WaitAsync(cancellationToken);
+        try
+        {
+            return await BackfillCoreAsync(cancellationToken);
+        }
+        finally
+        {
+            _backfillGate.Release();
+        }
+    }
+
+    private async Task<DiscordLinkRuleBackfillReport> BackfillCoreAsync(
         CancellationToken cancellationToken
     )
     {
@@ -366,14 +443,25 @@ public sealed class DiscordLinkRuleReplacer(
 
     private async Task WaitForConnectionAsync(CancellationToken cancellationToken)
     {
-        var warned = false;
+        (DiscordGatewayConnectionState State, string? Reason, string? Error)? lastLogged = null;
 
         while (!gatewayService.IsConnected)
         {
-            if (!warned)
+            var snapshot = gatewayService.GetGatewayStatus();
+            var state = snapshot?.State ?? DiscordGatewayConnectionState.Disconnected;
+            var reason = snapshot?.LastDisconnectReason;
+            var error = snapshot?.LastError;
+            var key = (State: state, Reason: reason, Error: error);
+
+            if (lastLogged != key)
             {
-                warned = true;
-                logger.LogWarning("Догон сообщений замены ссылок ожидает подключения Discord");
+                lastLogged = key;
+                logger.LogWarning(
+                    "Догон сообщений замены ссылок ожидает подключения Discord (состояние: {State}, причина: {Reason}, ошибка: {Error})",
+                    state,
+                    reason ?? "не указана",
+                    error ?? "нет"
+                );
             }
 
             await Task.Delay(ConnectionPollInterval, timeProvider, cancellationToken);

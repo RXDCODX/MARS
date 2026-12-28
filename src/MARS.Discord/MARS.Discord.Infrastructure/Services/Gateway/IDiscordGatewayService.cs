@@ -103,6 +103,29 @@ public interface IDiscordGatewayService
         Func<DiscordClient, ComponentInteractionCreatedEventArgs, Task> handler
     );
 
+    /// <summary>Хук успешного подключения или переподключения gateway.</summary>
+    void RegisterConnectionEstablishedHandler(Func<Task> handler);
+
+    /// <summary>Диагностический снимок подключения gateway.</summary>
+    DiscordGatewayStatusSnapshot GetGatewayStatus();
+
+    /// <summary>
+    /// Ручное переподключение с полным пересозданием клиента. Параллельные
+    /// запросы коалесцируются и ждут один результат.
+    /// </summary>
+    Task<DiscordReconnectResult> ReconnectWithRebuildAsync(
+        CancellationToken cancellationToken = default
+    );
+
+    /// <summary>Отмечает жизнь текущего клиента после успешной пробы.</summary>
+    void NotifyHealthProbeSucceeded();
+
+    /// <summary>Фиксирует провал пробы и запускает восстановление gateway.</summary>
+    void NotifyHealthProbeFailed(string? error = null);
+
+    /// <summary>Фиксирует 401 пробы: gateway переводится в Faulted с пересозданием.</summary>
+    void NotifyHealthProbeUnauthorized(string? error = null);
+
     Task<DiscordClient?> EnsureConnectedAsync(CancellationToken cancellationToken = default);
     Task<DiscordOperationResult> SendMessageAsync(
         ulong channelId,

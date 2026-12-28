@@ -206,6 +206,19 @@ public static class GrpcClientExtensions
             .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
 
         services
+            .AddGrpcClient<DiscordHealthSettingService.DiscordHealthSettingServiceClient>(
+                "SettingsHealth",
+                (serviceProvider, options) =>
+                {
+                    var endpoints = serviceProvider
+                        .GetRequiredService<IOptions<GrpcOptions>>()
+                        .Value;
+                    options.Address = new Uri(ResolveEndpoint(endpoints, "Settings"));
+                }
+            )
+            .AddInterceptor<ServiceApiKeyGrpcClientInterceptor>();
+
+        services
             .AddGrpcClient<SteamAuthService.SteamAuthServiceClient>(
                 "Steam",
                 (serviceProvider, options) =>

@@ -54,6 +54,10 @@ public class ServerStatsResponse
     public int? DiscordGatewayLastHeartbeatLatencyMs { get; set; }
     public int DiscordGatewayReconnectAttempts { get; set; }
     public DateTimeOffset? DiscordGatewayNextReconnectAtUtc { get; set; }
+    public bool DiscordHealthCheckConfigured { get; set; }
+    public string? DiscordHealthCheckState { get; set; }
+    public string? DiscordHealthCheckLastError { get; set; }
+    public int? DiscordHealthCheckLastLatencyMs { get; set; }
     public bool LavalinkConnected { get; set; }
     public bool TtsHubConnected { get; set; }
 

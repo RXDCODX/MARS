@@ -41,5 +41,7 @@ public interface IMarsGrpcClient
 
     ILinkRulesApi Settings { get; }
 
+    ISettingsHealthApi SettingsHealth { get; }
+
     ISteamAuthApi SteamAuth { get; }
 }

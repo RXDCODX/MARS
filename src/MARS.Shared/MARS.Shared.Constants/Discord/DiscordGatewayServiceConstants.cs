@@ -28,4 +28,5 @@ public static class DiscordGatewayServiceConstants
     public const int DefaultInitialReconnectDelayMilliseconds = 1_000;
     public const int DefaultMaxReconnectDelaySeconds = 60;
     public const int DefaultShutdownTimeoutSeconds = 5;
+    public const int DefaultManualReconnectTimeoutSeconds = 30;
 }

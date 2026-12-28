@@ -790,6 +790,204 @@ public class DiscordLinkRuleBackfillTests
         );
     }
 
+    [Fact]
+    public async Task BackfillsTikTokAndTwitterLinksWithQueryParameters()
+    {
+        const ulong twitterChannelId = 11;
+        const ulong tiktokChannelId = 12;
+        var twitter = new LinkRuleDefinition(
+            Guid.NewGuid(),
+            10,
+            true,
+            "(?is)^(?:<@!?\\d+> : )?(.*?)https?://(?:[A-Za-z0-9-]+\\.)?(?:twitter\\.com|x\\.com)/([A-Za-z0-9_]+/status/\\d+)(?:\\?[^\\s<>()]*)?(.*)$",
+            "{userMention} : $1[Twitter](https://fixupx.com/$2)$3",
+            LinkRuleAction.DeleteAndPost,
+            LinkRulePlatform.Discord,
+            LinkRuleChatScope.Whitelist,
+            true,
+            [
+                new LinkRuleChatRef(
+                    LinkRulePlatform.Discord,
+                    twitterChannelId.ToString(CultureInfo.InvariantCulture),
+                    "x"
+                ),
+            ]
+        );
+        var tiktok = new LinkRuleDefinition(
+            Guid.NewGuid(),
+            20,
+            true,
+            "(?is)^(?:<@!?\\d+> : )?(.*?)https?://([A-Za-z0-9-]+\\.)?tiktok\\.com/([^\\s<>()]*)(.*)$",
+            "{userMention} : $1[Tiktok](https://$2tnktok.com/$3)$4",
+            LinkRuleAction.DeleteAndPost,
+            LinkRulePlatform.Discord,
+            LinkRuleChatScope.Whitelist,
+            true,
+            [
+                new LinkRuleChatRef(
+                    LinkRulePlatform.Discord,
+                    tiktokChannelId.ToString(CultureInfo.InvariantCulture),
+                    "tiktok"
+                ),
+            ]
+        );
+        var context = new Harness(View(twitter, tiktok));
+        context.MessagesByChannel[twitterChannelId] =
+        [
+            History(
+                201,
+                text: "смотри https://x.com/user/status/123?s=20&t=abc",
+                channelId: twitterChannelId
+            ),
+        ];
+        context.MessagesByChannel[tiktokChannelId] =
+        [
+            History(
+                202,
+                text: "смотри https://vt.tiktok.com/ZSsqtPHcL/?_r=1&_t=abc",
+                channelId: tiktokChannelId
+            ),
+        ];
+
+        var report = await context.Replacer.BackfillAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(new DiscordLinkRuleBackfillReport(2, 2, 2), report);
+        context.Gateway.Verify(
+            gateway =>
+                gateway.SendMessageAsync(
+                    twitterChannelId,
+                    It.Is<string>(text =>
+                        text.Contains(
+                            "[Twitter](https://fixupx.com/user/status/123)",
+                            StringComparison.Ordinal
+                        ) && !text.Contains("?s=20", StringComparison.Ordinal)
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+        context.Gateway.Verify(
+            gateway =>
+                gateway.SendMessageAsync(
+                    tiktokChannelId,
+                    It.Is<string>(text =>
+                        text.Contains(
+                            "[Tiktok](https://vt.tnktok.com/ZSsqtPHcL/?_r=1&_t=abc)",
+                            StringComparison.Ordinal
+                        )
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task LiveMessagesWithQueryParametersAreRewritten()
+    {
+        const ulong twitterChannelId = 11;
+        const ulong tiktokChannelId = 12;
+        var twitter = new LinkRuleDefinition(
+            Guid.NewGuid(),
+            10,
+            true,
+            "(?is)^(?:<@!?\\d+> : )?(.*?)https?://(?:[A-Za-z0-9-]+\\.)?(?:twitter\\.com|x\\.com)/([A-Za-z0-9_]+/status/\\d+)(?:\\?[^\\s<>()]*)?(.*)$",
+            "{userMention} : $1[Twitter](https://fixupx.com/$2)$3",
+            LinkRuleAction.DeleteAndPost,
+            LinkRulePlatform.Discord,
+            LinkRuleChatScope.Whitelist,
+            true,
+            [
+                new LinkRuleChatRef(
+                    LinkRulePlatform.Discord,
+                    twitterChannelId.ToString(CultureInfo.InvariantCulture),
+                    "x"
+                ),
+            ]
+        );
+        var tiktok = new LinkRuleDefinition(
+            Guid.NewGuid(),
+            20,
+            true,
+            "(?is)^(?:<@!?\\d+> : )?(.*?)https?://([A-Za-z0-9-]+\\.)?tiktok\\.com/([^\\s<>()]*)(.*)$",
+            "{userMention} : $1[Tiktok](https://$2tnktok.com/$3)$4",
+            LinkRuleAction.DeleteAndPost,
+            LinkRulePlatform.Discord,
+            LinkRuleChatScope.Whitelist,
+            true,
+            [
+                new LinkRuleChatRef(
+                    LinkRulePlatform.Discord,
+                    tiktokChannelId.ToString(CultureInfo.InvariantCulture),
+                    "tiktok"
+                ),
+            ]
+        );
+        var context = new Harness(View(twitter, tiktok));
+
+        await context.Replacer.HandleAsync(
+            LinkMessage(301, twitterChannelId, "смотри https://x.com/user/status/123?s=20&t=abc"),
+            TestContext.Current.CancellationToken
+        );
+        await context.Replacer.HandleAsync(
+            LinkMessage(
+                302,
+                tiktokChannelId,
+                "смотри https://vt.tiktok.com/ZSsqtPHcL/?_r=1&_t=abc"
+            ),
+            TestContext.Current.CancellationToken
+        );
+
+        context.Gateway.Verify(
+            gateway =>
+                gateway.SendMessageAsync(
+                    twitterChannelId,
+                    It.Is<string>(text =>
+                        text.Contains(
+                            "[Twitter](https://fixupx.com/user/status/123)",
+                            StringComparison.Ordinal
+                        )
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+        context.Gateway.Verify(
+            gateway =>
+                gateway.SendMessageAsync(
+                    tiktokChannelId,
+                    It.Is<string>(text =>
+                        text.Contains(
+                            "[Tiktok](https://vt.tnktok.com/ZSsqtPHcL/?_r=1&_t=abc)",
+                            StringComparison.Ordinal
+                        )
+                    ),
+                    It.IsAny<CancellationToken>()
+                ),
+            Times.Once
+        );
+    }
+
+    private static DiscordLinkRuleMessage LinkMessage(
+        ulong messageId,
+        ulong channelId,
+        string text
+    ) =>
+        new(
+            GuildId,
+            channelId,
+            "general",
+            messageId,
+            1000,
+            "pyro",
+            "Pyro",
+            false,
+            null,
+            text,
+            false,
+            false
+        );
+
     private static LinkRulesView View(params LinkRuleDefinition[] rules) => new(true, rules);
 
     private static async Task WaitUntilAsync(Func<bool> condition)

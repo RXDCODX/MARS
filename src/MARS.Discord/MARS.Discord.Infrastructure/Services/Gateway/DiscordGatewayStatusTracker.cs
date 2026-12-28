@@ -163,6 +163,18 @@ internal sealed class DiscordGatewayStatusTracker(
         }
     }
 
+    /// <summary>
+    /// Сбрасывает ожидание backoff перед ручным переподключением, сохраняя
+    /// текущее состояние до начала попытки.
+    /// </summary>
+    public void PrepareManualReconnect()
+    {
+        lock (_lock)
+        {
+            _snapshot = _snapshot with { IsConnected = false, NextReconnectAtUtc = null };
+        }
+    }
+
     public void RecordStopped()
     {
         lock (_lock)

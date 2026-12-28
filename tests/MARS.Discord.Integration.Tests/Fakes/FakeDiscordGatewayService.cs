@@ -54,6 +54,35 @@ internal sealed class FakeDiscordGatewayService : IDiscordGatewayService
         Func<DiscordClient, ComponentInteractionCreatedEventArgs, Task> handler
     ) { }
 
+    public void RegisterConnectionEstablishedHandler(Func<Task> handler) { }
+
+    public DiscordGatewayStatusSnapshot GetGatewayStatus() =>
+        new(
+            DiscordGatewayConnectionState.Disconnected,
+            IsConnected: false,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            0,
+            null
+        );
+
+    public Task<DiscordReconnectResult> ReconnectWithRebuildAsync(
+        CancellationToken cancellationToken = default
+    ) =>
+        Task.FromResult(
+            new DiscordReconnectResult(false, "Discord недоступен", GetGatewayStatus())
+        );
+
+    public void NotifyHealthProbeSucceeded() { }
+
+    public void NotifyHealthProbeFailed(string? error) { }
+
+    public void NotifyHealthProbeUnauthorized(string? error) { }
+
     public Task<DiscordClient?> EnsureConnectedAsync(
         CancellationToken cancellationToken = default
     ) => Task.FromResult<DiscordClient?>(null);

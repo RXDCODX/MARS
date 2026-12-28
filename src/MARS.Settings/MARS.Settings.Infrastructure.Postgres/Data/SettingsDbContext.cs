@@ -14,6 +14,8 @@ public class SettingsDbContext(DbContextOptions<SettingsDbContext> options) : Db
 
     public DbSet<LinkRuleGlobalState> LinkRuleGlobalStates { get; set; } = null!;
 
+    public DbSet<DiscordHealthCheckSetting> DiscordHealthCheckSettings { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -41,6 +43,17 @@ public class SettingsDbContext(DbContextOptions<SettingsDbContext> options) : Db
             {
                 Id = LinkRuleGlobalStateConstants.SingletonId,
                 IsEnabled = true,
+                UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
+            }
+        );
+
+        var discordHealthCheck = modelBuilder.Entity<DiscordHealthCheckSetting>();
+        discordHealthCheck.Property(item => item.Id).ValueGeneratedNever();
+        discordHealthCheck.HasData(
+            new DiscordHealthCheckSetting
+            {
+                Id = DiscordHealthCheckSettingConstants.SingletonId,
+                HealthCheckChannelId = null,
                 UpdatedAtUtc = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             }
         );
