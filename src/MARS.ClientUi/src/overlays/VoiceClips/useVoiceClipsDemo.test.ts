@@ -244,6 +244,24 @@ describe("useVoiceClipsDemo", () => {
     expect(asrMocks.engines[0]?.start).toHaveBeenCalledWith("en");
   });
 
+  it("игнорирует смену языка после размонтирования", async () => {
+    const { result, unmount } = renderHook(() => useVoiceClipsDemo());
+    await act(async () => {
+      await result.current.start();
+      await flush();
+    });
+    const setLanguageAfterUnmount = result.current.setLanguage;
+    const engine = asrMocks.engines[0];
+    unmount();
+
+    act(() => {
+      setLanguageAfterUnmount("en");
+    });
+    expect(asrMocks.engines).toHaveLength(1);
+    expect(asrMocks.openMicrophone).toHaveBeenCalledTimes(1);
+    expect(engine?.dispose).toHaveBeenCalledTimes(1);
+  });
+
   it("перезапускает активную запись при смене языка", async () => {
     const { result } = renderHook(() => useVoiceClipsDemo());
 
