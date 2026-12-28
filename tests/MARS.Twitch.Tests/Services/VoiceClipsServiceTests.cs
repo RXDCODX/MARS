@@ -515,6 +515,280 @@ public class VoiceClipsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CancellationDuringCreateClipMarksEntryFailedAndRethrows()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await ConfigureAsync(phrases: ["фраза"], cooldownSeconds: 30, cancellationToken: ct);
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _clips.CreateHandler = (_, token) =>
+        {
+            cts.Cancel();
+            return Task.FromCanceled<TwitchCreatedClip>(token);
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _service.TriggerAsync(
+                new TriggerVoiceClipRequest { Phrase = "фраза", Source = "auto" },
+                cts.Token
+            )
+        );
+
+        var history = await _service.GetHistoryAsync(50, ct);
+        var entry = Assert.Single(history);
+        Assert.Equal("failed", entry.Status);
+        Assert.Null(entry.TwitchClipId);
+        Assert.Equal("Создание клипа отменено.", entry.Error);
+
+        var settings = await _service.GetSettingsAsync(ct);
+        Assert.Equal("2026-01-01T12:00:00.0000000Z", settings.LastAutoTriggeredAtUtc);
+        Assert.Equal(30, settings.CooldownRemainingSeconds);
+
+        _activity.Verify(
+            logger =>
+                logger.Log(
+                    It.Is<BusinessActivity>(activity =>
+                        activity.Action == "clip-create-failed"
+                        && activity.Outcome == BusinessActivityOutcome.Failed
+                    ),
+                    It.IsAny<Exception>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task CancellationAfterCreateClipResponseKeepsClipIdAndRethrows()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        _clips.CreateHandler = (_, _) =>
+        {
+            cts.Cancel();
+            return Task.FromResult(
+                new TwitchCreatedClip
+                {
+                    Id = "clip-late",
+                    EditUrl = "https://clips.twitch.tv/edit/clip-late",
+                }
+            );
+        };
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            _service.TriggerAsync(
+                new TriggerVoiceClipRequest { Phrase = "фраза", Source = "manual" },
+                cts.Token
+            )
+        );
+
+        var history = await _service.GetHistoryAsync(50, ct);
+        var entry = Assert.Single(history);
+        Assert.Equal("creating", entry.Status);
+        Assert.Equal("clip-late", entry.TwitchClipId);
+        Assert.Equal("https://clips.twitch.tv/edit/clip-late", entry.EditUrl);
+        Assert.Null(entry.Error);
+
+        var ready = await _service.GetHistoryEntryAsync(entry.Id, ct);
+        Assert.NotNull(ready);
+        Assert.Equal("ready", ready.Status);
+        Assert.Equal("clip-late", ready.TwitchClipId);
+        Assert.Equal("https://clips.twitch.tv/ReadyClip", ready.ClipUrl);
+    }
+
+    [Fact]
+    public async Task PruneFailureDoesNotBlockClipCreation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using (var db = await _factory.CreateDbContextAsync(ct))
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                CREATE FUNCTION twitch.test_fail_prune() RETURNS trigger AS $$
+                BEGIN
+                    RAISE EXCEPTION 'prune failed';
+                END;
+                $$ LANGUAGE plpgsql
+                """,
+                ct
+            );
+            await db.Database.ExecuteSqlAsync(
+                $"""
+                CREATE TRIGGER test_fail_prune
+                BEFORE DELETE ON twitch."VoiceClipHistoryEntries"
+                FOR EACH STATEMENT EXECUTE FUNCTION twitch.test_fail_prune()
+                """,
+                ct
+            );
+        }
+
+        var result = await _service.TriggerAsync(
+            new TriggerVoiceClipRequest { Phrase = "фраза", Source = "manual" },
+            ct
+        );
+
+        Assert.Null(result.Error);
+        Assert.NotNull(result.Entry);
+        Assert.Equal("creating", result.Entry.Status);
+        Assert.Equal("clip-1", result.Entry.TwitchClipId);
+        Assert.Equal("https://clips.twitch.tv/edit/clip-1", result.Entry.EditUrl);
+        Assert.Null(result.Entry.Error);
+    }
+
+    [Fact]
+    public async Task ExpiredCreatingEntryWithoutClipIdBecomesFailed()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid();
+        await using (var db = await _factory.CreateDbContextAsync(ct))
+        {
+            db.VoiceClipHistoryEntries.Add(
+                new VoiceClipHistoryEntry
+                {
+                    Id = id,
+                    CreatedAtUtc = Start.UtcDateTime,
+                    Phrase = "фраза",
+                    Source = VoiceClipConstants.SourceManual,
+                    Status = VoiceClipConstants.StatusCreating,
+                }
+            );
+            await db.SaveChangesAsync(ct);
+        }
+
+        _time.Advance(TimeSpan.FromSeconds(VoiceClipConstants.ClipCreationTimeoutSeconds - 1));
+        var stillCreating = await _service.GetHistoryEntryAsync(id, ct);
+        Assert.NotNull(stillCreating);
+        Assert.Equal("creating", stillCreating.Status);
+        Assert.Null(stillCreating.Error);
+        Assert.Empty(_clips.RequestedClipIds);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        var failed = await _service.GetHistoryEntryAsync(id, ct);
+        Assert.NotNull(failed);
+        Assert.Equal("failed", failed.Status);
+        Assert.Null(failed.TwitchClipId);
+        Assert.Equal("Twitch не вернул идентификатор клипа.", failed.Error);
+        Assert.Empty(_clips.RequestedClipIds);
+
+        await using var verifyDb = await _factory.CreateDbContextAsync(ct);
+        var stored = await verifyDb.VoiceClipHistoryEntries.SingleAsync(
+            entry => entry.Id == id,
+            ct
+        );
+        Assert.Equal("failed", stored.Status);
+        Assert.Equal("Twitch не вернул идентификатор клипа.", stored.Error);
+    }
+
+    [Fact]
+    public async Task CreatingEntryWithClipIdExpiresAfterTimeout()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        _clips.GetUrlHandler = (_, _) => Task.FromResult<string?>(null);
+        var created = await _service.TriggerAsync(
+            new TriggerVoiceClipRequest { Phrase = "фраза", Source = "manual" },
+            ct
+        );
+        var id = created.Entry!.Id;
+
+        _time.Advance(TimeSpan.FromSeconds(VoiceClipConstants.ClipCreationTimeoutSeconds - 1));
+        var stillCreating = await _service.GetHistoryEntryAsync(id, ct);
+        Assert.NotNull(stillCreating);
+        Assert.Equal("creating", stillCreating.Status);
+        Assert.Null(stillCreating.Error);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        var failed = await _service.GetHistoryEntryAsync(id, ct);
+        Assert.NotNull(failed);
+        Assert.Equal("failed", failed.Status);
+        Assert.Equal("clip-1", failed.TwitchClipId);
+        Assert.Null(failed.ClipUrl);
+        Assert.Equal("Twitch не вернул клип за отведённое время.", failed.Error);
+
+        await using var verifyDb = await _factory.CreateDbContextAsync(ct);
+        var stored = await verifyDb.VoiceClipHistoryEntries.SingleAsync(
+            entry => entry.Id == id,
+            ct
+        );
+        Assert.Equal("failed", stored.Status);
+        Assert.Equal("Twitch не вернул клип за отведённое время.", stored.Error);
+    }
+
+    [Fact]
+    public async Task GetHistoryExpiresStaleCreatingEntriesWithoutCallingTwitch()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var staleWithId = Guid.NewGuid();
+        var staleWithoutId = Guid.NewGuid();
+        var fresh = Guid.NewGuid();
+        await using (var db = await _factory.CreateDbContextAsync(ct))
+        {
+            db.VoiceClipHistoryEntries.AddRange(
+                new VoiceClipHistoryEntry
+                {
+                    Id = staleWithId,
+                    CreatedAtUtc = Start.UtcDateTime,
+                    Phrase = "старая с id",
+                    Source = VoiceClipConstants.SourceManual,
+                    Status = VoiceClipConstants.StatusCreating,
+                    TwitchClipId = "clip-old",
+                    EditUrl = "https://clips.twitch.tv/edit/clip-old",
+                },
+                new VoiceClipHistoryEntry
+                {
+                    Id = staleWithoutId,
+                    CreatedAtUtc = Start.UtcDateTime,
+                    Phrase = "старая без id",
+                    Source = VoiceClipConstants.SourceManual,
+                    Status = VoiceClipConstants.StatusCreating,
+                },
+                new VoiceClipHistoryEntry
+                {
+                    Id = fresh,
+                    CreatedAtUtc = Start.UtcDateTime.AddSeconds(90),
+                    Phrase = "свежая",
+                    Source = VoiceClipConstants.SourceManual,
+                    Status = VoiceClipConstants.StatusCreating,
+                    TwitchClipId = "clip-new",
+                }
+            );
+            await db.SaveChangesAsync(ct);
+        }
+
+        _time.Advance(TimeSpan.FromSeconds(VoiceClipConstants.ClipCreationTimeoutSeconds));
+
+        var history = await _service.GetHistoryAsync(50, ct);
+
+        Assert.Equal(3, history.Count);
+        Assert.Contains(
+            history,
+            entry =>
+                entry.Id == staleWithId
+                && entry.Status == "failed"
+                && entry.Error == "Twitch не вернул клип за отведённое время."
+        );
+        Assert.Contains(
+            history,
+            entry =>
+                entry.Id == staleWithoutId
+                && entry.Status == "failed"
+                && entry.Error == "Twitch не вернул идентификатор клипа."
+        );
+        Assert.Contains(
+            history,
+            entry =>
+                entry.Id == fresh
+                && entry.Status == "creating"
+                && entry.Error is null
+                && entry.TwitchClipId == "clip-new"
+        );
+        Assert.Empty(_clips.RequestedClipIds);
+
+        await using var verifyDb = await _factory.CreateDbContextAsync(ct);
+        var stored = await verifyDb.VoiceClipHistoryEntries.AsNoTracking().ToListAsync(ct);
+        Assert.Equal("failed", stored.Single(entry => entry.Id == staleWithId).Status);
+        Assert.Equal("failed", stored.Single(entry => entry.Id == staleWithoutId).Status);
+        Assert.Equal("creating", stored.Single(entry => entry.Id == fresh).Status);
+    }
+
+    [Fact]
     public async Task MissingHistoryEntryReturnsNull()
     {
         Assert.Null(

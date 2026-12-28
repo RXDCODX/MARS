@@ -16,6 +16,7 @@ public static class VoiceClipConstants
     public const int MaxStoredHistoryEntries = 100;
     public const int DefaultHistoryLimit = 50;
     public const int MaxHistoryLimit = 50;
+    public const int ClipCreationTimeoutSeconds = 120;
     public const string DefaultLanguage = "ru";
     public const string LanguageRu = "ru";
     public const string LanguageEn = "en";

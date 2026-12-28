@@ -18,6 +18,12 @@ public class VoiceClipsService(
 ) : IVoiceClipsService
 {
     private const int MaxErrorLength = 500;
+    private const string CancelledCreateError = "Создание клипа отменено.";
+    private const string MissingClipIdError = "Twitch не вернул идентификатор клипа.";
+    private const string ClipTimeoutError = "Twitch не вернул клип за отведённое время.";
+    private static readonly TimeSpan ClipCreationTimeout = TimeSpan.FromSeconds(
+        VoiceClipConstants.ClipCreationTimeoutSeconds
+    );
 
     public async Task<VoiceClipSettingsDto> GetSettingsAsync(CancellationToken cancellationToken)
     {
@@ -140,37 +146,41 @@ public class VoiceClipsService(
         };
         db.VoiceClipHistoryEntries.Add(entry);
         await db.SaveChangesAsync(cancellationToken);
-        await PruneHistoryAsync(db, cancellationToken);
 
         var title = Truncate(phrase, VoiceClipConstants.MaxClipTitleLength);
         try
         {
+            await PruneHistoryBestEffortAsync(db, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
             var created = await clipsApi.CreateClipAsync(title, cancellationToken);
             if (string.IsNullOrWhiteSpace(created.Id))
             {
-                throw new InvalidOperationException(
-                    "Twitch Create Clip не вернул идентификатор клипа."
-                );
+                throw new InvalidOperationException(MissingClipIdError);
             }
 
             entry.TwitchClipId = created.Id;
             entry.EditUrl = string.IsNullOrWhiteSpace(created.EditUrl) ? null : created.EditUrl;
             entry.Status = VoiceClipConstants.StatusCreating;
             entry.Error = null;
-            await db.SaveChangesAsync(cancellationToken);
+            // Twitch already created the clip; keep its id even if the HTTP request was cancelled.
+            await db.SaveChangesAsync(CancellationToken.None);
             LogClipCreated(entry);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException exception)
+            when (cancellationToken.IsCancellationRequested)
         {
+            await MarkFailedAsync(db, entry, CancelledCreateError);
+            LogClipFailed(entry, exception);
             throw;
         }
         catch (Exception exception)
         {
-            entry.Status = VoiceClipConstants.StatusFailed;
-            entry.Error = SanitizeError(exception);
-            await db.SaveChangesAsync(CancellationToken.None);
+            await MarkFailedAsync(db, entry, SanitizeError(exception));
             LogClipFailed(entry, exception);
         }
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         var remaining =
             source == VoiceClipConstants.SourceAuto
@@ -213,11 +223,26 @@ public class VoiceClipsService(
         );
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var entries = await db
-            .VoiceClipHistoryEntries.AsNoTracking()
-            .OrderByDescending(entry => entry.CreatedAtUtc)
+            .VoiceClipHistoryEntries.OrderByDescending(entry => entry.CreatedAtUtc)
             .ThenByDescending(entry => entry.Id)
             .Take(effectiveLimit)
             .ToListAsync(cancellationToken);
+
+        var now = Now();
+        var changed = false;
+        foreach (var entry in entries)
+        {
+            if (entry.Status == VoiceClipConstants.StatusCreating && IsCreationExpired(entry, now))
+            {
+                MarkExpired(entry);
+                changed = true;
+            }
+        }
+
+        if (changed)
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
         return entries.Select(MapEntry).ToList();
     }
@@ -237,37 +262,95 @@ public class VoiceClipsService(
             return null;
         }
 
-        if (
-            entry.Status == VoiceClipConstants.StatusCreating
-            && !string.IsNullOrWhiteSpace(entry.TwitchClipId)
-        )
+        if (entry.Status != VoiceClipConstants.StatusCreating)
         {
-            try
+            return MapEntry(entry);
+        }
+
+        if (string.IsNullOrWhiteSpace(entry.TwitchClipId))
+        {
+            if (IsCreationExpired(entry, Now()))
             {
-                var clipUrl = await clipsApi.GetClipUrlAsync(entry.TwitchClipId, cancellationToken);
-                if (!string.IsNullOrWhiteSpace(clipUrl))
-                {
-                    entry.Status = VoiceClipConstants.StatusReady;
-                    entry.ClipUrl = clipUrl;
-                    entry.Error = null;
-                    await db.SaveChangesAsync(cancellationToken);
-                }
+                MarkExpired(entry);
+                await db.SaveChangesAsync(cancellationToken);
             }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                logger.LogWarning(
-                    exception,
-                    "Не удалось получить ссылку на клип Twitch {ClipId}",
-                    entry.TwitchClipId
-                );
-            }
+
+            return MapEntry(entry);
+        }
+
+        string? clipUrl = null;
+        try
+        {
+            clipUrl = await clipsApi.GetClipUrlAsync(entry.TwitchClipId, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(
+                exception,
+                "Не удалось получить ссылку на клип Twitch {ClipId}",
+                entry.TwitchClipId
+            );
+        }
+
+        if (!string.IsNullOrWhiteSpace(clipUrl))
+        {
+            entry.Status = VoiceClipConstants.StatusReady;
+            entry.ClipUrl = clipUrl;
+            entry.Error = null;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        else if (IsCreationExpired(entry, Now()))
+        {
+            MarkExpired(entry);
+            await db.SaveChangesAsync(cancellationToken);
         }
 
         return MapEntry(entry);
+    }
+
+    private async Task PruneHistoryBestEffortAsync(
+        TwitchDbContext db,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await PruneHistoryAsync(db, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Не удалось обрезать историю голосовых клипов Twitch");
+        }
+    }
+
+    private static async Task MarkFailedAsync(
+        TwitchDbContext db,
+        VoiceClipHistoryEntry entry,
+        string error
+    )
+    {
+        entry.Status = VoiceClipConstants.StatusFailed;
+        entry.Error = error;
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    private static bool IsCreationExpired(VoiceClipHistoryEntry entry, DateTime now) =>
+        now - AsUtc(entry.CreatedAtUtc) >= ClipCreationTimeout;
+
+    private static void MarkExpired(VoiceClipHistoryEntry entry)
+    {
+        entry.Status = VoiceClipConstants.StatusFailed;
+        entry.Error = string.IsNullOrWhiteSpace(entry.TwitchClipId)
+            ? MissingClipIdError
+            : ClipTimeoutError;
     }
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
