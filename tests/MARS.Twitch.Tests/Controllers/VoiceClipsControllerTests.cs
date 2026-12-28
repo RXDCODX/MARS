@@ -280,6 +280,10 @@ public class VoiceClipsControllerTests
             Sensitivity = 50,
             LastAutoTriggeredAtUtc = "2026-01-01T12:00:00.0000000Z",
             CooldownRemainingSeconds = 30,
+            NotifyTwitchChat = true,
+            NotifyTelegram = false,
+            TwitchNotificationTemplate = "Twitch {phrase}",
+            TelegramNotificationTemplate = "Telegram {phrase}",
         };
         using var settingsDocument = JsonDocument.Parse(
             JsonSerializer.Serialize(settings, WebJson)
@@ -294,6 +298,16 @@ public class VoiceClipsControllerTests
             settingsRoot.GetProperty("lastAutoTriggeredAtUtc").GetString()
         );
         Assert.Equal(30, settingsRoot.GetProperty("cooldownRemainingSeconds").GetInt32());
+        Assert.True(settingsRoot.GetProperty("notifyTwitchChat").GetBoolean());
+        Assert.False(settingsRoot.GetProperty("notifyTelegram").GetBoolean());
+        Assert.Equal(
+            "Twitch {phrase}",
+            settingsRoot.GetProperty("twitchNotificationTemplate").GetString()
+        );
+        Assert.Equal(
+            "Telegram {phrase}",
+            settingsRoot.GetProperty("telegramNotificationTemplate").GetString()
+        );
 
         var entry = new VoiceClipHistoryEntryDto
         {
@@ -319,6 +333,186 @@ public class VoiceClipsControllerTests
         );
         Assert.Equal(JsonValueKind.Null, entryRoot.GetProperty("clipUrl").ValueKind);
         Assert.Equal(JsonValueKind.Null, entryRoot.GetProperty("error").ValueKind);
+    }
+
+    [Fact]
+    public async Task TestNotificationReturnsOkResponseWithPerChannelResults()
+    {
+        var response = new VoiceClipNotificationTestResponse
+        {
+            Results =
+            [
+                new VoiceClipNotificationTestResult
+                {
+                    Channel = "twitch",
+                    Success = false,
+                    Message = "Twitch чат не подключён.",
+                },
+                new VoiceClipNotificationTestResult
+                {
+                    Channel = "telegram",
+                    Success = true,
+                    Message = "Отправлено администраторам: 2",
+                },
+            ],
+        };
+        var request = new TestVoiceClipNotificationRequest
+        {
+            NotifyTwitchChat = true,
+            NotifyTelegram = true,
+            TwitchNotificationTemplate = "{phrase}",
+            TelegramNotificationTemplate = "<b>{phrase}</b>",
+        };
+        _service
+            .Setup(service =>
+                service.SendTestNotificationAsync(request, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(new VoiceClipNotificationTestOutcome { Response = response });
+
+        var result = await CreateController()
+            .TestNotification(request, TestContext.Current.CancellationToken);
+
+        var ok = Assert.IsType<OkObjectResult>(result.Result);
+        Assert.Equal(200, ok.StatusCode);
+        Assert.Same(response, ok.Value);
+        using var document = JsonDocument.Parse(JsonSerializer.Serialize(ok.Value, WebJson));
+        var results = document.RootElement.GetProperty("results");
+        Assert.Equal(2, results.GetArrayLength());
+        Assert.Equal("twitch", results[0].GetProperty("channel").GetString());
+        Assert.False(results[0].GetProperty("success").GetBoolean());
+        Assert.Equal("Twitch чат не подключён.", results[0].GetProperty("message").GetString());
+        Assert.Equal("telegram", results[1].GetProperty("channel").GetString());
+        Assert.True(results[1].GetProperty("success").GetBoolean());
+        Assert.Equal(
+            "Отправлено администраторам: 2",
+            results[1].GetProperty("message").GetString()
+        );
+    }
+
+    [Fact]
+    public async Task TestNotificationValidationErrorReturnsBadRequestWithErrorField()
+    {
+        _service
+            .Setup(service =>
+                service.SendTestNotificationAsync(
+                    It.IsAny<TestVoiceClipNotificationRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(
+                new VoiceClipNotificationTestOutcome
+                {
+                    Error = "Включите хотя бы один канал уведомлений.",
+                }
+            );
+
+        var result = await CreateController()
+            .TestNotification(
+                new TestVoiceClipNotificationRequest(),
+                TestContext.Current.CancellationToken
+            );
+
+        var badRequest = Assert.IsType<BadRequestObjectResult>(result.Result);
+        Assert.Equal(400, badRequest.StatusCode);
+        Assert.Equal(
+            "Включите хотя бы один канал уведомлений.",
+            JsonProperty(badRequest.Value, "error")
+        );
+    }
+
+    [Fact]
+    public async Task TestNotificationNullOutcomeReturnsInternalServerError()
+    {
+        _service
+            .Setup(service =>
+                service.SendTestNotificationAsync(
+                    It.IsAny<TestVoiceClipNotificationRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync((VoiceClipNotificationTestOutcome)null!);
+
+        var result = await CreateController()
+            .TestNotification(
+                new TestVoiceClipNotificationRequest(),
+                TestContext.Current.CancellationToken
+            );
+
+        var error = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(500, error.StatusCode);
+        Assert.False(string.IsNullOrWhiteSpace(JsonProperty(error.Value, "error")));
+    }
+
+    [Fact]
+    public async Task TestNotificationUnexpectedExceptionReturnsInternalServerError()
+    {
+        _service
+            .Setup(service =>
+                service.SendTestNotificationAsync(
+                    It.IsAny<TestVoiceClipNotificationRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ThrowsAsync(new InvalidOperationException("boom"));
+
+        var result = await CreateController()
+            .TestNotification(
+                new TestVoiceClipNotificationRequest(),
+                TestContext.Current.CancellationToken
+            );
+
+        var error = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(500, error.StatusCode);
+        Assert.False(string.IsNullOrWhiteSpace(JsonProperty(error.Value, "error")));
+    }
+
+    [Fact]
+    public async Task UpdateSettingsPassesNotificationFieldsToService()
+    {
+        UpdateVoiceClipSettingsRequest? captured = null;
+        _service
+            .Setup(service =>
+                service.UpdateSettingsAsync(
+                    It.IsAny<UpdateVoiceClipSettingsRequest>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Callback<UpdateVoiceClipSettingsRequest, CancellationToken>(
+                (request, _) => captured = request
+            )
+            .ReturnsAsync(
+                new VoiceClipSettingsUpdateResult
+                {
+                    Settings = new VoiceClipSettingsDto
+                    {
+                        Phrases = [],
+                        Language = "ru",
+                        CooldownSeconds = 60,
+                        Sensitivity = 50,
+                    },
+                }
+            );
+        var request = new UpdateVoiceClipSettingsRequest
+        {
+            Phrases = [],
+            Language = "ru",
+            CooldownSeconds = 60,
+            Sensitivity = 50,
+            NotifyTwitchChat = true,
+            NotifyTelegram = true,
+            TwitchNotificationTemplate = "Twitch {phrase}",
+            TelegramNotificationTemplate = "Telegram {phrase}",
+        };
+
+        var result = await CreateController()
+            .UpdateSettings(request, TestContext.Current.CancellationToken);
+
+        Assert.IsType<OkObjectResult>(result.Result);
+        Assert.NotNull(captured);
+        Assert.True(captured.NotifyTwitchChat);
+        Assert.True(captured.NotifyTelegram);
+        Assert.Equal("Twitch {phrase}", captured.TwitchNotificationTemplate);
+        Assert.Equal("Telegram {phrase}", captured.TelegramNotificationTemplate);
     }
 
     private VoiceClipsController CreateController() =>

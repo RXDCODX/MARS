@@ -19,4 +19,14 @@ public class VoiceClipSettings
     public int Sensitivity { get; set; } = VoiceClipConstants.DefaultSensitivity;
 
     public DateTime? LastAutoTriggeredAtUtc { get; set; }
+
+    public bool NotifyTwitchChat { get; set; }
+
+    public bool NotifyTelegram { get; set; }
+
+    public string TwitchNotificationTemplate { get; set; } =
+        VoiceClipConstants.DefaultTwitchNotificationTemplate;
+
+    public string TelegramNotificationTemplate { get; set; } =
+        VoiceClipConstants.DefaultTelegramNotificationTemplate;
 }

@@ -47,8 +47,8 @@ public class VoiceClipsController(
     }
 
     /// <summary>
-    /// Сохраняет фразы, язык, кулдаун и чувствительность. Возвращает сохранённые
-    /// настройки с пересчитанным остатком кулдауна.
+    /// Сохраняет фразы, язык, кулдаун, чувствительность и настройки уведомлений.
+    /// Возвращает сохранённые настройки с пересчитанным остатком кулдауна.
     /// </summary>
     [HttpPut("settings")]
     public async Task<ActionResult<VoiceClipSettingsDto>> UpdateSettings(
@@ -81,6 +81,54 @@ public class VoiceClipsController(
         catch (Exception exception)
         {
             logger.LogError(exception, "Не удалось сохранить настройки голосовых клипов");
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new { error = InternalError }
+            );
+        }
+    }
+
+    /// <summary>
+    /// Проверяет шаблоны и отправляет тестовое уведомление во включённые каналы
+    /// без сохранения настроек.
+    /// </summary>
+    [HttpPost("notifications/test")]
+    public async Task<ActionResult<VoiceClipNotificationTestResponse>> TestNotification(
+        [FromBody] TestVoiceClipNotificationRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            var outcome = await voiceClipsService.SendTestNotificationAsync(
+                request,
+                cancellationToken
+            );
+            if (!string.IsNullOrWhiteSpace(outcome?.Error))
+            {
+                return BadRequest(new { error = outcome.Error });
+            }
+
+            if (outcome?.Response is null)
+            {
+                return StatusCode(
+                    StatusCodes.Status500InternalServerError,
+                    new { error = InternalError }
+                );
+            }
+
+            return Ok(outcome.Response);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(
+                exception,
+                "Не удалось отправить тестовое уведомление о голосовом клипе"
+            );
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
                 new { error = InternalError }

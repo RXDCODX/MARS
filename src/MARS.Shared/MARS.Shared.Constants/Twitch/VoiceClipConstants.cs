@@ -25,4 +25,15 @@ public static class VoiceClipConstants
     public const string StatusCreating = "creating";
     public const string StatusReady = "ready";
     public const string StatusFailed = "failed";
+    public const int NotificationPollIntervalSeconds = 5;
+    public const int NotificationBatchSize = 50;
+    public const int MaxNotificationTemplateLength = 1000;
+    public const string NotificationChannelTwitch = "twitch";
+    public const string NotificationChannelTelegram = "telegram";
+    public const string DefaultTwitchNotificationTemplate =
+        "🔔 Создан клип по фразе «{phrase}»: {clipUrl}";
+    public const string DefaultTelegramNotificationTemplate =
+        "<b>Клип Twitch готов</b>\n\nФраза: «{phrase}»\n<a href=\"{clipUrl}\">Открыть клип</a>";
+    public const string MissingClipIdError = "Twitch не вернул идентификатор клипа.";
+    public const string ClipTimeoutError = "Twitch не вернул клип за отведённое время.";
 }

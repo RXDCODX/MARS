@@ -1,4 +1,5 @@
 using MARS.Platform.Infrastructure.Postgres;
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Services.Subs;
 using Microsoft.EntityFrameworkCore;
@@ -92,6 +93,18 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
             entity.Property(e => e.Id).ValueGeneratedNever();
             entity.Property(e => e.Phrases).HasColumnType("text[]").IsRequired();
             entity.Property(e => e.Language).HasMaxLength(2).IsRequired();
+            entity.Property(e => e.NotifyTwitchChat).HasDefaultValue(false);
+            entity.Property(e => e.NotifyTelegram).HasDefaultValue(false);
+            entity
+                .Property(e => e.TwitchNotificationTemplate)
+                .HasColumnType("text")
+                .HasDefaultValue(VoiceClipConstants.DefaultTwitchNotificationTemplate)
+                .IsRequired();
+            entity
+                .Property(e => e.TelegramNotificationTemplate)
+                .HasColumnType("text")
+                .HasDefaultValue(VoiceClipConstants.DefaultTelegramNotificationTemplate)
+                .IsRequired();
         });
 
         modelBuilder.Entity<VoiceClipHistoryEntry>(entity =>
@@ -105,6 +118,7 @@ public class TwitchDbContext(DbContextOptions<TwitchDbContext> options) : DbCont
             entity.Property(e => e.ClipUrl).HasMaxLength(1000);
             entity.Property(e => e.Error).HasMaxLength(1000);
             entity.HasIndex(e => e.CreatedAtUtc);
+            entity.HasIndex(e => new { e.NotificationProcessedAtUtc, e.CreatedAtUtc });
         });
     }
 
