@@ -1050,4 +1050,153 @@ describe("VoiceClipsPage", () => {
     expect(engine.start).not.toHaveBeenCalled();
     expect(asrMocks.openMicrophone).not.toHaveBeenCalled();
   });
+
+  it("показывает не-Error ошибку загрузки настроек", async () => {
+    apiMocks.getSettings.mockRejectedValueOnce("boom");
+
+    renderPage();
+
+    expect(
+      await screen.findByText("Не удалось загрузить настройки голосовых клипов")
+    ).toBeTruthy();
+    expect(screen.getByText("boom")).toBeTruthy();
+  });
+
+  it("показывает ошибку авто-триггера и создаёт ручной клип со статусами failed и ready", async () => {
+    apiMocks.trigger
+      .mockRejectedValueOnce(new Error("Twitch недоступен"))
+      .mockResolvedValueOnce({
+        entry: historyEntry({ status: "failed", error: null }),
+        cooldownRemainingSeconds: 0,
+      })
+      .mockResolvedValueOnce({
+        entry: historyEntry({ status: "ready" }),
+        cooldownRemainingSeconds: 0,
+      });
+
+    renderPage();
+    await waitForSettings();
+    const engine = await startListening();
+
+    engineEvent(engine, {
+      type: "commit",
+      words: [
+        { text: "привет", start: 0, end: 0 },
+        { text: "мир", start: 0, end: 0 },
+      ],
+    });
+    expect(await screen.findByText("Twitch недоступен")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Сделать клип" }));
+    expect(
+      await screen.findByText("Twitch не создал клип: неизвестная ошибка.")
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Сделать клип" }));
+    expect(await screen.findByText("Клип готов.")).toBeTruthy();
+  });
+
+  it("показывает неизвестные статус и источник в истории", async () => {
+    apiMocks.getHistory.mockResolvedValueOnce([
+      historyEntry({ status: "queued", source: "custom" }),
+    ]);
+
+    renderPage();
+    await waitForSettings();
+    const historyCard = await screen.findByTestId("voice-clips-history-card");
+
+    expect(await within(historyCard).findByText("queued")).toBeTruthy();
+    expect(within(historyCard).getByText("custom")).toBeTruthy();
+  });
+
+  it("игнорирует повторный submit настроек во время сохранения", async () => {
+    const pending = deferred<VoiceClipSettingsDto>();
+    apiMocks.updateSettings.mockReturnValueOnce(pending.promise);
+
+    renderPage();
+    await waitForSettings();
+    const form = screen.getByLabelText("Ключевые фразы").closest("form");
+    expect(form).not.toBeNull();
+
+    fireEvent.submit(form!);
+    expect(apiMocks.updateSettings).toHaveBeenCalledTimes(1);
+    fireEvent.submit(form!);
+    expect(apiMocks.updateSettings).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      pending.resolve(settingsDto());
+    });
+    expect(await screen.findByText("Настройки сохранены.")).toBeTruthy();
+  });
+
+  it("не обновляет настройки и авто-триггер после размонтирования", async () => {
+    const pendingSettings = deferred<VoiceClipSettingsDto>();
+    apiMocks.getSettings.mockReturnValueOnce(pendingSettings.promise);
+    const first = renderPage();
+    await waitFor(() => expect(apiMocks.getSettings).toHaveBeenCalledTimes(1));
+    first.unmount();
+    await act(async () => {
+      pendingSettings.resolve(settingsDto());
+      await Promise.resolve();
+    });
+
+    const rejectedSettings = deferred<VoiceClipSettingsDto>();
+    apiMocks.getSettings.mockReturnValueOnce(rejectedSettings.promise);
+    const second = renderPage();
+    await waitFor(() => expect(apiMocks.getSettings).toHaveBeenCalledTimes(2));
+    second.unmount();
+    await act(async () => {
+      rejectedSettings.reject(new Error("late settings"));
+      await Promise.resolve();
+    });
+
+    const pendingTrigger = deferred<{
+      entry: VoiceClipHistoryEntryDto;
+      cooldownRemainingSeconds: number;
+    }>();
+    apiMocks.trigger.mockReturnValueOnce(pendingTrigger.promise);
+    const third = renderPage();
+    await waitForSettings();
+    const engine = await startListening();
+    engineEvent(engine, {
+      type: "commit",
+      words: [
+        { text: "привет", start: 0, end: 0 },
+        { text: "мир", start: 0, end: 0 },
+      ],
+    });
+    await waitFor(() => expect(apiMocks.trigger).toHaveBeenCalledTimes(1));
+    third.unmount();
+    await act(async () => {
+      pendingTrigger.resolve({
+        entry: historyEntry(),
+        cooldownRemainingSeconds: 10,
+      });
+      await Promise.resolve();
+    });
+
+    const rejectedTrigger = deferred<{
+      entry: VoiceClipHistoryEntryDto;
+      cooldownRemainingSeconds: number;
+    }>();
+    apiMocks.trigger.mockReturnValueOnce(rejectedTrigger.promise);
+    asrMocks.engines.length = 0;
+    asrMocks.microphones.length = 0;
+    const fourth = renderPage();
+    await waitForSettings();
+    const engine2 = await startListening();
+    engineEvent(engine2, {
+      type: "commit",
+      words: [
+        { text: "привет", start: 0, end: 0 },
+        { text: "мир", start: 0, end: 0 },
+      ],
+    });
+    await waitFor(() => expect(apiMocks.trigger).toHaveBeenCalledTimes(2));
+    fourth.unmount();
+    await act(async () => {
+      rejectedTrigger.reject(new Error("late trigger"));
+      await Promise.resolve();
+    });
+  });
 });

@@ -200,4 +200,128 @@ describe("useVoiceClipsHistory", () => {
     expect(result.current.entries).toHaveLength(1);
     expect(result.current.entries[0].id).toBe("new");
   });
+
+  it("превращает не-массив истории и не-Error отказ в Error", async () => {
+    const nonArray = makeApi();
+    nonArray.getHistory.mockResolvedValueOnce("не массив");
+    const first = renderHook(() => useVoiceClipsHistory(nonArray));
+    await flush();
+    expect(first.result.current.error).toBeInstanceOf(TypeError);
+    expect(first.result.current.error?.message).toBe(
+      "Сервис вернул некорректную историю клипов."
+    );
+    expect(first.result.current.loading).toBe(false);
+    first.unmount();
+
+    const nonError = makeApi();
+    nonError.getHistory.mockRejectedValueOnce("сеть");
+    const second = renderHook(() => useVoiceClipsHistory(nonError));
+    await flush();
+    expect(second.result.current.error).toBeInstanceOf(Error);
+    expect(second.result.current.error?.message).toBe("сеть");
+    second.unmount();
+  });
+
+  it("не запускает параллельный опрос, пока запрос в полёте", async () => {
+    const api = makeApi();
+    api.getHistory.mockResolvedValue([entry()]);
+    const pending = Promise.withResolvers<VoiceClipHistoryEntryDto>();
+    api.getHistoryEntry.mockReturnValueOnce(pending.promise);
+
+    const { result } = renderHook(() => useVoiceClipsHistory(api));
+    await flush();
+    await flush();
+    expect(api.getHistoryEntry).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      vi.advanceTimersByTime(VOICE_CLIPS_POLL_INTERVAL_MS);
+    });
+    await flush();
+    expect(api.getHistoryEntry).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      pending.resolve(entry({ status: "ready" }));
+    });
+    await flush();
+    expect(result.current.entries[0].status).toBe("ready");
+  });
+
+  it("показывает ошибку опроса и запасной текст для не-Error", async () => {
+    const api = makeApi();
+    api.getHistory.mockResolvedValue([entry()]);
+    api.getHistoryEntry
+      .mockRejectedValueOnce(new Error("Сбой опроса"))
+      .mockRejectedValueOnce("неизвестно");
+
+    const { result } = renderHook(() => useVoiceClipsHistory(api));
+    await flush();
+    await flush();
+
+    expect(result.current.pollError).toBe("Сбой опроса");
+    expect(result.current.entries[0].status).toBe("creating");
+
+    await act(async () => {
+      vi.advanceTimersByTime(VOICE_CLIPS_POLL_INTERVAL_MS);
+    });
+    await flush();
+    expect(result.current.pollError).toBe(
+      "Не удалось обновить статус голосового клипа."
+    );
+  });
+
+  it("не обновляет состояние после размонтирования при загрузке и опросе", async () => {
+    const pendingList = Promise.withResolvers<VoiceClipHistoryEntryDto[]>();
+    const resolvedApi = makeApi();
+    resolvedApi.getHistory.mockReturnValueOnce(pendingList.promise);
+    const first = renderHook(() => useVoiceClipsHistory(resolvedApi));
+    await flush();
+    first.unmount();
+    await act(async () => {
+      pendingList.resolve([]);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const rejectedList = Promise.withResolvers<VoiceClipHistoryEntryDto[]>();
+    const failedApi = makeApi();
+    failedApi.getHistory.mockReturnValueOnce(rejectedList.promise);
+    const second = renderHook(() => useVoiceClipsHistory(failedApi));
+    await flush();
+    second.unmount();
+    await act(async () => {
+      rejectedList.reject(new Error("late"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const pendingPoll = Promise.withResolvers<VoiceClipHistoryEntryDto>();
+    const pollApi = makeApi();
+    pollApi.getHistory.mockResolvedValue([entry()]);
+    pollApi.getHistoryEntry.mockReturnValueOnce(pendingPoll.promise);
+    const third = renderHook(() => useVoiceClipsHistory(pollApi));
+    await flush();
+    await flush();
+    expect(pollApi.getHistoryEntry).toHaveBeenCalledTimes(1);
+    third.unmount();
+    await act(async () => {
+      pendingPoll.resolve(entry({ status: "ready" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    const rejectedPoll = Promise.withResolvers<VoiceClipHistoryEntryDto>();
+    const failingPollApi = makeApi();
+    failingPollApi.getHistory.mockResolvedValue([entry()]);
+    failingPollApi.getHistoryEntry.mockReturnValueOnce(rejectedPoll.promise);
+    const fourth = renderHook(() => useVoiceClipsHistory(failingPollApi));
+    await flush();
+    await flush();
+    expect(failingPollApi.getHistoryEntry).toHaveBeenCalledTimes(1);
+    fourth.unmount();
+    await act(async () => {
+      rejectedPoll.reject(new Error("late poll"));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  });
 });

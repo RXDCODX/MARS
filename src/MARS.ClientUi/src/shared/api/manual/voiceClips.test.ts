@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   isVoiceClipHistoryEntryDto,
   isVoiceClipsCooldownError,
+  isVoiceClipSettingsDto,
   isVoiceClipTriggerResponse,
   type VoiceClipHistoryEntryDto,
   VoiceClipsApi,
@@ -238,6 +239,14 @@ describe("VoiceClipsApi", () => {
     });
   });
 
+  it("отклоняет примитивы в проверках DTO", () => {
+    expect(isVoiceClipSettingsDto(null)).toBe(false);
+    expect(isVoiceClipSettingsDto("settings")).toBe(false);
+    expect(isVoiceClipTriggerResponse(null)).toBe(false);
+    expect(isVoiceClipTriggerResponse("trigger")).toBe(false);
+    expect(isVoiceClipHistoryEntryDto(null)).toBe(false);
+  });
+
   it("проверяет форму записи истории и ответа триггера", () => {
     expect(isVoiceClipHistoryEntryDto(entry)).toBe(true);
     expect(
@@ -319,5 +328,52 @@ describe("VoiceClipsApi", () => {
     expect((caught as VoiceClipsApiError).message).toBe(
       "Не удалось выполнить запрос к сервису голосовых клипов."
     );
+  });
+
+  it("безопасно читает cooldownRemainingSeconds из не-объектного тела", () => {
+    for (const body of [null, "error", 42, undefined]) {
+      expect(
+        new VoiceClipsApiError("x", 409, body).cooldownRemainingSeconds
+      ).toBeUndefined();
+    }
+    expect(
+      new VoiceClipsApiError("x", 409, { cooldownRemainingSeconds: -5 })
+        .cooldownRemainingSeconds
+    ).toBe(0);
+    expect(
+      new VoiceClipsApiError("x", 409, { cooldownRemainingSeconds: "10" })
+        .cooldownRemainingSeconds
+    ).toBeUndefined();
+  });
+
+  it("даёт запасное сообщение, если тело ошибки не объект или без текста", async () => {
+    const { api, request } = stubClient();
+
+    request.mockRejectedValueOnce({
+      response: { status: 500, data: null },
+    });
+    const nullBody = await captureError(api.getSettings());
+    expect((nullBody as VoiceClipsApiError).status).toBe(500);
+    expect((nullBody as VoiceClipsApiError).message).toBe(
+      "Сервис голосовых клипов ответил ошибкой HTTP 500."
+    );
+
+    request.mockRejectedValueOnce({
+      response: { status: 502, data: { message: " ".repeat(3) } },
+    });
+    const emptyBody = await captureError(api.getSettings());
+    expect((emptyBody as VoiceClipsApiError).message).toBe(
+      "Сервис голосовых клипов ответил ошибкой HTTP 502."
+    );
+  });
+
+  it("пробрасывает уже созданную VoiceClipsApiError без обёртки", async () => {
+    const { api, request } = stubClient();
+    const original = new VoiceClipsApiError("original", 400, {});
+    request.mockRejectedValue(original);
+
+    const caught = await captureError(api.getSettings());
+
+    expect(caught).toBe(original);
   });
 });

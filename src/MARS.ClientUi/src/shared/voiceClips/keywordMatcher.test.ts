@@ -171,3 +171,24 @@ describe("KeywordStreamMatcher", () => {
     expect(matcher.addCommit(words("что", "угодно"))).toEqual([]);
   });
 });
+
+describe("keywordMatcher edge cases", () => {
+  it("handles non-finite sensitivity, empty words and punctuation-only streams", () => {
+    expect(maxWordEdits(5, NaN)).toBe(0);
+    expect(maxWordEdits(5, Infinity)).toBe(0);
+    expect(isWordMatch("", "привет", 70)).toBe(false);
+    expect(isWordMatch("привет", "", 70)).toBe(false);
+    expect(findAllMatches(words("!!!", "—"), ["привет"], 0)).toEqual([]);
+  });
+
+  it("skips non-string phrases and commits without tokens", () => {
+    const matcher = new KeywordStreamMatcher(
+      [undefined as unknown as string, "привет"],
+      0
+    );
+    expect(matcher.addCommit(words("привет"))).toEqual([
+      { phrase: "привет", startIndex: 0, endIndex: 0 },
+    ]);
+    expect(matcher.addCommit(words("!!!", "—"))).toEqual([]);
+  });
+});
