@@ -2,7 +2,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
+  isVoiceClipHistoryEntryDto,
   isVoiceClipsCooldownError,
+  isVoiceClipTriggerResponse,
   type VoiceClipHistoryEntryDto,
   VoiceClipsApi,
   VoiceClipsApiError,
@@ -234,6 +236,76 @@ describe("VoiceClipsApi", () => {
       name: "VoiceClipsApiError",
       message: "Сервис вернул некорректные настройки голосовых клипов.",
     });
+  });
+
+  it("проверяет форму записи истории и ответа триггера", () => {
+    expect(isVoiceClipHistoryEntryDto(entry)).toBe(true);
+    expect(
+      isVoiceClipHistoryEntryDto({ ...entry, twitchClipId: undefined })
+    ).toBe(false);
+    expect(isVoiceClipHistoryEntryDto({ ...entry, status: 1 })).toBe(false);
+    expect(isVoiceClipHistoryEntryDto("<html>fallback</html>")).toBe(false);
+    expect(isVoiceClipTriggerResponse(triggerResponse)).toBe(true);
+    expect(isVoiceClipTriggerResponse({ entry })).toBe(false);
+    expect(
+      isVoiceClipTriggerResponse({
+        entry,
+        cooldownRemainingSeconds: Infinity,
+      })
+    ).toBe(false);
+  });
+
+  it("отклоняет HTML вместо JSON в trigger", async () => {
+    const { api, request } = stubClient();
+
+    request.mockResolvedValue({ data: "<!doctype html><html></html>" });
+
+    await expect(
+      api.trigger({ phrase: "привет мир", source: "auto" })
+    ).rejects.toMatchObject({
+      name: "VoiceClipsApiError",
+      message: "Сервис вернул некорректный ответ на создание голосового клипа.",
+    });
+  });
+
+  it("отклоняет trigger без entry", async () => {
+    const { api, request } = stubClient();
+
+    request.mockResolvedValue({ data: { cooldownRemainingSeconds: 60 } });
+
+    await expect(
+      api.trigger({ phrase: "привет мир", source: "manual" })
+    ).rejects.toBeInstanceOf(VoiceClipsApiError);
+  });
+
+  it("отклоняет HTML и битую историю вместо массива записей", async () => {
+    const { api, request } = stubClient();
+
+    request.mockResolvedValueOnce({ data: "<html>fallback</html>" });
+    request.mockResolvedValueOnce({ data: [entry, { id: "broken" }] });
+    request.mockResolvedValueOnce({ data: "not an array" });
+
+    await expect(api.getHistory()).rejects.toMatchObject({
+      name: "VoiceClipsApiError",
+      message: "Сервис вернул некорректную историю голосовых клипов.",
+    });
+    await expect(api.getHistory()).rejects.toBeInstanceOf(VoiceClipsApiError);
+    await expect(api.getHistory()).rejects.toBeInstanceOf(VoiceClipsApiError);
+  });
+
+  it("отклоняет некорректную запись истории по id", async () => {
+    const { api, request } = stubClient();
+
+    request.mockResolvedValueOnce({ data: "<html>fallback</html>" });
+    request.mockResolvedValueOnce({ data: { ...entry, id: null } });
+
+    await expect(api.getHistoryEntry(entry.id)).rejects.toMatchObject({
+      name: "VoiceClipsApiError",
+      message: "Сервис вернул некорректную запись истории голосовых клипов.",
+    });
+    await expect(api.getHistoryEntry(entry.id)).rejects.toBeInstanceOf(
+      VoiceClipsApiError
+    );
   });
 
   it("использует запасное сообщение для неизвестной ошибки", async () => {

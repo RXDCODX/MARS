@@ -114,39 +114,33 @@ describe("KeywordStreamMatcher", () => {
     ]);
   });
 
-  it("does not duplicate a match when the same batch is repeated", () => {
+  it("catches a phrase spanning the boundary of later commits", () => {
+    const matcher = new KeywordStreamMatcher(["мир дела"], 0);
+    expect(matcher.addCommit(words("привет", "мир"))).toEqual([]);
+    expect(matcher.addCommit(words("дела"))).toEqual([
+      { phrase: "мир дела", startIndex: 1, endIndex: 2 },
+    ]);
+  });
+
+  it("returns a new match for repeated identical incremental commits", () => {
     const matcher = new KeywordStreamMatcher(["привет мир"], 0);
     const commit = words("привет", "мир");
     expect(matcher.addCommit(commit)).toEqual([
       { phrase: "привет мир", startIndex: 0, endIndex: 1 },
     ]);
-    expect(matcher.addCommit(commit)).toEqual([]);
-    expect(matcher.addCommit(words("мир"))).toEqual([]);
+    expect(matcher.addCommit(commit)).toEqual([
+      { phrase: "привет мир", startIndex: 2, endIndex: 3 },
+    ]);
   });
 
-  it("handles overlapping partial/final batches without duplicates", () => {
-    const matcher = new KeywordStreamMatcher(["привет мир", "мир дела"], 0);
-    expect(matcher.addCommit(words("привет", "мир"))).toEqual([
-      { phrase: "привет мир", startIndex: 0, endIndex: 1 },
+  it("matches a repeated phrase followed by extra words", () => {
+    const matcher = new KeywordStreamMatcher(["запусти клип"], 0);
+    expect(matcher.addCommit(words("запусти", "клип"))).toEqual([
+      { phrase: "запусти клип", startIndex: 0, endIndex: 1 },
     ]);
-    // "мир" уже был в конце прошлого батча: он не должен добавиться повторно
-    expect(matcher.addCommit(words("мир", "дела"))).toEqual([
-      { phrase: "мир дела", startIndex: 1, endIndex: 2 },
+    expect(matcher.addCommit(words("запусти", "клип", "пожалуйста"))).toEqual([
+      { phrase: "запусти клип", startIndex: 2, endIndex: 3 },
     ]);
-    expect(matcher.addCommit(words("привет", "мир", "дела"))).toEqual([]);
-  });
-
-  it("accepts a cumulative transcript snapshot", () => {
-    const matcher = new KeywordStreamMatcher(["добрый день"], 0);
-    expect(matcher.addCommit(words("добрый"))).toEqual([]);
-    expect(matcher.addCommit(words("добрый", "день"))).toEqual([
-      { phrase: "добрый день", startIndex: 0, endIndex: 1 },
-    ]);
-    expect(matcher.addCommit(words("добрый", "день"))).toEqual([]);
-    expect(matcher.addCommit(words("добрый", "день", "друг"))).toEqual([]);
-    expect(
-      matcher.addCommit(words("добрый", "день", "друг", "добрый", "день"))
-    ).toEqual([{ phrase: "добрый день", startIndex: 3, endIndex: 4 }]);
   });
 
   it("supports fuzzy matching and sensitivity changes", () => {
