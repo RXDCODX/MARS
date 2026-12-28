@@ -48,6 +48,7 @@ public sealed class DiscordLinkRuleReplacer(
         (ulong ChannelId, ulong MessageId),
         DateTimeOffset
     > _seen = new();
+    private readonly Lock _backfillStateLock = new();
     private readonly DiscordGatewaySignal _backfillSignal = new();
     private readonly SemaphoreSlim _backfillGate = new(1, 1);
 
@@ -55,7 +56,8 @@ public sealed class DiscordLinkRuleReplacer(
     private bool _registered;
     private int _backfillStarted;
     private int _pendingBackfill;
-    private int _backfillPassStarted;
+    private bool _backfillPassStarted;
+    private long _lastPassGeneration;
     private CancellationTokenSource? _backfillCts;
     private Task? _backfillTask;
 
@@ -72,6 +74,12 @@ public sealed class DiscordLinkRuleReplacer(
         // подключения и сериализует проходы, перезапуская их после reconnect.
         if (Interlocked.Exchange(ref _backfillStarted, 1) == 0)
         {
+            lock (_backfillStateLock)
+            {
+                _backfillPassStarted = false;
+                _lastPassGeneration = 0;
+            }
+
             Interlocked.Exchange(ref _pendingBackfill, 1);
             var cts = new CancellationTokenSource();
             _backfillCts = cts;
@@ -121,6 +129,14 @@ public sealed class DiscordLinkRuleReplacer(
 
         _backfillTask = null;
         _backfillCts = null;
+        Interlocked.Exchange(ref _backfillStarted, 0);
+        Interlocked.Exchange(ref _pendingBackfill, 0);
+        lock (_backfillStateLock)
+        {
+            _backfillPassStarted = false;
+            _lastPassGeneration = 0;
+        }
+
         cts?.Dispose();
     }
 
@@ -146,9 +162,22 @@ public sealed class DiscordLinkRuleReplacer(
 
     private Task HandleConnectionEstablishedAsync()
     {
-        if (Volatile.Read(ref _backfillPassStarted) == 1)
+        var shouldSignal = false;
+        lock (_backfillStateLock)
         {
-            Interlocked.Exchange(ref _pendingBackfill, 1);
+            if (_backfillPassStarted)
+            {
+                var generation = gatewayService.ConnectionGeneration;
+                if (generation > _lastPassGeneration)
+                {
+                    Interlocked.Exchange(ref _pendingBackfill, 1);
+                    shouldSignal = true;
+                }
+            }
+        }
+
+        if (shouldSignal)
+        {
             _backfillSignal.Signal();
         }
 
@@ -177,7 +206,13 @@ public sealed class DiscordLinkRuleReplacer(
                 try
                 {
                     await WaitForConnectionAsync(cancellationToken);
-                    Interlocked.Exchange(ref _backfillPassStarted, 1);
+                    lock (_backfillStateLock)
+                    {
+                        _lastPassGeneration = gatewayService.ConnectionGeneration;
+                        _backfillPassStarted = true;
+                        Interlocked.Exchange(ref _pendingBackfill, 0);
+                    }
+
                     await BackfillAsync(cancellationToken);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

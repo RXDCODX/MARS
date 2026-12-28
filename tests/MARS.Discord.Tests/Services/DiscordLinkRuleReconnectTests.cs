@@ -34,6 +34,7 @@ public sealed class DiscordLinkRuleReconnectTests
         await WaitUntilAsync(() => harness.BackfillCompletedLogs == 1);
 
         Assert.NotNull(harness.ConnectionHandler);
+        harness.ConnectionGeneration++;
         await harness.ConnectionHandler!();
         await WaitUntilAsync(() => harness.GetMessagesCalls >= 2);
         await WaitUntilAsync(() => harness.BackfillCompletedLogs == 2);
@@ -52,6 +53,71 @@ public sealed class DiscordLinkRuleReconnectTests
             gateway => gateway.RegisterConnectionEstablishedHandler(It.IsAny<Func<Task>>()),
             Times.Once
         );
+        await harness.Replacer.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task ConnectionEventDuringFirstPassDoesNotTriggerExtraPassForSameGeneration()
+    {
+        var harness = new Harness { IsConnected = false };
+        harness.MessagesByChannel[ChannelId] = [History(MessageId)];
+        var firstEntered = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        harness
+            .Gateway.Setup(gateway =>
+                gateway.GetChannelMessagesAsync(ChannelId, 0, 50, It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                async (ulong _, ulong _, int _, CancellationToken _) =>
+                {
+                    var call = Interlocked.Increment(ref calls);
+                    if (call == 1)
+                    {
+                        firstEntered.TrySetResult();
+                        await release.Task;
+                    }
+
+                    return (IReadOnlyList<DiscordHistoryMessage>)[History(MessageId)];
+                }
+            );
+        var ct = TestContext.Current.CancellationToken;
+
+        await harness.Replacer.StartAsync(ct);
+        harness.ConnectionGeneration = 1;
+        harness.IsConnected = true;
+        await firstEntered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        // Событие подключения приходит уже после старта первого прохода.
+        await harness.ConnectionHandler!();
+        release.TrySetResult();
+        await WaitUntilAsync(() => harness.BackfillCompletedLogs == 1);
+        await Task.Delay(100, ct);
+
+        Assert.Equal(1, Volatile.Read(ref calls));
+        Assert.Equal(1, harness.BackfillCompletedLogs);
+
+        harness.ConnectionGeneration = 2;
+        await harness.ConnectionHandler!();
+        await WaitUntilAsync(() => Volatile.Read(ref calls) == 2);
+        await harness.Replacer.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task RestartAfterStopRunsBackfillPumpAgain()
+    {
+        var harness = new Harness();
+        harness.MessagesByChannel[ChannelId] = [History(MessageId)];
+        var ct = TestContext.Current.CancellationToken;
+
+        await harness.Replacer.StartAsync(ct);
+        await WaitUntilAsync(() => harness.BackfillCompletedLogs == 1);
+        await harness.Replacer.StopAsync(ct);
+
+        await harness.Replacer.StartAsync(ct);
+        await WaitUntilAsync(() => harness.BackfillCompletedLogs == 2);
         await harness.Replacer.StopAsync(ct);
     }
 
@@ -218,6 +284,7 @@ public sealed class DiscordLinkRuleReconnectTests
         {
             var gateway = Gateway;
             gateway.SetupGet(g => g.IsConnected).Returns(() => IsConnected);
+            gateway.SetupGet(g => g.ConnectionGeneration).Returns(() => ConnectionGeneration);
             gateway
                 .Setup(g => g.GetGatewayStatus())
                 .Returns(() =>
@@ -349,6 +416,8 @@ public sealed class DiscordLinkRuleReconnectTests
         [];
 
         public bool IsConnected { get; set; } = true;
+
+        public long ConnectionGeneration { get; set; } = 1;
 
         public DiscordGatewayStatusSnapshot GatewayStatus { get; set; } =
             new(

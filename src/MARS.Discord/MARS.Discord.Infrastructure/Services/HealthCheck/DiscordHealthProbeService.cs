@@ -31,7 +31,8 @@ public sealed class DiscordHealthProbeService(
     private readonly DiscordGatewaySignal _schedulerSignal = new();
     private DiscordHealthProbeStatusSnapshot _status = EmptyStatus();
     private PendingProbe? _pendingProbe;
-    private bool _settingLoaded;
+    private volatile bool _settingLoaded;
+    private long _settingsVersion;
     private bool _pendingImmediate;
     private bool _handlersRegistered;
     private CancellationTokenSource? _backgroundCancellation;
@@ -42,6 +43,9 @@ public sealed class DiscordHealthProbeService(
 
     internal TimeSpan EchoTimeout { get; set; } =
         TimeSpan.FromSeconds(DiscordHealthProbeConstants.EchoTimeoutSeconds);
+
+    internal TimeSpan ManualRunTimeout { get; set; } =
+        TimeSpan.FromSeconds(DiscordHealthProbeConstants.ManualTimeoutSeconds);
 
     internal TimeSpan SettingRetryInitialDelay { get; set; } =
         TimeSpan.FromMilliseconds(DiscordHealthProbeConstants.SettingRetryInitialMilliseconds);
@@ -156,6 +160,7 @@ public sealed class DiscordHealthProbeService(
         lock (_statusLock)
         {
             _settingLoaded = true;
+            _settingsVersion++;
             _pendingImmediate = false;
             _status = _status with
             {
@@ -195,7 +200,27 @@ public sealed class DiscordHealthProbeService(
             );
         }
 
-        return await ExecuteProbeAsync(cancellationToken);
+        var timeout = ManualRunTimeout;
+        using var timeoutCts = new CancellationTokenSource(timeout, _timeProvider);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(
+            cancellationToken,
+            timeoutCts.Token
+        );
+        var limit = new ManualProbeLimit(
+            _timeProvider.GetUtcNow() + timeout,
+            timeoutCts.Token,
+            cancellationToken,
+            $"Ручная проверка техканала не завершилась за {timeout.TotalSeconds:0.#} с"
+        );
+
+        try
+        {
+            return await ExecuteProbeAsync(linkedCts.Token, limit);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new DiscordHealthProbeResult(false, null, limit.TimeoutError, GetStatus());
+        }
     }
 
     private async Task RunSchedulerAsync(CancellationToken cancellationToken)
@@ -304,6 +329,7 @@ public sealed class DiscordHealthProbeService(
             lock (_statusLock)
             {
                 _settingLoaded = true;
+                _settingsVersion++;
                 _pendingImmediate = false;
                 _status = _status with
                 {
@@ -432,18 +458,79 @@ public sealed class DiscordHealthProbeService(
             return false;
         }
 
+        // До возврата REST-ответа id ещё неизвестен: эхо принимается по nonce,
+        // каналу и автору; когда id известен, он обязан совпасть.
+        var knownMessageId = pending.MessageId;
+        if (knownMessageId != 0 && knownMessageId != messageId)
+        {
+            return false;
+        }
+
         pending.Completion.TrySetResult(new ProbeEcho(messageId, _timeProvider.GetUtcNow()));
         return true;
     }
 
-    internal async Task<DiscordHealthProbeResult> ExecuteProbeAsync(
+    internal Task<DiscordHealthProbeResult> ExecuteProbeAsync(
         CancellationToken cancellationToken
+    ) => ExecuteProbeAsync(cancellationToken, manualLimit: null);
+
+    private async Task<DiscordHealthProbeResult> ExecuteProbeAsync(
+        CancellationToken cancellationToken,
+        ManualProbeLimit? manualLimit
     )
     {
-        await _probeGate.WaitAsync(cancellationToken);
+        var enteredGate = false;
+        if (manualLimit is not null)
+        {
+            if (manualLimit.Deadline <= _timeProvider.GetUtcNow())
+            {
+                return ManualTimeoutResult(manualLimit);
+            }
+
+            try
+            {
+                await _probeGate.WaitAsync(cancellationToken);
+                enteredGate = true;
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                if (manualLimit.IsTimedOut)
+                {
+                    return ManualTimeoutResult(manualLimit);
+                }
+
+                throw;
+            }
+
+            if (_timeProvider.GetUtcNow() >= manualLimit.Deadline)
+            {
+                _probeGate.Release();
+                return ManualTimeoutResult(manualLimit);
+            }
+        }
+        else
+        {
+            await _probeGate.WaitAsync(cancellationToken);
+            enteredGate = true;
+        }
+
+        var checkingStarted = false;
+        var finalized = false;
+        long settingsVersion = 0;
+        DiscordHealthProbeStatusSnapshot previousStatus = EmptyStatus();
+
         try
         {
-            var initial = GetStatus();
+            DiscordHealthProbeStatusSnapshot initial;
+            long observedSettingsVersion;
+            lock (_statusLock)
+            {
+                initial = _status;
+                observedSettingsVersion = _settingsVersion;
+            }
+
+            settingsVersion = observedSettingsVersion;
+
             if (initial.ChannelId is not { } channelId)
             {
                 return new DiscordHealthProbeResult(
@@ -464,9 +551,26 @@ public sealed class DiscordHealthProbeService(
                 );
             }
 
+            var observedGeneration = gateway.ConnectionGeneration;
             var startedAt = _timeProvider.GetUtcNow();
+            if (manualLimit is not null && manualLimit.IsTimedOut)
+            {
+                return ManualTimeoutResult(manualLimit);
+            }
+
             lock (_statusLock)
             {
+                if (_settingsVersion != observedSettingsVersion || _status.ChannelId != channelId)
+                {
+                    return new DiscordHealthProbeResult(
+                        false,
+                        null,
+                        "Настройка техканала изменилась во время проверки",
+                        _status
+                    );
+                }
+
+                previousStatus = _status;
                 _pendingImmediate = false;
                 _status = _status with
                 {
@@ -474,6 +578,7 @@ public sealed class DiscordHealthProbeService(
                     LastRunAtUtc = startedAt,
                     LastError = null,
                 };
+                checkingStarted = true;
             }
 
             var nonce = Guid.NewGuid().ToString("N");
@@ -493,15 +598,44 @@ public sealed class DiscordHealthProbeService(
             DiscordProbeSendResult sendResult;
             try
             {
-                sendResult = await restClient.SendMessageAsync(
-                    channelId,
-                    marker,
-                    cancellationToken
-                );
+                var sendTask = restClient.SendMessageAsync(channelId, marker, cancellationToken);
+                if (manualLimit is null)
+                {
+                    sendResult = await sendTask;
+                }
+                else
+                {
+                    var remaining = manualLimit.Deadline - _timeProvider.GetUtcNow();
+                    if (remaining <= TimeSpan.Zero)
+                    {
+                        ClearPending(pending);
+                        finalized = true;
+                        return FailManualTimeout(manualLimit, settingsVersion);
+                    }
+
+                    sendResult = await sendTask.WaitAsync(
+                        remaining,
+                        _timeProvider,
+                        cancellationToken
+                    );
+                }
+            }
+            catch (TimeoutException) when (manualLimit is not null)
+            {
+                ClearPending(pending);
+                finalized = true;
+                return FailManualTimeout(manualLimit, settingsVersion);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 ClearPending(pending);
+                finalized = true;
+                if (manualLimit?.IsTimedOut == true)
+                {
+                    return FailManualTimeout(manualLimit, settingsVersion);
+                }
+
+                RestoreCancelled(settingsVersion, previousStatus);
                 throw;
             }
             catch (Exception exception)
@@ -520,15 +654,21 @@ public sealed class DiscordHealthProbeService(
             if (!sendResult.Success)
             {
                 ClearPending(pending);
-                return await HandleSendFailureAsync(
+                finalized = true;
+                return HandleSendFailure(
+                    settingsVersion,
+                    observedGeneration,
                     sendResult.ErrorKind,
                     sendResult.Error ?? "Не удалось отправить проверочное сообщение"
                 );
             }
 
+            pending.SetMessageId(sendResult.MessageId);
+
             var success = false;
             int? latencyMs = null;
             string? failureError = null;
+            ManualProbeLimit? manualTimeout = null;
 
             try
             {
@@ -551,32 +691,65 @@ public sealed class DiscordHealthProbeService(
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                ClearPending(pending);
-                throw;
+                if (manualLimit?.IsTimedOut == true)
+                {
+                    manualTimeout = manualLimit;
+                }
+                else
+                {
+                    finalized = true;
+                    RestoreCancelled(settingsVersion, previousStatus);
+                    throw;
+                }
             }
             finally
             {
                 ClearPending(pending);
             }
 
+            if (manualTimeout is not null)
+            {
+                finalized = true;
+                return FailManualTimeout(manualTimeout, settingsVersion);
+            }
+
             if (success)
             {
                 var completedAt = _timeProvider.GetUtcNow();
-                UpdateStatus(current =>
-                {
-                    var next = _pendingImmediate ? completedAt : completedAt + ProbeInterval;
-                    return current with
+                var applied = TryUpdateStatus(
+                    settingsVersion,
+                    current =>
                     {
-                        State = DiscordHealthProbeState.Succeeded,
-                        LastSuccessAtUtc = completedAt,
-                        LastLatencyMs = latencyMs,
-                        NextRunAtUtc = next,
-                        ConsecutiveFailures = 0,
-                        LastError = null,
-                    };
-                });
+                        var next = _pendingImmediate ? completedAt : completedAt + ProbeInterval;
+                        return current with
+                        {
+                            State = DiscordHealthProbeState.Succeeded,
+                            LastSuccessAtUtc = completedAt,
+                            LastLatencyMs = latencyMs,
+                            NextRunAtUtc = next,
+                            ConsecutiveFailures = 0,
+                            LastError = null,
+                        };
+                    }
+                );
+                finalized = true;
 
-                gateway.NotifyHealthProbeSucceeded();
+                if (!applied)
+                {
+                    await DeleteProbeMessageSafeAsync(
+                        channelId,
+                        sendResult.MessageId,
+                        cancellationToken
+                    );
+                    return new DiscordHealthProbeResult(
+                        false,
+                        null,
+                        "Настройка техканала изменилась во время проверки",
+                        GetStatus()
+                    );
+                }
+
+                gateway.NotifyHealthProbeSucceeded(observedGeneration);
                 logger.LogInformation(
                     "Проверка техканала Discord пройдена: RTT {LatencyMs} мс",
                     latencyMs
@@ -592,71 +765,202 @@ public sealed class DiscordHealthProbeService(
 
             var failedAt = _timeProvider.GetUtcNow();
             var error = failureError ?? "Проверочное сообщение не вернулось через gateway";
-            UpdateFailure(failedAt, DiscordHealthProbeState.Failed, error);
-            logger.LogWarning("Проверка техканала Discord не пройдена: {Error}", error);
-            LogFailureActivity("probe-timeout", error);
-            gateway.NotifyHealthProbeFailed(error);
+            var failureApplied = TryUpdateFailure(
+                settingsVersion,
+                failedAt,
+                DiscordHealthProbeState.Failed,
+                error
+            );
+            finalized = true;
+            if (failureApplied)
+            {
+                logger.LogWarning("Проверка техканала Discord не пройдена: {Error}", error);
+                LogFailureActivity("probe-timeout", error);
+                gateway.NotifyHealthProbeFailed(observedGeneration, error);
+            }
+
             await DeleteProbeMessageSafeAsync(channelId, sendResult.MessageId, cancellationToken);
             _schedulerSignal.Signal();
-            return new DiscordHealthProbeResult(false, null, error, GetStatus());
+            return failureApplied
+                ? new DiscordHealthProbeResult(false, null, error, GetStatus())
+                : new DiscordHealthProbeResult(
+                    false,
+                    null,
+                    "Настройка техканала изменилась во время проверки",
+                    GetStatus()
+                );
         }
         finally
         {
-            _probeGate.Release();
+            if (checkingStarted && !finalized)
+            {
+                RestoreInterrupted(settingsVersion, previousStatus);
+            }
+
+            if (enteredGate)
+            {
+                _probeGate.Release();
+            }
         }
     }
 
-    private async Task<DiscordHealthProbeResult> HandleSendFailureAsync(
+    private DiscordHealthProbeResult ManualTimeoutResult(ManualProbeLimit limit) =>
+        new(false, null, limit.TimeoutError, GetStatus());
+
+    private DiscordHealthProbeResult FailManualTimeout(
+        ManualProbeLimit limit,
+        long expectedSettingsVersion
+    )
+    {
+        var failedAt = _timeProvider.GetUtcNow();
+        if (
+            TryUpdateFailure(
+                expectedSettingsVersion,
+                failedAt,
+                DiscordHealthProbeState.Failed,
+                limit.TimeoutError
+            )
+        )
+        {
+            logger.LogWarning(
+                "Ручная проверка техканала Discord не завершилась вовремя: {Error}",
+                limit.TimeoutError
+            );
+            LogFailureActivity("probe-timeout", limit.TimeoutError);
+        }
+
+        _schedulerSignal.Signal();
+        return new DiscordHealthProbeResult(false, null, limit.TimeoutError, GetStatus());
+    }
+
+    private void RestoreCancelled(
+        long expectedSettingsVersion,
+        DiscordHealthProbeStatusSnapshot previousStatus
+    )
+    {
+        var now = _timeProvider.GetUtcNow();
+        TryUpdateStatus(
+            expectedSettingsVersion,
+            current =>
+                current with
+                {
+                    State = current.Configured
+                        ? DiscordHealthProbeState.Idle
+                        : DiscordHealthProbeState.Disabled,
+                    LastError = "Проверка техканала отменена",
+                    NextRunAtUtc = previousStatus.NextRunAtUtc ?? (current.Configured ? now : null),
+                }
+        );
+    }
+
+    private void RestoreInterrupted(
+        long expectedSettingsVersion,
+        DiscordHealthProbeStatusSnapshot previousStatus
+    )
+    {
+        var now = _timeProvider.GetUtcNow();
+        TryUpdateStatus(
+            expectedSettingsVersion,
+            current =>
+                current with
+                {
+                    State = current.Configured
+                        ? DiscordHealthProbeState.Idle
+                        : DiscordHealthProbeState.Disabled,
+                    LastError = "Проверка техканала прервана",
+                    NextRunAtUtc = previousStatus.NextRunAtUtc ?? (current.Configured ? now : null),
+                }
+        );
+    }
+
+    private DiscordHealthProbeResult HandleSendFailure(
+        long expectedSettingsVersion,
+        long observedGeneration,
         DiscordRestErrorKind errorKind,
         string error
     )
     {
         var now = _timeProvider.GetUtcNow();
-        switch (errorKind)
+        var state =
+            errorKind == DiscordRestErrorKind.ChannelAccessDenied
+                ? DiscordHealthProbeState.ConfigError
+                : DiscordHealthProbeState.Failed;
+        var applied = TryUpdateFailure(expectedSettingsVersion, now, state, error);
+        if (applied)
         {
-            case DiscordRestErrorKind.Unauthorized:
-                UpdateFailure(now, DiscordHealthProbeState.Failed, error);
-                logger.LogWarning("Проверка техканала Discord: {Error}", error);
-                LogFailureActivity("probe-unauthorized", error);
-                gateway.NotifyHealthProbeUnauthorized(error);
-                break;
+            switch (errorKind)
+            {
+                case DiscordRestErrorKind.Unauthorized:
+                    logger.LogWarning("Проверка техканала Discord: {Error}", error);
+                    LogFailureActivity("probe-unauthorized", error);
+                    gateway.NotifyHealthProbeUnauthorized(observedGeneration, error);
+                    break;
 
-            case DiscordRestErrorKind.ChannelAccessDenied:
-                UpdateFailure(now, DiscordHealthProbeState.ConfigError, error);
-                logger.LogWarning(
-                    "Проверка техканала Discord: ошибка конфигурации: {Error}",
-                    error
-                );
-                LogFailureActivity("probe-config-error", error);
-                break;
+                case DiscordRestErrorKind.ChannelAccessDenied:
+                    logger.LogWarning(
+                        "Проверка техканала Discord: ошибка конфигурации: {Error}",
+                        error
+                    );
+                    LogFailureActivity("probe-config-error", error);
+                    break;
 
-            default:
-                UpdateFailure(now, DiscordHealthProbeState.Failed, error);
-                logger.LogWarning(
-                    "Проверка техканала Discord не удалась (сеть/сервер): {Error}",
-                    error
-                );
-                LogFailureActivity("probe-network-error", error);
-                break;
+                default:
+                    logger.LogWarning(
+                        "Проверка техканала Discord не удалась (сеть/сервер): {Error}",
+                        error
+                    );
+                    LogFailureActivity("probe-network-error", error);
+                    break;
+            }
         }
 
         _schedulerSignal.Signal();
-        return new DiscordHealthProbeResult(false, null, error, GetStatus());
+        return applied
+            ? new DiscordHealthProbeResult(false, null, error, GetStatus())
+            : new DiscordHealthProbeResult(
+                false,
+                null,
+                "Настройка техканала изменилась во время проверки",
+                GetStatus()
+            );
     }
 
-    private void UpdateFailure(DateTimeOffset failedAt, DiscordHealthProbeState state, string error)
-    {
-        UpdateStatus(current =>
-        {
-            var next = _pendingImmediate ? failedAt : failedAt + ProbeInterval;
-            return current with
+    private bool TryUpdateFailure(
+        long expectedSettingsVersion,
+        DateTimeOffset failedAt,
+        DiscordHealthProbeState state,
+        string error
+    ) =>
+        TryUpdateStatus(
+            expectedSettingsVersion,
+            current =>
             {
-                State = state,
-                LastError = error,
-                NextRunAtUtc = next,
-                ConsecutiveFailures = current.ConsecutiveFailures + 1,
-            };
-        });
+                var next = _pendingImmediate ? failedAt : failedAt + ProbeInterval;
+                return current with
+                {
+                    State = state,
+                    LastError = error,
+                    NextRunAtUtc = next,
+                    ConsecutiveFailures = current.ConsecutiveFailures + 1,
+                };
+            }
+        );
+
+    private bool TryUpdateStatus(
+        long expectedSettingsVersion,
+        Func<DiscordHealthProbeStatusSnapshot, DiscordHealthProbeStatusSnapshot> update
+    )
+    {
+        lock (_statusLock)
+        {
+            if (_settingsVersion != expectedSettingsVersion)
+            {
+                return false;
+            }
+
+            _status = update(_status);
+            return true;
+        }
     }
 
     private void LogFailureActivity(string action, string error)
@@ -753,11 +1057,36 @@ public sealed class DiscordHealthProbeService(
             LastError: null
         );
 
-    private sealed record PendingProbe(
-        ulong ChannelId,
-        string Nonce,
-        TaskCompletionSource<ProbeEcho> Completion
-    );
+    private sealed class PendingProbe(
+        ulong channelId,
+        string nonce,
+        TaskCompletionSource<ProbeEcho> completion
+    )
+    {
+        private long _messageId;
+
+        public ulong ChannelId { get; } = channelId;
+
+        public string Nonce { get; } = nonce;
+
+        public TaskCompletionSource<ProbeEcho> Completion { get; } = completion;
+
+        public ulong MessageId => (ulong)Interlocked.Read(ref _messageId);
+
+        public void SetMessageId(ulong messageId) =>
+            Interlocked.Exchange(ref _messageId, unchecked((long)messageId));
+    }
+
+    private sealed record ManualProbeLimit(
+        DateTimeOffset Deadline,
+        CancellationToken TimeoutToken,
+        CancellationToken CallerToken,
+        string TimeoutError
+    )
+    {
+        public bool IsTimedOut =>
+            TimeoutToken.IsCancellationRequested && !CallerToken.IsCancellationRequested;
+    }
 
     internal sealed record ProbeEcho(ulong MessageId, DateTimeOffset ReceivedAtUtc);
 }

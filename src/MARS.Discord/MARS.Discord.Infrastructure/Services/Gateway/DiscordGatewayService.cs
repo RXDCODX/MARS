@@ -71,6 +71,7 @@ public class DiscordGatewayService(
     private bool _forceRebuildOnRecovery;
     private Task<DiscordReconnectResult>? _manualReconnectTask;
     private long _connectionGeneration;
+    private long _clientBuildGeneration;
 
     internal DiscordGatewayReliabilityOptions ReliabilityOptions => _statusTracker.Options;
 
@@ -89,6 +90,8 @@ public class DiscordGatewayService(
 
     public bool IsConnected =>
         _statusTracker.IsConnected && _client is { } client && IsSessionAlive(client);
+
+    public long ConnectionGeneration => Volatile.Read(ref _connectionGeneration);
 
     public DiscordClient? Client => IsConnected ? _client?.Client : null;
 
@@ -487,6 +490,7 @@ public class DiscordGatewayService(
             }
 
             var observedGeneration = Volatile.Read(ref _connectionGeneration);
+            var observedBuildGeneration = Volatile.Read(ref _clientBuildGeneration);
 
             if (IsConnected && _client is { } connectedClient)
             {
@@ -527,19 +531,37 @@ public class DiscordGatewayService(
                     );
                 }
 
-                var snapshot = _statusTracker.Snapshot;
                 if (IsConnected && Volatile.Read(ref _connectionGeneration) != observedGeneration)
                 {
-                    return new DiscordReconnectResult(
-                        true,
-                        null,
-                        snapshot with
-                        {
-                            IsConnected = true,
-                        }
-                    );
+                    if (Volatile.Read(ref _clientBuildGeneration) > observedBuildGeneration)
+                    {
+                        var connectedSnapshot = _statusTracker.Snapshot;
+                        return new DiscordReconnectResult(
+                            true,
+                            null,
+                            connectedSnapshot with
+                            {
+                                IsConnected = true,
+                            }
+                        );
+                    }
+
+                    if (_client is { } recoveredClient)
+                    {
+                        // Восстановление завершилось штатным reconnect того же клиента:
+                        // ручной запрос требует именно пересоздания клиента.
+                        MarkConnectionLost(
+                            recoveredClient,
+                            "manual-reconnect",
+                            "ручное переподключение gateway",
+                            tokenInvalid: false,
+                            forceRebuild: true
+                        );
+                        continue;
+                    }
                 }
 
+                var snapshot = _statusTracker.Snapshot;
                 if (
                     snapshot.State
                         is DiscordGatewayConnectionState.Connecting
@@ -591,9 +613,13 @@ public class DiscordGatewayService(
         DiscordGatewayStatusSnapshot status
     ) => new(false, error, status);
 
-    public void NotifyHealthProbeSucceeded()
+    public void NotifyHealthProbeSucceeded(long expectedGeneration)
     {
-        if (_client is not { } client || !IsConnected)
+        if (
+            Volatile.Read(ref _connectionGeneration) != expectedGeneration
+            || !IsConnected
+            || _client is not { } client
+        )
         {
             return;
         }
@@ -601,9 +627,13 @@ public class DiscordGatewayService(
         RecordClientAlive(client, "health-probe");
     }
 
-    public void NotifyHealthProbeFailed(string? error = null)
+    public void NotifyHealthProbeFailed(long expectedGeneration, string? error = null)
     {
-        if (_client is not { } client)
+        if (
+            Volatile.Read(ref _connectionGeneration) != expectedGeneration
+            || !IsConnected
+            || _client is not { } client
+        )
         {
             return;
         }
@@ -613,13 +643,18 @@ public class DiscordGatewayService(
             "probe-timeout",
             error ?? "проверочное сообщение не вернулось через gateway",
             tokenInvalid: false,
-            forceRebuild: false
+            forceRebuild: false,
+            expectedGeneration: expectedGeneration
         );
     }
 
-    public void NotifyHealthProbeUnauthorized(string? error = null)
+    public void NotifyHealthProbeUnauthorized(long expectedGeneration, string? error = null)
     {
-        if (_client is not { } client)
+        if (
+            Volatile.Read(ref _connectionGeneration) != expectedGeneration
+            || !IsConnected
+            || _client is not { } client
+        )
         {
             return;
         }
@@ -629,7 +664,8 @@ public class DiscordGatewayService(
             "token-unauthorized",
             error ?? "Discord отклонил токен бота при проверке техканала (401 Unauthorized)",
             tokenInvalid: true,
-            forceRebuild: true
+            forceRebuild: true,
+            expectedGeneration: expectedGeneration
         );
     }
 
@@ -1504,6 +1540,7 @@ public class DiscordGatewayService(
 
     private void SetClientForConnect(IDiscordGatewayClient client)
     {
+        Interlocked.Increment(ref _clientBuildGeneration);
         _client = client;
         _nextTokenCheckAtUtc = null;
         ResetSamplingBaseline(client);
@@ -1623,9 +1660,9 @@ public class DiscordGatewayService(
         var latency = client.ReadLatencyMs();
         ResetSamplingBaseline(client);
         _voiceJoinCoordinator.ClearAllSessions();
+        Interlocked.Increment(ref _connectionGeneration);
         _statusTracker.MarkConnected(latency);
         _nextTokenCheckAtUtc = _timeProvider.GetUtcNow() + ReliabilityOptions.TokenCheckInterval;
-        Interlocked.Increment(ref _connectionGeneration);
 
         LogGateway(
             LogLevel.Information,
@@ -1799,9 +1836,18 @@ public class DiscordGatewayService(
         string reason,
         string? error,
         bool tokenInvalid,
-        bool forceRebuild
+        bool forceRebuild,
+        long? expectedGeneration = null
     )
     {
+        if (
+            expectedGeneration is { } generation
+            && Volatile.Read(ref _connectionGeneration) != generation
+        )
+        {
+            return;
+        }
+
         if (!ReferenceEquals(client, _client))
         {
             return;
@@ -1839,14 +1885,15 @@ public class DiscordGatewayService(
         SignalStateChanged();
     }
 
-    private void RecordClientAlive(DiscordClient discordClient, string source)
+    private bool RecordClientAlive(DiscordClient discordClient, string source)
     {
         if (_client is not { } client || !ReferenceEquals(client.Client, discordClient))
         {
-            return;
+            return false;
         }
 
         RecordClientAlive(client, source);
+        return true;
     }
 
     private void RecordClientAlive(IDiscordGatewayClient client, string source)
@@ -1870,13 +1917,21 @@ public class DiscordGatewayService(
 
     private Task HandleSessionCreatedAsync(DiscordClient client, SessionCreatedEventArgs args)
     {
-        RecordClientAlive(client, "session-created");
+        if (RecordClientAlive(client, "session-created"))
+        {
+            Interlocked.Increment(ref _connectionGeneration);
+        }
+
         return Task.CompletedTask;
     }
 
     private Task HandleSessionResumedAsync(DiscordClient client, SessionResumedEventArgs args)
     {
-        RecordClientAlive(client, "session-resumed");
+        if (RecordClientAlive(client, "session-resumed"))
+        {
+            Interlocked.Increment(ref _connectionGeneration);
+        }
+
         return Task.CompletedTask;
     }
 

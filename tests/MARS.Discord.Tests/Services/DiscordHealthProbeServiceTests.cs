@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Grpc.Core;
 using MARS.Discord.Application.Models;
 using MARS.Discord.Application.Ports;
@@ -59,9 +60,12 @@ public sealed class DiscordHealthProbeServiceTests
         Assert.Equal(harness.UtcNow + TimeSpan.FromMinutes(10), status.NextRunAtUtc);
         Assert.NotNull(status.LastRunAtUtc);
         Assert.NotNull(status.LastSuccessAtUtc);
-        harness.Gateway.Verify(gateway => gateway.NotifyHealthProbeSucceeded(), Times.Once);
         harness.Gateway.Verify(
-            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<string?>()),
+            gateway => gateway.NotifyHealthProbeSucceeded(harness.ConnectionGeneration),
+            Times.Once
+        );
+        harness.Gateway.Verify(
+            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<long>(), It.IsAny<string?>()),
             Times.Never
         );
         harness.Rest.Verify(
@@ -151,11 +155,15 @@ public sealed class DiscordHealthProbeServiceTests
         harness.Gateway.Verify(
             gateway =>
                 gateway.NotifyHealthProbeFailed(
+                    harness.ConnectionGeneration,
                     It.Is<string?>(error => error!.Contains("не вернулось"))
                 ),
             Times.Once
         );
-        harness.Gateway.Verify(gateway => gateway.NotifyHealthProbeSucceeded(), Times.Never);
+        harness.Gateway.Verify(
+            gateway => gateway.NotifyHealthProbeSucceeded(It.IsAny<long>()),
+            Times.Never
+        );
         harness.Rest.Verify(
             client =>
                 client.DeleteMessageAsync(ChannelId, MessageId, It.IsAny<CancellationToken>()),
@@ -176,11 +184,15 @@ public sealed class DiscordHealthProbeServiceTests
         Assert.Equal(DiscordHealthProbeState.Failed, harness.Service.GetStatus().State);
         Assert.Equal(1, harness.Service.GetStatus().ConsecutiveFailures);
         harness.Gateway.Verify(
-            gateway => gateway.NotifyHealthProbeUnauthorized("401 Unauthorized"),
+            gateway =>
+                gateway.NotifyHealthProbeUnauthorized(
+                    harness.ConnectionGeneration,
+                    "401 Unauthorized"
+                ),
             Times.Once
         );
         harness.Gateway.Verify(
-            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<string?>()),
+            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<long>(), It.IsAny<string?>()),
             Times.Never
         );
         harness.Rest.Verify(
@@ -212,11 +224,11 @@ public sealed class DiscordHealthProbeServiceTests
                 && entry.Message.Contains("конфигурации", StringComparison.Ordinal)
         );
         harness.Gateway.Verify(
-            gateway => gateway.NotifyHealthProbeUnauthorized(It.IsAny<string?>()),
+            gateway => gateway.NotifyHealthProbeUnauthorized(It.IsAny<long>(), It.IsAny<string?>()),
             Times.Never
         );
         harness.Gateway.Verify(
-            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<string?>()),
+            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<long>(), It.IsAny<string?>()),
             Times.Never
         );
     }
@@ -239,11 +251,11 @@ public sealed class DiscordHealthProbeServiceTests
         Assert.False(result.Success);
         Assert.Equal(DiscordHealthProbeState.Failed, harness.Service.GetStatus().State);
         harness.Gateway.Verify(
-            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<string?>()),
+            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<long>(), It.IsAny<string?>()),
             Times.Never
         );
         harness.Gateway.Verify(
-            gateway => gateway.NotifyHealthProbeUnauthorized(It.IsAny<string?>()),
+            gateway => gateway.NotifyHealthProbeUnauthorized(It.IsAny<long>(), It.IsAny<string?>()),
             Times.Never
         );
     }
@@ -688,6 +700,410 @@ public sealed class DiscordHealthProbeServiceTests
         await harness.Service.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task ManualRunReturnsByDeadlineAndRestoresFailedState()
+    {
+        var harness = new Harness(TimeProvider.System);
+        harness.Service.EchoTimeout = TimeSpan.FromSeconds(10);
+        harness.Service.ManualRunTimeout = TimeSpan.FromMilliseconds(100);
+        await harness.ReadyAsync(ChannelId);
+        harness
+            .Rest.Setup(client =>
+                client.SendMessageAsync(
+                    ChannelId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(DiscordProbeSendResult.Ok(MessageId));
+        var stopwatch = Stopwatch.StartNew();
+
+        var result = await harness
+            .Service.RunManualAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        Assert.False(result.Success);
+        Assert.Contains("не завершилась", result.Error!, StringComparison.Ordinal);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3));
+        var status = harness.Service.GetStatus();
+        Assert.Equal(DiscordHealthProbeState.Failed, status.State);
+        Assert.Equal(result.Error, status.LastError);
+        Assert.Equal(1, status.ConsecutiveFailures);
+        Assert.NotNull(status.NextRunAtUtc);
+        harness.Gateway.Verify(
+            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<long>(), It.IsAny<string?>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task ManualCancellationRestoresStateFromChecking()
+    {
+        var harness = new Harness(TimeProvider.System);
+        harness.Service.EchoTimeout = TimeSpan.FromSeconds(10);
+        await harness.ReadyAsync(ChannelId);
+        var sendStarted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        harness
+            .Rest.Setup(client =>
+                client.SendMessageAsync(
+                    ChannelId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (ulong _, string _, CancellationToken token) =>
+                {
+                    sendStarted.TrySetResult();
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                    return DiscordProbeSendResult.Ok(MessageId);
+                }
+            );
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(
+            TestContext.Current.CancellationToken
+        );
+
+        var run = harness.Service.RunManualAsync(cts.Token);
+        await sendStarted.Task.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+        Assert.Equal(DiscordHealthProbeState.Checking, harness.Service.GetStatus().State);
+
+        await cts.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+        var status = harness.Service.GetStatus();
+        Assert.Equal(DiscordHealthProbeState.Idle, status.State);
+        Assert.Contains("отменена", status.LastError!, StringComparison.Ordinal);
+        harness.Gateway.Verify(
+            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<long>(), It.IsAny<string?>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task ManualRunWaitingForGateRespectsDeadline()
+    {
+        var harness = new Harness(TimeProvider.System);
+        harness.Service.EchoTimeout = TimeSpan.FromSeconds(10);
+        harness.Service.ManualRunTimeout = TimeSpan.FromSeconds(2);
+        await harness.ReadyAsync(ChannelId);
+        var firstSendEntered = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var releaseFirst = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var sends = 0;
+        harness
+            .Rest.Setup(client =>
+                client.SendMessageAsync(
+                    ChannelId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                async (ulong channelId, string content, CancellationToken token) =>
+                {
+                    var call = Interlocked.Increment(ref sends);
+                    if (call == 1)
+                    {
+                        firstSendEntered.TrySetResult();
+                        await releaseFirst.Task.WaitAsync(token);
+                    }
+
+                    harness.Service.ObserveMessage(
+                        channelId,
+                        BotId,
+                        BotId,
+                        MessageId + (ulong)call,
+                        content
+                    );
+                    return DiscordProbeSendResult.Ok(MessageId + (ulong)call);
+                }
+            );
+        harness
+            .Rest.Setup(client =>
+                client.DeleteMessageAsync(
+                    ChannelId,
+                    It.IsAny<ulong>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(DiscordProbeDeleteResult.Ok());
+
+        var first = harness.Service.RunManualAsync(TestContext.Current.CancellationToken);
+        await firstSendEntered.Task.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+        harness.Service.ManualRunTimeout = TimeSpan.FromMilliseconds(100);
+        var stopwatch = Stopwatch.StartNew();
+
+        var second = await harness
+            .Service.RunManualAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        Assert.False(second.Success);
+        Assert.Contains("не завершилась", second.Error!, StringComparison.Ordinal);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3));
+        Assert.Equal(1, Volatile.Read(ref sends));
+        Assert.Equal(DiscordHealthProbeState.Checking, harness.Service.GetStatus().State);
+
+        releaseFirst.TrySetResult();
+        var firstResult = await first.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+        Assert.True(firstResult.Success);
+        Assert.Equal(DiscordHealthProbeState.Succeeded, harness.Service.GetStatus().State);
+    }
+
+    [Fact]
+    public async Task ManualSuccessDeleteIsBoundedByDeadline()
+    {
+        var harness = new Harness(TimeProvider.System);
+        harness.Service.ManualRunTimeout = TimeSpan.FromMilliseconds(150);
+        await harness.ReadyAsync(ChannelId);
+        harness.EchoOnSend(MessageId);
+        harness
+            .Rest.Setup(client =>
+                client.DeleteMessageAsync(ChannelId, MessageId, It.IsAny<CancellationToken>())
+            )
+            .Returns(
+                async (ulong _, ulong _, CancellationToken token) =>
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, token);
+                    return DiscordProbeDeleteResult.Ok();
+                }
+            );
+        var stopwatch = Stopwatch.StartNew();
+
+        var result = await harness
+            .Service.RunManualAsync(TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        stopwatch.Stop();
+
+        Assert.True(result.Success);
+        Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(3));
+        Assert.Equal(DiscordHealthProbeState.Succeeded, harness.Service.GetStatus().State);
+    }
+
+    [Fact]
+    public async Task EchoWithDifferentMessageIdIsIgnoredWhenRestIdIsKnown()
+    {
+        var harness = new Harness(TimeProvider.System);
+        harness.Service.EchoTimeout = TimeSpan.FromMilliseconds(150);
+        await harness.ReadyAsync(ChannelId);
+        string? sentContent = null;
+        harness
+            .Rest.Setup(client =>
+                client.SendMessageAsync(
+                    ChannelId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (ulong _, string content, CancellationToken _) =>
+                {
+                    sentContent = content;
+                    return Task.FromResult(DiscordProbeSendResult.Ok(MessageId));
+                }
+            );
+        harness
+            .Rest.Setup(client =>
+                client.DeleteMessageAsync(ChannelId, MessageId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(DiscordProbeDeleteResult.Ok());
+
+        var run = harness.Service.RunManualAsync(TestContext.Current.CancellationToken);
+        await Task.Delay(30, TestContext.Current.CancellationToken);
+        Assert.NotNull(sentContent);
+        Assert.Equal(DiscordHealthProbeState.Checking, harness.Service.GetStatus().State);
+
+        Assert.False(
+            harness.Service.ObserveMessage(ChannelId, BotId, BotId, MessageId + 1, sentContent)
+        );
+        Assert.True(
+            harness.Service.ObserveMessage(ChannelId, BotId, BotId, MessageId, sentContent)
+        );
+
+        var result = await run;
+        Assert.True(result.Success);
+    }
+
+    [Fact]
+    public async Task ProbePassesGenerationCapturedAtStartToGateway()
+    {
+        var harness = new Harness();
+        harness.ConnectionGeneration = 7;
+        await harness.ReadyAsync(ChannelId);
+        harness
+            .Rest.Setup(client =>
+                client.SendMessageAsync(
+                    ChannelId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (ulong channelId, string content, CancellationToken _) =>
+                {
+                    harness.ConnectionGeneration = 8;
+                    harness.Service.ObserveMessage(channelId, BotId, BotId, MessageId, content);
+                    return Task.FromResult(DiscordProbeSendResult.Ok(MessageId));
+                }
+            );
+        harness
+            .Rest.Setup(client =>
+                client.DeleteMessageAsync(ChannelId, MessageId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(DiscordProbeDeleteResult.Ok());
+
+        var result = await harness.Service.RunManualAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(result.Success);
+        harness.Gateway.Verify(gateway => gateway.NotifyHealthProbeSucceeded(7), Times.Once);
+        harness.Gateway.Verify(gateway => gateway.NotifyHealthProbeSucceeded(8), Times.Never);
+    }
+
+    [Fact]
+    public async Task ChannelChangeDuringProbeDoesNotApplyOldFailureToNewChannel()
+    {
+        var harness = new Harness(TimeProvider.System);
+        harness.Service.EchoTimeout = TimeSpan.FromMilliseconds(120);
+        await harness.ReadyAsync(ChannelId);
+        var sendReturned = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        harness
+            .Rest.Setup(client =>
+                client.SendMessageAsync(
+                    ChannelId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(() =>
+            {
+                sendReturned.TrySetResult();
+                return Task.FromResult(DiscordProbeSendResult.Ok(MessageId));
+            });
+        harness
+            .Rest.Setup(client =>
+                client.DeleteMessageAsync(
+                    It.IsAny<ulong>(),
+                    It.IsAny<ulong>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(DiscordProbeDeleteResult.Ok());
+
+        var oldProbe = harness.Service.RunManualAsync(TestContext.Current.CancellationToken);
+        await sendReturned.Task.WaitAsync(
+            TimeSpan.FromSeconds(5),
+            TestContext.Current.CancellationToken
+        );
+        await WaitUntilAsync(() =>
+            harness.Service.GetStatus().State == DiscordHealthProbeState.Checking
+        );
+
+        const ulong newChannelId = ChannelId + 1;
+        var setResult = await harness.Service.SetChannelAsync(
+            newChannelId,
+            TestContext.Current.CancellationToken
+        );
+        Assert.True(setResult.Success);
+        var afterSet = harness.Service.GetStatus();
+        Assert.Equal(newChannelId, afterSet.ChannelId);
+        Assert.Equal(DiscordHealthProbeState.Idle, afterSet.State);
+        Assert.NotNull(afterSet.NextRunAtUtc);
+
+        var oldResult = await oldProbe;
+        Assert.False(oldResult.Success);
+        var status = harness.Service.GetStatus();
+        Assert.Equal(newChannelId, status.ChannelId);
+        Assert.Equal(DiscordHealthProbeState.Idle, status.State);
+        Assert.Null(status.LastError);
+        Assert.Equal(afterSet.NextRunAtUtc, status.NextRunAtUtc);
+        harness.Gateway.Verify(
+            gateway => gateway.NotifyHealthProbeFailed(It.IsAny<long>(), It.IsAny<string?>()),
+            Times.Never
+        );
+        harness.Gateway.Verify(
+            gateway => gateway.NotifyHealthProbeSucceeded(It.IsAny<long>()),
+            Times.Never
+        );
+    }
+
+    [Fact]
+    public async Task ChannelChangeDuringProbeDoesNotApplyOldSuccessToNewChannel()
+    {
+        var harness = new Harness(TimeProvider.System);
+        harness.Service.EchoTimeout = TimeSpan.FromSeconds(10);
+        await harness.ReadyAsync(ChannelId);
+        string? sentContent = null;
+        harness
+            .Rest.Setup(client =>
+                client.SendMessageAsync(
+                    ChannelId,
+                    It.IsAny<string>(),
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .Returns(
+                (ulong _, string content, CancellationToken _) =>
+                {
+                    sentContent = content;
+                    return Task.FromResult(DiscordProbeSendResult.Ok(MessageId));
+                }
+            );
+        harness
+            .Rest.Setup(client =>
+                client.DeleteMessageAsync(ChannelId, MessageId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(DiscordProbeDeleteResult.Ok());
+
+        var oldProbe = harness.Service.RunManualAsync(TestContext.Current.CancellationToken);
+        await WaitUntilAsync(() =>
+            sentContent is not null
+            && harness.Service.GetStatus().State == DiscordHealthProbeState.Checking
+        );
+
+        const ulong newChannelId = ChannelId + 1;
+        var setResult = await harness.Service.SetChannelAsync(
+            newChannelId,
+            TestContext.Current.CancellationToken
+        );
+        Assert.True(setResult.Success);
+        var afterSet = harness.Service.GetStatus();
+        Assert.NotNull(sentContent);
+
+        Assert.True(
+            harness.Service.ObserveMessage(ChannelId, BotId, BotId, MessageId, sentContent)
+        );
+        var oldResult = await oldProbe;
+
+        Assert.False(oldResult.Success);
+        Assert.Contains("изменилась", oldResult.Error!, StringComparison.Ordinal);
+        var status = harness.Service.GetStatus();
+        Assert.Equal(newChannelId, status.ChannelId);
+        Assert.Equal(DiscordHealthProbeState.Idle, status.State);
+        Assert.Null(status.LastSuccessAtUtc);
+        Assert.Equal(afterSet.NextRunAtUtc, status.NextRunAtUtc);
+        harness.Gateway.Verify(
+            gateway => gateway.NotifyHealthProbeSucceeded(It.IsAny<long>()),
+            Times.Never
+        );
+    }
+
     private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 5000)
     {
         var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
@@ -708,6 +1124,9 @@ public sealed class DiscordHealthProbeServiceTests
         {
             Provider = timeProvider ?? new ManualTimeProvider();
             Gateway.SetupGet(gateway => gateway.IsConnected).Returns(() => IsConnected);
+            Gateway
+                .SetupGet(gateway => gateway.ConnectionGeneration)
+                .Returns(() => ConnectionGeneration);
             Gateway
                 .Setup(gateway =>
                     gateway.RegisterMessageCreatedHandler(
@@ -825,6 +1244,8 @@ public sealed class DiscordHealthProbeServiceTests
         public Func<Task>? ConnectionHandler { get; private set; }
 
         public bool IsConnected { get; set; } = true;
+
+        public long ConnectionGeneration { get; set; } = 1;
 
         public async Task ReadyAsync(ulong channelId, bool connected = true)
         {

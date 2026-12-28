@@ -999,7 +999,7 @@ public class DiscordGatewayServiceTests
         var connectedAt = service.GetGatewayStatus().LastHeartbeatAtUtc;
         time.UtcNow = time.UtcNow.AddSeconds(15);
 
-        service.NotifyHealthProbeSucceeded();
+        service.NotifyHealthProbeSucceeded(service.ConnectionGeneration);
 
         Assert.Equal(time.UtcNow, service.GetGatewayStatus().LastHeartbeatAtUtc);
         Assert.NotEqual(connectedAt, service.GetGatewayStatus().LastHeartbeatAtUtc);
@@ -1020,7 +1020,7 @@ public class DiscordGatewayServiceTests
         var client = factory.Created.Single();
         client.ReconnectHandler = _ => reconnectGate.Task;
 
-        service.NotifyHealthProbeFailed("не вернулось через gateway");
+        service.NotifyHealthProbeFailed(service.ConnectionGeneration, "не вернулось через gateway");
 
         await WaitUntilAsync(() =>
             service.GetGatewayStatus()
@@ -1065,7 +1065,7 @@ public class DiscordGatewayServiceTests
         await WaitUntilAsync(() => service.IsConnected);
         var first = factory.Created.Single();
 
-        service.NotifyHealthProbeUnauthorized();
+        service.NotifyHealthProbeUnauthorized(service.ConnectionGeneration);
 
         await WaitUntilAsync(() =>
             service.GetGatewayStatus()
@@ -1077,6 +1077,110 @@ public class DiscordGatewayServiceTests
             && factory.Created.Count >= 2
         );
         Assert.Equal(0, first.ReconnectCalls);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task StaleProbeFailureAfterSoftReconnectDoesNotDropCurrentConnection()
+    {
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        var client = factory.Created.Single();
+        var staleGeneration = service.ConnectionGeneration;
+
+        client.IsSessionConnected = false;
+        await WaitUntilAsync(() =>
+            service.IsConnected && service.ConnectionGeneration != staleGeneration
+        );
+        Assert.Equal(1, client.ReconnectCalls);
+        Assert.Single(factory.Created);
+
+        service.NotifyHealthProbeFailed(staleGeneration, "старая проба");
+        service.NotifyHealthProbeUnauthorized(staleGeneration, "старый 401");
+        await Task.Delay(50, ct);
+
+        Assert.True(service.IsConnected);
+        Assert.Equal(1, client.ReconnectCalls);
+        Assert.Single(factory.Created);
+        var status = service.GetGatewayStatus();
+        Assert.Equal(DiscordGatewayConnectionState.Connected, status.State);
+        Assert.NotEqual("probe-timeout", status.LastDisconnectReason);
+        Assert.NotEqual("token-unauthorized", status.LastDisconnectReason);
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task StaleProbeSignalsAfterNewClientReconnectAreIgnored()
+    {
+        var time = new ManualTimeProvider();
+        var (service, factory) = CreateWithFake(UseFastOptions, timeProvider: time);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        var staleGeneration = service.ConnectionGeneration;
+
+        var result = await service
+            .ReconnectWithRebuildAsync(ct)
+            .WaitAsync(TimeSpan.FromSeconds(5), ct);
+        Assert.True(result.Success);
+        Assert.Equal(2, factory.Created.Count);
+
+        var heartbeat = service.GetGatewayStatus().LastHeartbeatAtUtc;
+        time.UtcNow = time.UtcNow.AddSeconds(15);
+        service.NotifyHealthProbeSucceeded(staleGeneration);
+        Assert.Equal(heartbeat, service.GetGatewayStatus().LastHeartbeatAtUtc);
+
+        service.NotifyHealthProbeSucceeded(service.ConnectionGeneration);
+        Assert.Equal(time.UtcNow, service.GetGatewayStatus().LastHeartbeatAtUtc);
+
+        service.NotifyHealthProbeFailed(staleGeneration, "старая проба");
+        service.NotifyHealthProbeUnauthorized(staleGeneration, "старый 401");
+        await Task.Delay(50, ct);
+
+        Assert.True(service.IsConnected);
+        Assert.Equal(DiscordGatewayConnectionState.Connected, service.GetGatewayStatus().State);
+        Assert.Equal(2, factory.Created.Count);
+        Assert.Same(factory.Created[1], await service.EnsureConnectedClientAsync(ct));
+        await service.StopAsync(ct);
+    }
+
+    [Fact]
+    public async Task ManualReconnectDuringInFlightSoftReconnectStillRebuildsClient()
+    {
+        var reconnectGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var (service, factory) = CreateWithFake(UseFastOptions);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await WaitUntilAsync(() => service.IsConnected);
+        var first = factory.Created.Single();
+        first.ReconnectHandler = async self =>
+        {
+            await reconnectGate.Task;
+            await FakeDiscordGatewayClient.DefaultReconnect(self);
+        };
+
+        first.IsSessionConnected = false;
+        await WaitUntilAsync(() => first.ReconnectCalls == 1);
+        Assert.False(service.IsConnected);
+
+        var manual = service.ReconnectWithRebuildAsync(ct);
+        await Task.Delay(30, ct);
+        reconnectGate.TrySetResult();
+
+        var result = await manual.WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        Assert.True(result.Success);
+        Assert.Equal(1, first.ReconnectCalls);
+        Assert.True(first.Disposed);
+        Assert.Equal(2, factory.Created.Count);
+        Assert.True(service.IsConnected);
         await service.StopAsync(ct);
     }
 

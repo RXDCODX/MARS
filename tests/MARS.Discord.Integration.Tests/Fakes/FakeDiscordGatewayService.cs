@@ -17,6 +17,8 @@ internal sealed class FakeDiscordGatewayService : IDiscordGatewayService
 
     public DiscordClient? Client => null;
 
+    public long ConnectionGeneration => 0;
+
     public List<SentMessage> SentMessages { get; } = [];
 
     public List<SentFile> SentFiles { get; } = [];
@@ -77,11 +79,11 @@ internal sealed class FakeDiscordGatewayService : IDiscordGatewayService
             new DiscordReconnectResult(false, "Discord недоступен", GetGatewayStatus())
         );
 
-    public void NotifyHealthProbeSucceeded() { }
+    public void NotifyHealthProbeSucceeded(long expectedGeneration) { }
 
-    public void NotifyHealthProbeFailed(string? error) { }
+    public void NotifyHealthProbeFailed(long expectedGeneration, string? error) { }
 
-    public void NotifyHealthProbeUnauthorized(string? error) { }
+    public void NotifyHealthProbeUnauthorized(long expectedGeneration, string? error) { }
 
     public Task<DiscordClient?> EnsureConnectedAsync(
         CancellationToken cancellationToken = default
