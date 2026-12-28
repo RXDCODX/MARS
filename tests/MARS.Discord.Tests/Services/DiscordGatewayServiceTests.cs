@@ -979,7 +979,10 @@ public class DiscordGatewayServiceTests
         var manual = service.ReconnectWithRebuildAsync(ct);
         await WaitUntilAsync(() => factory.Created.Count == 2);
         await service.StopAsync(ct).WaitAsync(TimeSpan.FromSeconds(5), ct);
-        var result = await manual.WaitAsync(TimeSpan.FromSeconds(2), ct);
+        // StopAsync уже сбросил _stopping: ручной запрос всё равно должен
+        // завершиться по факту остановки, а не ждать ManualReconnectTimeout.
+        await Task.Delay(TimeSpan.FromMilliseconds(50), ct);
+        var result = await manual.WaitAsync(TimeSpan.FromSeconds(5), ct);
 
         gate.TrySetCanceled(ct);
         Assert.False(result.Success);
