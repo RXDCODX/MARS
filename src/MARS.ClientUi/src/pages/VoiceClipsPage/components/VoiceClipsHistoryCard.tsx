@@ -140,8 +140,9 @@ const VoiceClipsHistoryCard: React.FC<VoiceClipsHistoryCardProperties> = ({
         <div>
           <h2 className="m-0 text-[17px] font-semibold">История клипов</h2>
           <p className="mt-2 mb-0 max-w-[720px] text-sm leading-relaxed text-[var(--site-text-secondary)]">
-            Последние 50 клипов, новые сверху. Клипы длятся 30 секунд от момента
-            создания. Статус «Создаётся» обновляется автоматически.
+            Последние 50 клипов, новые сверху. Клипы Twitch захватывают примерно
+            30 секунд до момента создания; точные границы определяет Twitch.
+            Статус «Создаётся» обновляется автоматически.
           </p>
         </div>
         <Button

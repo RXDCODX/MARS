@@ -124,6 +124,44 @@ export function isVoiceClipSettingsDto(
   );
 }
 
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
+export function isVoiceClipHistoryEntryDto(
+  value: unknown
+): value is VoiceClipHistoryEntryDto {
+  if (typeof value !== "object" || value === null) return false;
+
+  const candidate = value as Record<string, unknown>;
+
+  return (
+    typeof candidate.id === "string" &&
+    typeof candidate.createdAtUtc === "string" &&
+    typeof candidate.phrase === "string" &&
+    typeof candidate.source === "string" &&
+    typeof candidate.status === "string" &&
+    isNullableString(candidate.twitchClipId) &&
+    isNullableString(candidate.editUrl) &&
+    isNullableString(candidate.clipUrl) &&
+    isNullableString(candidate.error)
+  );
+}
+
+export function isVoiceClipTriggerResponse(
+  value: unknown
+): value is VoiceClipTriggerResponse {
+  if (typeof value !== "object" || value === null) return false;
+
+  const candidate = value as Record<string, unknown>;
+
+  return (
+    isVoiceClipHistoryEntryDto(candidate.entry) &&
+    typeof candidate.cooldownRemainingSeconds === "number" &&
+    Number.isFinite(candidate.cooldownRemainingSeconds)
+  );
+}
+
 function messageFromBody(body: unknown): string | undefined {
   if (typeof body !== "object" || body === null) {
     return undefined;
@@ -207,6 +245,21 @@ export class VoiceClipsApi extends HttpClient<unknown> {
     return data;
   };
 
+  private requestHistoryEntry = async (
+    config: AxiosRequestConfig
+  ): Promise<VoiceClipHistoryEntryDto> => {
+    const data = await this.requestJson<unknown>(config);
+    if (!isVoiceClipHistoryEntryDto(data)) {
+      throw new VoiceClipsApiError(
+        "Сервис вернул некорректную запись истории голосовых клипов.",
+        undefined,
+        data
+      );
+    }
+
+    return data;
+  };
+
   getSettings = (options: VoiceClipsRequestOptions = {}) =>
     this.requestSettings({
       url: `${BASE_PATH}/settings`,
@@ -227,17 +280,27 @@ export class VoiceClipsApi extends HttpClient<unknown> {
       headers: JSON_HEADERS,
     });
 
-  trigger = (
+  trigger = async (
     request: TriggerVoiceClipRequest,
     options: VoiceClipsRequestOptions = {}
-  ) =>
-    this.requestJson<VoiceClipTriggerResponse>({
+  ): Promise<VoiceClipTriggerResponse> => {
+    const data = await this.requestJson<unknown>({
       url: `${BASE_PATH}/trigger`,
       method: "POST",
       data: request,
       signal: options.signal,
       headers: JSON_HEADERS,
     });
+    if (!isVoiceClipTriggerResponse(data)) {
+      throw new VoiceClipsApiError(
+        "Сервис вернул некорректный ответ на создание голосового клипа.",
+        undefined,
+        data
+      );
+    }
+
+    return data;
+  };
 
   resetCooldown = (options: VoiceClipsRequestOptions = {}) =>
     this.requestSettings({
@@ -247,17 +310,30 @@ export class VoiceClipsApi extends HttpClient<unknown> {
       headers: { Accept: "application/json" },
     });
 
-  getHistory = (limit = 50, options: VoiceClipsRequestOptions = {}) =>
-    this.requestJson<VoiceClipHistoryEntryDto[]>({
+  getHistory = async (
+    limit = 50,
+    options: VoiceClipsRequestOptions = {}
+  ): Promise<VoiceClipHistoryEntryDto[]> => {
+    const data = await this.requestJson<unknown>({
       url: `${BASE_PATH}/history`,
       method: "GET",
       params: { limit },
       signal: options.signal,
       headers: { Accept: "application/json" },
     });
+    if (!Array.isArray(data) || !data.every(isVoiceClipHistoryEntryDto)) {
+      throw new VoiceClipsApiError(
+        "Сервис вернул некорректную историю голосовых клипов.",
+        undefined,
+        data
+      );
+    }
+
+    return data;
+  };
 
   getHistoryEntry = (id: string, options: VoiceClipsRequestOptions = {}) =>
-    this.requestJson<VoiceClipHistoryEntryDto>({
+    this.requestHistoryEntry({
       url: `${BASE_PATH}/history/${encodeURIComponent(id)}`,
       method: "GET",
       signal: options.signal,

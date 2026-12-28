@@ -222,39 +222,6 @@ export function findAllMatches(
   return sortMatches(matches);
 }
 
-function isOverlapAt(
-  existing: ReadonlyArray<string>,
-  existingOffset: number,
-  incoming: ReadonlyArray<string>,
-  length: number
-): boolean {
-  for (let index = 0; index < length; index += 1) {
-    if (existing[existingOffset + index] !== incoming[index]) return false;
-  }
-  return true;
-}
-
-/**
- * Совпадение конца существующего потока с началом новой порции слов:
- * так повторно переданный коммит или пересечение partial/final не
- * добавляют слова дважды. Совпадение ищется по нормализованным словам
- * (включая пустые), от самой длинной перекрывающейся части.
- */
-function findOverlap(
-  existing: ReadonlyArray<string>,
-  incoming: ReadonlyArray<string>
-): number {
-  if (existing.length === 0 || incoming.length === 0) return 0;
-  const maxLength = Math.min(existing.length, incoming.length);
-  for (let length = maxLength; length >= 1; length -= 1) {
-    const existingOffset = existing.length - length;
-    if (isOverlapAt(existing, existingOffset, incoming, length)) {
-      return length;
-    }
-  }
-  return 0;
-}
-
 function phraseMatchEndingAt(
   tokens: ReadonlyArray<StreamToken>,
   end: number,
@@ -272,10 +239,12 @@ function phraseMatchEndingAt(
 }
 
 /**
- * Потоковый матчер для коммитов ASR. Хранит все слова сессии, поэтому фраза,
+ * Потоковый матчер для коммитов ASR. Коммит tinyasr — это инкрементальная
+ * порция новых финальных слов, поэтому каждый вызов добавляет все его слова
+ * с новыми абсолютными индексами. Хранит все слова сессии, поэтому фраза,
  * начавшаяся в одном коммите и закончившаяся в следующем, находится.
- * Совпадение возвращается один раз (по фразе и индексам слов); пересечение
- * с уже обработанным хвостом отсекается до добавления слов.
+ * Совпадение дедуплицируется только по фразе и абсолютным индексам слов,
+ * так что повторный одинаковый коммит даёт новое совпадение.
  */
 export class KeywordStreamMatcher {
   private readonly phrases: CompiledPhrase[];
@@ -296,22 +265,17 @@ export class KeywordStreamMatcher {
     if (this.phrases.length === 0 || words.length === 0) return [];
 
     const incoming = buildTokens(words, 0);
-    const overlap = findOverlap(this.words, incoming.norms);
-    if (overlap >= incoming.norms.length) return [];
-
     const baseWordIndex = this.words.length;
     const firstNewTokenIndex = this.tokens.length;
 
-    for (let index = overlap; index < incoming.norms.length; index += 1) {
-      this.words.push(incoming.norms[index]);
+    for (const norm of incoming.norms) {
+      this.words.push(norm);
     }
     for (const token of incoming.tokens) {
-      if (token.wordIndex >= overlap) {
-        this.tokens.push({
-          text: token.text,
-          wordIndex: baseWordIndex + (token.wordIndex - overlap),
-        });
-      }
+      this.tokens.push({
+        text: token.text,
+        wordIndex: baseWordIndex + token.wordIndex,
+      });
     }
 
     if (this.tokens.length === firstNewTokenIndex) return [];
