@@ -24,7 +24,7 @@ REST-проверка токена выполняется раз в `TokenCheckI
 
 `MARS.Twitch` пробрасывает эти поля через `DiscordStatusClient`/`DiscordStatus` в `GET /api/ServerStats` с префиксом `discordGateway*` (`discordGatewayState`, `discordGatewayLastConnectedAtUtc`, `discordGatewayLastDisconnectedAtUtc`, `discordGatewayDisconnectReason`, `discordGatewayLastError`, `discordGatewayLastHeartbeatAtUtc`, `discordGatewayLastHeartbeatLatencyMs`, `discordGatewayReconnectAttempts`, `discordGatewayNextReconnectAtUtc`). Прежний флаг `discordGatewayConnected` сохранён.
 
-На `WelcomePage` в блоке «Состояние подключений» карточка «Discord Gateway» показывает состояние, время и задержку heartbeat, причину обрыва/последнюю ошибку и число попыток переподключения.
+На `WelcomePage` в блоке «Состояние подключений» карточка «Discord Gateway» показывает состояние, время и задержку heartbeat, причину обрыва/последнюю ошибку, число попыток переподключения и краткий итог проверки техканала из полей `discordHealthCheck*`: «Проба: OK · RTT N мс», «Проба: ошибка: …», «Проба: не настроена/выключена», «Проба: проверка идёт». Вся карточка — ссылка на `/discord`.
 
 ## Проверка техканала (health probe)
 
@@ -49,6 +49,18 @@ REST-эндпоинты `MARS.Discord` (доступны через YARP `/api/D
 
 Health check `discord-gateway` (тег `ready`, регистрируется в `MARS.Discord.Host`) отражает реальную готовность на `/health/ready` и `/health`: `Unhealthy` при `token-missing`/`Faulted`/`Disconnected`, неактивной сессии или провале настроенной пробы (`Failed`/`ConfigError`); `Degraded` (HTTP 200) при `Connecting`/`Reconnecting`, ненастроенной пробе и первом ожидании; `Healthy` при `Connected` и успешной настроенной пробе. Compose healthcheck не менялся (проверяет TCP-порт).
 
+## Панель `/discord`
+
+В `MARS.ClientUi` есть отдельная страница `/discord` (пункт «Discord» в меню «Управление», lazy-маршрут `adminRoutes`). Клиент `DiscordApi` (`src/MARS.ClientUi/src/shared/api/manual/discord.ts`) ходит в `/api/Discord/*` через общий `HttpClient`: конверт `DiscordOperationResult` разворачивается общим механизмом, а `X-Api-Key` подставляется штатным перехватчиком `serviceApiKey` (маршрут не входит в gateway-managed список). У ручной проверки и реконнекта заданы клиентские таймауты 40 с и 35 с, чтобы кнопка не оставалась в загрузке при зависшем сервисе.
+
+Страница состоит из трёх независимых секций:
+
+- **Discord Gateway** — состояние (`state`/`isConnected`), последнее подключение/отключение, причина обрыва и последняя ошибка, heartbeat и его задержка, попытки и время следующего реконнекта; кнопка «Переподключить» (`POST /api/Discord/reconnect`) и «Обновить статус».
+- **Проверка техканала** — настроенность, состояние пробы (`Disabled`/`ConfigError`/`Idle`/`Checking`/`Succeeded`/`Failed` в русских подписях), последний запуск/успех, RTT, следующий запуск, последовательные промахи и последняя ошибка; кнопка «Проверить» (`POST /api/Discord/health-check/run`), результат или ошибка показываются рядом и статус обновляется после действия. Для ненастроенной пробы выводится пустое состояние с подсказкой.
+- **Технический канал** — выбор канала из `/api/DiscordLinkRules/channels` (группировка по гильдиям из подписи `Гильдия / #канал`) или ручной ввод положительного `ulong` с валидацией; текущий сохранённый `healthCheckChannelId`; кнопки «Сохранить» и «Очистить» (`POST /api/Discord/health-check/channel`, тело `{ channelId }` или `{ channelId: null }`). Недоступность списка каналов не блокирует ручной ввод, а ошибки показываются в этой же секции.
+
+Все три секции имеют собственные состояния загрузки, ошибки и пустоты; ошибка статуса не скрывает форму выбора канала.
+
 ## Догон замены ссылок после переподключения
 
 `DiscordLinkRuleReplacer` после КАЖДОГО успешного подключения/переподключения gateway запускает повторный идемпотентный догон сообщений за 72 часа; проходы сериализованы, дедуп сохраняется (`_seen`, `HasOwnReplyAsync`, фильтры, `DiscordGatewayUnavailableException`). Первый connect и старт не создают параллельных проходов. Ожидание подключения логирует конкретную причину/состояние (`token-missing`, последняя ошибка) один раз на смену состояния, без спама и без ложного `Succeeded`. Поддержаны ссылки TikTok `https://vt.tiktok.com/...` и Twitter/X с query-параметрами (регрессионные тесты на догон и живое сообщение).
@@ -61,7 +73,7 @@ dotnet test tests/MARS.Twitch.Tests/MARS.Twitch.Tests.csproj -c Release -- --fil
 ```
 
 ```bash
-cd src/MARS.ClientUi && yarn type-check && yarn test --run src/pages/WelcomePage && yarn build
+cd src/MARS.ClientUi && yarn type-check && yarn test --run src/pages/DiscordPage src/pages/WelcomePage src/pages/Layout/Header src/routes src/shared/api/manual/discord.test.ts && yarn build
 ```
 
 Для живой проверки без токена Discord API-статус и панель показывают `Faulted`/`token-missing`; с невалидным токеном — `Faulted`/`token-unauthorized`; при обрыве сети — `Reconnecting` с растущим `reconnectAttempts` и `nextReconnectAtUtc`.

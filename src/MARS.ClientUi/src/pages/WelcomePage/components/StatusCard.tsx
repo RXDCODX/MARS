@@ -1,5 +1,6 @@
 import { Card, theme } from "antd";
 import { memo } from "react";
+import { Link } from "react-router-dom";
 
 export type StatusTone = "ok" | "warning" | "error" | "neutral";
 
@@ -10,6 +11,8 @@ export interface StatusCardProperties {
   tone: StatusTone;
   description?: string;
   dataTestId: string;
+  /** Если задан, вся карточка становится ссылкой на внутренний маршрут. */
+  to?: string;
 }
 
 /**
@@ -17,7 +20,14 @@ export interface StatusCardProperties {
  * штатное выключенное состояние бизнес-логики, а не ошибка.
  */
 const StatusCard = memo(
-  ({ title, state, tone, description, dataTestId }: StatusCardProperties) => {
+  ({
+    title,
+    state,
+    tone,
+    description,
+    dataTestId,
+    to,
+  }: StatusCardProperties) => {
     const { token } = theme.useToken();
 
     // Статус кодируется маленькой цветной точкой и текстом; заливка карточки
@@ -31,11 +41,16 @@ const StatusCard = memo(
             ? token.colorError
             : token.colorTextTertiary;
 
-    return (
+    const accessibleLabel = `${title}: ${state}${
+      description ? `. ${description}` : ""
+    }`;
+
+    const card = (
       <Card
-        className="min-w-[180px] flex-1 basis-[180px]"
+        className={to ? "h-full w-full" : "min-w-[180px] flex-1 basis-[180px]"}
+        hoverable={to ? true : undefined}
         data-testid={dataTestId}
-        aria-label={`${title}: ${state}${description ? `. ${description}` : ""}`}
+        aria-label={to ? undefined : accessibleLabel}
       >
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] font-medium text-[var(--site-text-secondary)]">
@@ -56,6 +71,20 @@ const StatusCard = memo(
           </p>
         )}
       </Card>
+    );
+
+    if (!to) {
+      return card;
+    }
+
+    return (
+      <Link
+        to={to}
+        aria-label={accessibleLabel}
+        className="block min-w-[180px] flex-1 basis-[180px] rounded-lg no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
+      >
+        {card}
+      </Link>
     );
   }
 );

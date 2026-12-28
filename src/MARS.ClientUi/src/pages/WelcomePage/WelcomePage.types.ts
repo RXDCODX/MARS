@@ -38,6 +38,10 @@ export interface ServerStats {
   discordGatewayLastHeartbeatLatencyMs?: number | null;
   discordGatewayReconnectAttempts?: number | null;
   discordGatewayNextReconnectAtUtc?: string | null;
+  discordHealthCheckConfigured?: boolean;
+  discordHealthCheckState?: string | null;
+  discordHealthCheckLastError?: string | null;
+  discordHealthCheckLastLatencyMs?: number | null;
   lavalinkConnected: boolean;
   ttsHubConnected: boolean;
   discordRelayState?: string | null;
