@@ -20,6 +20,7 @@ import {
   settingsToForm,
   storeMicrophoneId,
   transcriptWords,
+  validateNotificationTemplate,
   validateSettingsForm,
   voiceClipSourceLabel,
   voiceClipStatusLabel,
@@ -57,6 +58,10 @@ describe("validateSettingsForm", () => {
       language: "en",
       cooldownSeconds: 90,
       sensitivity: 80,
+      notifyTwitchChat: true,
+      notifyTelegram: false,
+      twitchNotificationTemplate: "Клип: {clipUrl}",
+      telegramNotificationTemplate: "",
     });
 
     expect(result.errors).toEqual([]);
@@ -65,6 +70,10 @@ describe("validateSettingsForm", () => {
       language: "en",
       cooldownSeconds: 90,
       sensitivity: 80,
+      notifyTwitchChat: true,
+      notifyTelegram: false,
+      twitchNotificationTemplate: "Клип: {clipUrl}",
+      telegramNotificationTemplate: "",
     });
   });
 
@@ -74,11 +83,80 @@ describe("validateSettingsForm", () => {
       language: "ru",
       cooldownSeconds: 3601,
       sensitivity: 101,
+      notifyTwitchChat: false,
+      notifyTelegram: false,
+      twitchNotificationTemplate: "",
+      telegramNotificationTemplate: "",
     });
 
     expect(result.request).toBeUndefined();
     expect(result.errors.join(" ")).toMatch(/Кулдаун/);
     expect(result.errors.join(" ")).toMatch(/Чувствительность/);
+  });
+
+  it("проверяет шаблоны уведомлений в форме сохранения", () => {
+    const result = validateSettingsForm({
+      phrasesText: "",
+      language: "ru",
+      cooldownSeconds: 60,
+      sensitivity: 70,
+      notifyTwitchChat: true,
+      notifyTelegram: true,
+      twitchNotificationTemplate: " ".repeat(3),
+      telegramNotificationTemplate: "Привет, {unknown}!",
+    });
+
+    expect(result.request).toBeUndefined();
+    expect(result.errors.join("\n")).toContain(
+      "Шаблон для чата Twitch: заполните шаблон или отключите уведомления для этого канала."
+    );
+    expect(result.errors.join("\n")).toContain(
+      "Шаблон для Telegram: неизвестные переменные {unknown}."
+    );
+  });
+});
+
+describe("validateNotificationTemplate", () => {
+  it("разрешает пустой шаблон выключенного канала", () => {
+    expect(validateNotificationTemplate("", "telegram", false)).toEqual([]);
+    expect(
+      validateNotificationTemplate(" ".repeat(3), "telegram", false)
+    ).toEqual([]);
+  });
+
+  it("запрещает пустой или пробельный шаблон включённого канала", () => {
+    expect(validateNotificationTemplate("", "twitch", true)).toEqual([
+      "Шаблон для чата Twitch: заполните шаблон или отключите уведомления для этого канала.",
+    ]);
+    expect(validateNotificationTemplate(" \n ", "telegram", true)).toEqual([
+      "Шаблон для Telegram: заполните шаблон или отключите уведомления для этого канала.",
+    ]);
+  });
+
+  it("проверяет длину и все известные переменные", () => {
+    const valid = "{phrase} {clipUrl} {editUrl} {clipId} {source} {createdAt}";
+    expect(validateNotificationTemplate(valid, "twitch", true)).toEqual([]);
+    expect(
+      validateNotificationTemplate("а".repeat(1001), "telegram", false)
+    ).toEqual(["Шаблон для Telegram: не длиннее 1000 символов (сейчас 1001)."]);
+    expect(
+      validateNotificationTemplate("а".repeat(1000), "telegram", false)
+    ).toEqual([]);
+  });
+
+  it("запрещает неизвестные переменные с учётом регистра даже у выключенного канала", () => {
+    expect(
+      validateNotificationTemplate(
+        "{Phrase} {phrase} {clipUrl} {foo} {foo}",
+        "telegram",
+        false
+      )
+    ).toEqual([
+      "Шаблон для Telegram: неизвестные переменные {Phrase}, {foo}. Допустимые: {phrase}, {clipUrl}, {editUrl}, {clipId}, {source}, {createdAt}.",
+    ]);
+    expect(validateNotificationTemplate("{}", "twitch", false)).toEqual([
+      "Шаблон для чата Twitch: неизвестные переменные {}. Допустимые: {phrase}, {clipUrl}, {editUrl}, {clipId}, {source}, {createdAt}.",
+    ]);
   });
 });
 
@@ -182,12 +260,20 @@ describe("форма настроек и отображение", () => {
         sensitivity: 70,
         lastAutoTriggeredAtUtc: null,
         cooldownRemainingSeconds: 0,
+        notifyTwitchChat: true,
+        notifyTelegram: false,
+        twitchNotificationTemplate: "Twitch: {phrase}",
+        telegramNotificationTemplate: "Telegram: {clipUrl}",
       })
     ).toEqual({
       phrasesText: "раз\nдва",
       language: "en",
       cooldownSeconds: 60,
       sensitivity: 70,
+      notifyTwitchChat: true,
+      notifyTelegram: false,
+      twitchNotificationTemplate: "Twitch: {phrase}",
+      telegramNotificationTemplate: "Telegram: {clipUrl}",
     });
 
     expect(
@@ -198,6 +284,10 @@ describe("форма настроек и отображение", () => {
         sensitivity: 0,
         lastAutoTriggeredAtUtc: null,
         cooldownRemainingSeconds: 0,
+        notifyTwitchChat: false,
+        notifyTelegram: true,
+        twitchNotificationTemplate: "",
+        telegramNotificationTemplate: "",
       }).language
     ).toBe("ru");
   });
@@ -208,6 +298,10 @@ describe("форма настроек и отображение", () => {
       language: "de" as "ru",
       cooldownSeconds: 60,
       sensitivity: 70,
+      notifyTwitchChat: false,
+      notifyTelegram: false,
+      twitchNotificationTemplate: "",
+      telegramNotificationTemplate: "",
     });
     expect(result.request).toBeUndefined();
     expect(result.errors).toContain(
