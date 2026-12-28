@@ -16,7 +16,7 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261228080344_AddVoiceClips";
+    public override string LastMigrationId => "20261228152430_AddVoiceClipNotifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -428,6 +428,9 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(1000)
                     .HasColumnType("character varying(1000)");
 
+                b.Property<DateTime?>("NotificationProcessedAtUtc")
+                    .HasColumnType("timestamp with time zone");
+
                 b.Property<string>("Phrase")
                     .IsRequired()
                     .HasColumnType("text");
@@ -450,6 +453,8 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("CreatedAtUtc");
 
+                b.HasIndex("NotificationProcessedAtUtc", "CreatedAtUtc");
+
                 b.ToTable("VoiceClipHistoryEntries", "twitch");
             });
 
@@ -469,12 +474,34 @@ partial class TwitchDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("LastAutoTriggeredAtUtc")
                     .HasColumnType("timestamp with time zone");
 
+                b.Property<bool>("NotifyTelegram")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<bool>("NotifyTwitchChat")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
                 b.Property<string[]>("Phrases")
                     .IsRequired()
                     .HasColumnType("text[]");
 
                 b.Property<int>("Sensitivity")
                     .HasColumnType("integer");
+
+                b.Property<string>("TelegramNotificationTemplate")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("<b>Клип Twitch готов</b>\n\nФраза: «{phrase}»\n<a href=\"{clipUrl}\">Открыть клип</a>");
+
+                b.Property<string>("TwitchNotificationTemplate")
+                    .IsRequired()
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("text")
+                    .HasDefaultValue("🔔 Создан клип по фразе «{phrase}»: {clipUrl}");
 
                 b.HasKey("Id");
 

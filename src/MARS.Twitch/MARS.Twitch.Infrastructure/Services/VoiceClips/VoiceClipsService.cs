@@ -12,6 +12,7 @@ namespace MARS.Twitch.Infrastructure.Services.VoiceClips;
 public class VoiceClipsService(
     IDbContextFactory<TwitchDbContext> dbContextFactory,
     ITwitchClipsApi clipsApi,
+    IVoiceClipNotificationSender notificationSender,
     TimeProvider timeProvider,
     IBusinessActivityLogger businessActivity,
     ILogger<VoiceClipsService> logger
@@ -19,8 +20,6 @@ public class VoiceClipsService(
 {
     private const int MaxErrorLength = 500;
     private const string CancelledCreateError = "Создание клипа отменено.";
-    private const string MissingClipIdError = "Twitch не вернул идентификатор клипа.";
-    private const string ClipTimeoutError = "Twitch не вернул клип за отведённое время.";
     private static readonly TimeSpan ClipCreationTimeout = TimeSpan.FromSeconds(
         VoiceClipConstants.ClipCreationTimeoutSeconds
     );
@@ -74,13 +73,128 @@ public class VoiceClipsService(
 
         await using var db = await dbContextFactory.CreateDbContextAsync(cancellationToken);
         var settings = await GetOrCreateSettingsAsync(db, cancellationToken);
+        var notifyTwitchChat = request.NotifyTwitchChat ?? settings.NotifyTwitchChat;
+        var notifyTelegram = request.NotifyTelegram ?? settings.NotifyTelegram;
+        var twitchTemplate =
+            request.TwitchNotificationTemplate ?? settings.TwitchNotificationTemplate;
+        var telegramTemplate =
+            request.TelegramNotificationTemplate ?? settings.TelegramNotificationTemplate;
+        var twitchTemplateError = VoiceClipNotificationTemplates.Validate(
+            twitchTemplate,
+            notifyTwitchChat,
+            "Twitch"
+        );
+        if (twitchTemplateError is not null)
+        {
+            return new VoiceClipSettingsUpdateResult { Error = twitchTemplateError };
+        }
+
+        var telegramTemplateError = VoiceClipNotificationTemplates.Validate(
+            telegramTemplate,
+            notifyTelegram,
+            "Telegram"
+        );
+        if (telegramTemplateError is not null)
+        {
+            return new VoiceClipSettingsUpdateResult { Error = telegramTemplateError };
+        }
+
         settings.Phrases = phrases;
         settings.Language = language;
         settings.CooldownSeconds = cooldownSeconds;
         settings.Sensitivity = sensitivity;
+        settings.NotifyTwitchChat = notifyTwitchChat;
+        settings.NotifyTelegram = notifyTelegram;
+        settings.TwitchNotificationTemplate = twitchTemplate;
+        settings.TelegramNotificationTemplate = telegramTemplate;
         await db.SaveChangesAsync(cancellationToken);
 
         return new VoiceClipSettingsUpdateResult { Settings = MapSettings(settings, Now()) };
+    }
+
+    public async Task<VoiceClipNotificationTestOutcome> SendTestNotificationAsync(
+        TestVoiceClipNotificationRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!request.NotifyTwitchChat && !request.NotifyTelegram)
+        {
+            return new VoiceClipNotificationTestOutcome
+            {
+                Error = "Включите хотя бы один канал уведомлений.",
+            };
+        }
+
+        var twitchTemplateError = VoiceClipNotificationTemplates.Validate(
+            request.TwitchNotificationTemplate,
+            request.NotifyTwitchChat,
+            "Twitch"
+        );
+        if (twitchTemplateError is not null)
+        {
+            return new VoiceClipNotificationTestOutcome { Error = twitchTemplateError };
+        }
+
+        var telegramTemplateError = VoiceClipNotificationTemplates.Validate(
+            request.TelegramNotificationTemplate,
+            request.NotifyTelegram,
+            "Telegram"
+        );
+        if (telegramTemplateError is not null)
+        {
+            return new VoiceClipNotificationTestOutcome { Error = telegramTemplateError };
+        }
+
+        var data = new VoiceClipNotificationData
+        {
+            Phrase = "Пример фразы",
+            ClipUrl = "https://clips.twitch.tv/ExampleClip",
+            EditUrl = "https://clips.twitch.tv/edit?clip=ExampleClip",
+            ClipId = "ExampleClip",
+            Source = VoiceClipConstants.SourceAuto,
+            CreatedAtUtc = Now(),
+        };
+        var results = new List<VoiceClipNotificationTestResult>();
+        if (request.NotifyTwitchChat)
+        {
+            var message = VoiceClipNotificationTemplates.Render(
+                request.TwitchNotificationTemplate!,
+                data,
+                htmlEncode: false
+            );
+            var result = await notificationSender.SendToTwitchChatAsync(message, cancellationToken);
+            results.Add(
+                new VoiceClipNotificationTestResult
+                {
+                    Channel = VoiceClipConstants.NotificationChannelTwitch,
+                    Success = result.Success,
+                    Message = result.Message,
+                }
+            );
+        }
+
+        if (request.NotifyTelegram)
+        {
+            var message = VoiceClipNotificationTemplates.Render(
+                request.TelegramNotificationTemplate!,
+                data,
+                htmlEncode: true
+            );
+            var result = await notificationSender.SendToTelegramAsync(message, cancellationToken);
+            results.Add(
+                new VoiceClipNotificationTestResult
+                {
+                    Channel = VoiceClipConstants.NotificationChannelTelegram,
+                    Success = result.Success,
+                    Message = result.Message,
+                }
+            );
+        }
+
+        return new VoiceClipNotificationTestOutcome
+        {
+            Response = new VoiceClipNotificationTestResponse { Results = results },
+        };
     }
 
     public async Task<VoiceClipTriggerOutcome> TriggerAsync(
@@ -156,7 +270,7 @@ public class VoiceClipsService(
             var created = await clipsApi.CreateClipAsync(title, cancellationToken);
             if (string.IsNullOrWhiteSpace(created.Id))
             {
-                throw new InvalidOperationException(MissingClipIdError);
+                throw new InvalidOperationException(VoiceClipConstants.MissingClipIdError);
             }
 
             entry.TwitchClipId = created.Id;
@@ -349,8 +463,8 @@ public class VoiceClipsService(
     {
         entry.Status = VoiceClipConstants.StatusFailed;
         entry.Error = string.IsNullOrWhiteSpace(entry.TwitchClipId)
-            ? MissingClipIdError
-            : ClipTimeoutError;
+            ? VoiceClipConstants.MissingClipIdError
+            : VoiceClipConstants.ClipTimeoutError;
     }
 
     private DateTime Now() => timeProvider.GetUtcNow().UtcDateTime;
@@ -475,6 +589,10 @@ public class VoiceClipsService(
                 settings.CooldownSeconds,
                 now
             ),
+            NotifyTwitchChat = settings.NotifyTwitchChat,
+            NotifyTelegram = settings.NotifyTelegram,
+            TwitchNotificationTemplate = settings.TwitchNotificationTemplate,
+            TelegramNotificationTemplate = settings.TelegramNotificationTemplate,
         };
     }
 

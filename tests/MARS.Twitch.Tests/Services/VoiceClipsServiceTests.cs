@@ -24,6 +24,7 @@ public class VoiceClipsServiceTests : IDisposable
         _service = new VoiceClipsService(
             _factory,
             _clips,
+            Mock.Of<IVoiceClipNotificationSender>(),
             _time,
             _activity.Object,
             NullLogger<VoiceClipsService>.Instance

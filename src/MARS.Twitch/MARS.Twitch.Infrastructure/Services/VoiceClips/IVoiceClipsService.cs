@@ -27,4 +27,9 @@ public interface IVoiceClipsService
         Guid id,
         CancellationToken cancellationToken
     );
+
+    Task<VoiceClipNotificationTestOutcome> SendTestNotificationAsync(
+        TestVoiceClipNotificationRequest request,
+        CancellationToken cancellationToken
+    );
 }
