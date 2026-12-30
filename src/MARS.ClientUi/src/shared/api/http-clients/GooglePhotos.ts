@@ -58,10 +58,10 @@ export class GooglePhotos<
    * @tags GooglePhotos
    * @name GooglePhotosStatusList
    * @request GET:/api/GooglePhotos/status
-   * @response `200` `OperationResult<any>` OK
+   * @response `200` `OperationResult` OK
    */
   googlePhotosStatusList = (params: RequestParams = {}) =>
-    this.request<OperationResult<any>, any>({
+    this.request<OperationResult, any>({
       path: `/api/GooglePhotos/status`,
       method: "GET",
       format: "json",

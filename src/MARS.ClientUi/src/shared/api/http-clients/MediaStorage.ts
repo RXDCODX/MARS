@@ -12,9 +12,17 @@
 
 import type {
   BulkMoveRequest,
+  BulkOperationResultDto,
   BulkRestoreRequest,
   BulkStorageRequest,
+  GitStatusResult,
+  IndexResultDto,
   MediaGitSyncRequest,
+  MediaGitSyncResultDto,
+  MediaStorageBrowseResult,
+  MediaStorageEntryDto,
+  MediaStorageSearchResultDto,
+  MediaStorageTextPreviewDto,
   OperationResult,
   ProblemDetails,
 } from "../types/data-contracts";

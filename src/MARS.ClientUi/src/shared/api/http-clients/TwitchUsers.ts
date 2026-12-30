@@ -13,6 +13,7 @@
 import type {
   CreateTwitchUserRequest,
   OperationResult,
+  TwitchUserDto,
   UpdateTwitchUserRequest,
 } from "../types/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
@@ -74,6 +75,36 @@ export class TwitchUsers<
    * No description
    *
    * @tags TwitchUsers
+   * @name TwitchUsersByLoginFullDetail
+   * @request GET:/api/TwitchUsers/by-login-full/{login}
+   * @response `200` `OperationResult<TwitchUserDto>` OK
+   */
+  twitchUsersByLoginFullDetail = (login: string, params: RequestParams = {}) =>
+    this.request<OperationResult<TwitchUserDto>, any>({
+      path: `/api/TwitchUsers/by-login-full/${login}`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags TwitchUsers
+   * @name TwitchUsersStreamerList
+   * @request GET:/api/TwitchUsers/streamer
+   * @response `200` `OperationResult<TwitchUserDto>` OK
+   */
+  twitchUsersStreamerList = (params: RequestParams = {}) =>
+    this.request<OperationResult<TwitchUserDto>, any>({
+      path: `/api/TwitchUsers/streamer`,
+      method: "GET",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags TwitchUsers
    * @name TwitchUsersDetail
    * @request GET:/api/TwitchUsers/{id}
    * @response `200` `OperationResult<TwitchUserDto>` OK
@@ -118,13 +149,6 @@ export class TwitchUsers<
     this.request<OperationResult, any>({
       path: `/api/TwitchUsers/${id}`,
       method: "DELETE",
-      format: "json",
-      ...params,
-    });
-  twitchUsersStreamerList = (params: RequestParams = {}) =>
-    this.request<OperationResult<TwitchUserDto>, any>({
-      path: `/api/TwitchUsers/streamer`,
-      method: "GET",
       format: "json",
       ...params,
     });

@@ -10,7 +10,13 @@
  * ---------------------------------------------------------------
  */
 
-import type { OperationResult, Platform } from "../types/data-contracts";
+import type {
+  BaseCommand,
+  CommandParameterInfo,
+  CommandResult,
+  OperationResult,
+  Platform,
+} from "../types/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
 
 export class Commands<

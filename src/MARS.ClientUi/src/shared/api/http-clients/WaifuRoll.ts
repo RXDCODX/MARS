@@ -12,9 +12,12 @@
 
 import type {
   CreateWaifuRequest,
+  HusbandDto,
   OperationResult,
   UpdateHusbandRequest,
   UpdateWaifuRequest,
+  WaifuDto,
+  WaifuRollAudioDto,
 } from "../types/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
 
@@ -179,13 +182,13 @@ export class WaifuRoll<
    * @tags WaifuRoll
    * @name WaifuRollHusbandsUnmergeCreate
    * @request POST:/api/WaifuRoll/husbands/{twitchId}/unmerge
-   * @response `200` `OperationResult<any>` OK
+   * @response `200` `OperationResult` OK
    */
   waifuRollHusbandsUnmergeCreate = (
     twitchId: string,
     params: RequestParams = {}
   ) =>
-    this.request<OperationResult<any>, any>({
+    this.request<OperationResult, any>({
       path: `/api/WaifuRoll/husbands/${twitchId}/unmerge`,
       method: "POST",
       format: "json",
