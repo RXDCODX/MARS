@@ -119,6 +119,7 @@
 | [Twitch Chat: живость подключения и диагностика](services/twitch-chat-reliability.md) | PING-watchdog, активная проверка, принудительное восстановление, каналы, диагностика в API и на WelcomePage |
 | [Оверлей предсказаний Twitch](services/twitch-predictions-overlay.md) | Оверлей предсказаний Channel Points для OBS: поток EventSub → Alerts → хаб, снимок, состояния, звуки и проверка |
 | [Голосовые клипы Twitch](services/voice-clips.md) | Локальное распознавание речи и фразы, API настроек/кулдауна/истории, создание нативного клипа Twitch и ассеты tinyasr |
+| [Голосовая активация медиа-алертов](services/media-voice-activation.md) | Распознанная речь из OBS-оверлея через RabbitMQ, показ медиа-алертов по триггерным словам, окно слов, кулдауны, пауза, настройки и подстановки стримера |
 | [Управляемые cookies YouTube и Яндекс.Музыки](services/youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и userscript |
 | [YouTube: yt-dlp, JS-рантайм и cookies](services/youtube-yt-dlp.md) | JS-рантайм Deno и EJS, плагин Яндекс.Музыки, cookies, SoundCloud и Яндекс.Музыка по URL, диагностика статуса и повтор при 403 |
 
