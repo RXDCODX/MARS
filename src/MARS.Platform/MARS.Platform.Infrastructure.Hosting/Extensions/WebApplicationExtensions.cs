@@ -1,5 +1,6 @@
 using MARS.Platform.Infrastructure.Development;
 using MARS.Platform.Infrastructure.Hosting.Middleware;
+using MARS.Platform.Infrastructure.Hosting.Swagger;
 using MARS.Platform.Infrastructure.Observability.Telemetry;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.Web.AspNetCore.Authentication;
@@ -28,6 +29,21 @@ public static class WebApplicationExtensions
         /// </param>
         public WebApplication UseMarsDefaults(bool includeSwagger = true)
         {
+            // Офлайн-экспорт OpenAPI до запуска инфраструктуры и миграций.
+            var exportExitCode = SwaggerSchemaExporter
+                .TryRunAsync(
+                    Environment.GetCommandLineArgs()[1..],
+                    app.Services,
+                    Console.Out,
+                    Console.Error
+                )
+                .GetAwaiter()
+                .GetResult();
+            if (exportExitCode is int exitCode)
+            {
+                Environment.Exit(exitCode);
+            }
+
             // Поднять недостающую инфраструктуру стенда — до применения миграций, и
             // это требование, а не удобство: `UseMarsDefaults` в каждом Program.cs
             // стоит перед `RunMarsSchemaMigrationsAsync`, и без этого шага F5 на
