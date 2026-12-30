@@ -20,6 +20,7 @@ export type { LinkRuleSaveRequest } from "./manual";
 export type { MediaDto } from "./manual";
 export type { MediaInfo } from "./manual";
 export type { MikuTrackDto } from "./manual";
+export type { VoiceActivationSettingsDto } from "./manual";
 
 // Импорты HTTP клиентов
 export { AutoMessages } from "./http-clients/AutoMessages";
@@ -51,6 +52,7 @@ export { ServerStats } from "./http-clients/ServerStats";
 export { Shikimori } from "./http-clients/Shikimori";
 export { ShikimoriRateLimiter } from "./http-clients/ShikimoriRateLimiter";
 export { SoundRequest } from "./http-clients/SoundRequest";
+export { SpeechCommits } from "./http-clients/SpeechCommits";
 export { StreamArchive } from "./http-clients/StreamArchive";
 export { Telegram } from "./http-clients/Telegram";
 export { TelegramAlert } from "./http-clients/TelegramAlert";
@@ -63,6 +65,7 @@ export { TwitchConsole } from "./http-clients/TwitchConsole";
 export { TwitchPredictions } from "./http-clients/TwitchPredictions";
 export { TwitchRewards } from "./http-clients/TwitchRewards";
 export { TwitchUsers } from "./http-clients/TwitchUsers";
+export { VoiceActivation } from "./http-clients/VoiceActivation";
 export { VoiceClips } from "./http-clients/VoiceClips";
 export { WTelegram } from "./http-clients/WTelegram";
 export { WaifuRoll } from "./http-clients/WaifuRoll";
