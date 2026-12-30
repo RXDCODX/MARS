@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 
-import type { YouTubeSearchResult } from "@/shared/api";
+import type { YouTubeSearchResultDto as YouTubeSearchResult } from "@/shared/api";
 import { SoundRequest } from "@/shared/api";
 import { defaultApiConfig } from "@/shared/api/api-config";
 import { useToastModal } from "@/shared/utils/ToastModal";

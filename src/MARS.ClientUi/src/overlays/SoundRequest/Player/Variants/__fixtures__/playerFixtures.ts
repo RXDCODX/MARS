@@ -144,6 +144,7 @@ const buildTrack = (index: number): BaseTrackInfo => {
     artworkUrl: artwork[index % artwork.length],
     videoId: blueprint.videoId,
     lastTimePlays: new Date(BASE_TIMESTAMP).toISOString(),
+    cacheStatus: "none",
     isDeleted: false,
     createdAt: new Date(BASE_TIMESTAMP).toISOString(),
     updatedAt: new Date(BASE_TIMESTAMP).toISOString(),
@@ -159,6 +160,7 @@ const buildQueueItem = (index: number, requestedAtOffsetMinutes: number) => {
     track,
     queueOrder: index,
     requestedByTwitchId: REQUESTERS[index % REQUESTERS.length],
+    requestedByDisplayName: REQUESTERS[index % REQUESTERS.length],
     requestedAt: new Date(
       BASE_TIMESTAMP + requestedAtOffsetMinutes * 60_000
     ).toISOString(),
@@ -180,6 +182,7 @@ export const currentQueueItemFixture: QueueItem = {
   ...buildQueueItem(0, 0),
   id: "queue-current",
   requestedByTwitchId: "miku_enjoyer",
+  requestedByDisplayName: "miku_enjoyer",
   queueOrder: 0,
 };
 

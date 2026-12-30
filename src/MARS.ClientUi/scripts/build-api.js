@@ -555,7 +555,12 @@ async function generateHttpClients(swaggerApiJsonPath) {
 
     // Файл типов обрабатывается отдельно: он должен остаться под
     // каноническим именем data-contracts.ts для последующего переноса.
-    if (file === "types.ts" || file === "data-contracts.ts") {
+    // Ручные файлы в каталоге клиентов генератор не переписывает.
+    if (
+      file === "types.ts" ||
+      file === "data-contracts.ts" ||
+      PRESERVED_FILES.has(`http-clients/${file}`)
+    ) {
       return;
     }
 
