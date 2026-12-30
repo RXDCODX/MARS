@@ -329,11 +329,11 @@ export const OVERLAY_TEMPLATES: OverlayTemplate[] = [
     description: "Луч Мику Мику (список пользователей).",
     overlayRoutes: ["/mikumikubeam"],
     buildPayload: () => ({
-      usersJson: [sampleTwitchUser(), sampleTwitchUser()].map(u => ({
+      users: [sampleTwitchUser(), sampleTwitchUser()].map(u => ({
         twitchId: u.twitchId,
         displayName: u.displayName,
         profileImageUrl: u.profileImageUrl,
-        color: u.chatColor,
+        chatColor: u.chatColor,
       })),
     }),
   },

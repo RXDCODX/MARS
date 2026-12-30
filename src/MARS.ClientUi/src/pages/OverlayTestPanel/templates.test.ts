@@ -1,5 +1,6 @@
 ﻿import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { normalizeBeamUsers } from "@/shared/api/realtime/beamUsers";
 import { OVERLAY_EVENT_NAMES } from "@/shared/api/realtime/overlayEvents";
 
 import { OVERLAY_TEMPLATES, TEMPLATE_BY_EVENT } from "./templates";
@@ -76,11 +77,7 @@ describe("OverlayTestPanel templates", () => {
   });
 
   it("parameterless events return null payload", () => {
-    for (const name of [
-      "Credits",
-      "MichaelJackson",
-      "PhonkEdit",
-    ] as const) {
+    for (const name of ["Credits", "MichaelJackson", "PhonkEdit"] as const) {
       const t = TEMPLATE_BY_EVENT.get(name);
       expect(t).toBeTruthy();
       expect(t!.buildPayload()).toBeNull();
@@ -88,8 +85,9 @@ describe("OverlayTestPanel templates", () => {
   });
 
   it("снимок метаданных и payload каждого шаблона", () => {
-    expect(OVERLAY_TEMPLATES.map(template => normalize(template)))
-      .toMatchSnapshot();
+    expect(
+      OVERLAY_TEMPLATES.map(template => normalize(template))
+    ).toMatchSnapshot();
   });
 
   it("снимок свежего импорта модуля (static mutants)", async () => {
@@ -160,12 +158,32 @@ describe("OverlayTestPanel templates", () => {
     expect(payload.refundedRedemptions).toBe(3);
   });
 
-  it("uid: fallback на Math.random, когда randomUUID недоступен", () => {
-    vi.spyOn(globalThis.crypto, "randomUUID").mockReturnValue(undefined as never);
+  it("MikuMikuBeam: payload шаблона проходит normalizeBeamUsers", () => {
+    const payload = TEMPLATE_BY_EVENT.get("MikuMikuBeam")?.buildPayload() as {
+      users?: unknown;
+      usersJson?: unknown;
+    };
 
-    expect(alertMediaId()).toBe(
-      `id-${FIXED_RANDOM.toString(16).slice(2)}`
+    expect(payload.usersJson).toBeUndefined();
+    expect(Array.isArray(payload.users)).toBe(true);
+
+    const users = normalizeBeamUsers(payload.users);
+    expect(users.length).toBeGreaterThan(0);
+    for (const user of users) {
+      expect(user.twitchId.length).toBeGreaterThan(0);
+      // normalizeBeamUser подставляет #FFFFFF, если цвет не пришёл:
+      // старый шаблон с полем color давал бы именно белый.
+      expect(user.chatColor).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(user.chatColor).not.toBe("#FFFFFF");
+    }
+  });
+
+  it("uid: fallback на Math.random, когда randomUUID недоступен", () => {
+    vi.spyOn(globalThis.crypto, "randomUUID").mockReturnValue(
+      undefined as never
     );
+
+    expect(alertMediaId()).toBe(`id-${FIXED_RANDOM.toString(16).slice(2)}`);
   });
 
   it("uid: пустой randomUUID не подменяется fallback-ом", () => {
@@ -177,9 +195,7 @@ describe("OverlayTestPanel templates", () => {
   it("uid: fallback, когда crypto недоступен", () => {
     vi.stubGlobal("crypto", undefined);
 
-    expect(alertMediaId()).toBe(
-      `id-${FIXED_RANDOM.toString(16).slice(2)}`
-    );
+    expect(alertMediaId()).toBe(`id-${FIXED_RANDOM.toString(16).slice(2)}`);
   });
 
   it("не предупреждает, когда все события манифеста покрыты", async () => {
@@ -201,10 +217,9 @@ describe("OverlayTestPanel templates", () => {
     try {
       await import("./templates");
 
-      expect(warn).toHaveBeenCalledWith(
-        "Overlay templates missing events:",
-        ["NotCoveredEvent"]
-      );
+      expect(warn).toHaveBeenCalledWith("Overlay templates missing events:", [
+        "NotCoveredEvent",
+      ]);
     } finally {
       vi.doUnmock("@/shared/api/realtime/overlayEvents");
       vi.resetModules();

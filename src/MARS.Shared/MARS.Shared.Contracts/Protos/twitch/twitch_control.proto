@@ -21,6 +21,8 @@ service TwitchControlService {
   rpc GetConnectionState (google.protobuf.Empty) returns (TwitchConnectionState);
   rpc GetStreamTitle (google.protobuf.Empty) returns (StreamTitleResponse);
   rpc ChangeStreamTitle (ChangeStreamTitleRequest) returns (BoolResult);
+  rpc GetStreamGame (google.protobuf.Empty) returns (StreamGameResponse);
+  rpc ChangeStreamGame (ChangeStreamGameRequest) returns (ChangeStreamGameResult);
   rpc AddBlacklistedUser (BlacklistUserRequest) returns (TwitchUser);
   rpc RemoveBlacklistedUser (BlacklistUserRequest) returns (BoolResult);
   rpc Reconnect (google.protobuf.Empty) returns (BoolResult);
@@ -96,6 +98,21 @@ message BlacklistUserRequest {
 
 message StreamTitleResponse {
   string title = 1;
+}
+
+message StreamGameResponse {
+  string game_name = 1;
+}
+
+message ChangeStreamGameRequest {
+  string game_name = 1;
+}
+
+message ChangeStreamGameResult {
+  bool success = 1;
+  string game_name = 2;
+  repeated string candidates = 3;
+  bool failed = 4;
 }
 
 message HelloVideoRequest {

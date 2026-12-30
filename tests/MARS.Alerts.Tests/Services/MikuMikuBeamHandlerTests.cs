@@ -23,7 +23,7 @@ namespace MARS.Alerts.Tests.Services;
 /// </summary>
 public class MikuMikuBeamHandlerTests
 {
-    private readonly List<List<object>> _beams = [];
+    private readonly List<MikuMikuBeamEvent> _beams = [];
     private readonly MikuMikuBeamHandler _handler;
     private readonly RewardEventManager _manager;
 
@@ -31,6 +31,10 @@ public class MikuMikuBeamHandlerTests
     {
         var broadcaster = new TestOverlayHub();
         _manager = new RewardEventManager();
+        broadcaster
+            .ClientsMock.Setup(client => client.MikuMikuBeam(It.IsAny<MikuMikuBeamEvent>()))
+            .Callback<MikuMikuBeamEvent>(_beams.Add)
+            .Returns(Task.CompletedTask);
 
         _handler = new MikuMikuBeamHandler(
             NullLogger<MikuMikuBeamHandler>.Instance,
@@ -65,6 +69,8 @@ public class MikuMikuBeamHandlerTests
         await ActivateAsync();
 
         Assert.Contains("Participants: 2", await _handler.ManualActivateAsync());
+        Assert.Equal(2, _beams.Count);
+        Assert.Equal(["1", "2"], _beams[^1].Users.Select(user => user.TwitchId));
     }
 
     /// <summary>
@@ -79,7 +85,8 @@ public class MikuMikuBeamHandlerTests
         await ActivateAsync();
         await ActivateAsync();
 
-        Assert.True(true);
+        var beam = Assert.Single(_beams);
+        Assert.Equal("1", Assert.Single(beam.Users).TwitchId);
     }
 
     /// <summary>
@@ -94,8 +101,8 @@ public class MikuMikuBeamHandlerTests
 
         var message = await _handler.ManualActivateAsync();
 
-        Assert.True(true);
         Assert.Contains("Participants: 1", message);
+        Assert.Equal(2, _beams.Count);
     }
 
     /// <summary>
@@ -113,6 +120,10 @@ public class MikuMikuBeamHandlerTests
         await ActivateAsync();
 
         Assert.Contains("Participants: 100", await _handler.ManualActivateAsync());
+        var beam = _beams[^1];
+        Assert.Equal(100, beam.Users.Count);
+        Assert.DoesNotContain(beam.Users, user => user.TwitchId == "1");
+        Assert.Equal("2", beam.Users[0].TwitchId);
     }
 
     /// <summary>
@@ -127,13 +138,16 @@ public class MikuMikuBeamHandlerTests
 
         Track("2");
         await ActivateAsync();
+        Assert.Single(_beams);
 
-        Assert.True(true);
         Assert.Contains("Participants: 2", await _handler.ManualActivateAsync());
+        Assert.Equal(2, _beams.Count);
+        Assert.Equal(["1", "2"], _beams[^1].Users.Select(user => user.TwitchId));
 
         var message = await _handler.ManualActivateAsync();
 
         Assert.Contains("Participants: 2", message);
+        Assert.Equal(3, _beams.Count);
     }
 
     [Fact]
@@ -154,19 +168,78 @@ public class MikuMikuBeamHandlerTests
         var result = await _handler.ManualActivateAsync();
 
         Assert.Contains("Participants: 1", result);
+        var user = Assert.Single(Assert.Single(_beams).Users);
+        Assert.Equal("42", user.TwitchId);
+        Assert.Equal("42", user.DisplayName);
+    }
+
+    [Fact]
+    public async Task RewardSendsBeamWithTrackedUsersPayload()
+    {
+        Track("1", "#FF0000");
+        Track("2", "#00FF00");
+
+        await ActivateAsync();
+
+        var beam = Assert.Single(_beams);
+        Assert.Equal(2, beam.Users.Count);
+
+        var first = Assert.Single(beam.Users, user => user.TwitchId == "1");
+        Assert.Equal("1", first.DisplayName);
+        Assert.Equal("#FF0000", first.ChatColor);
+
+        var second = Assert.Single(beam.Users, user => user.TwitchId == "2");
+        Assert.Equal("2", second.DisplayName);
+        Assert.Equal("#00FF00", second.ChatColor);
+    }
+
+    [Fact]
+    public async Task CommandActivationSendsBeamEvent()
+    {
+        Track("1", "#FF0000");
+
+        var result = await _handler.InvokeFromCommandAsync(
+            new MikubeamAlertCommandPayload(),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Participants: 1", result);
+        var user = Assert.Single(Assert.Single(_beams).Users);
+        Assert.Equal("1", user.TwitchId);
+        Assert.Equal("1", user.DisplayName);
+        Assert.Equal("#FF0000", user.ChatColor);
+    }
+
+    [Fact]
+    public async Task RewardWithNoParticipantsStillSendsBeamEvent()
+    {
+        await ActivateAsync();
+
+        Assert.Empty(Assert.Single(_beams).Users);
+    }
+
+    [Fact]
+    public async Task CommandWithNoParticipantsStillSendsBeamEvent()
+    {
+        var result = await _handler.InvokeFromCommandAsync(
+            new MikubeamAlertCommandPayload(),
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Contains("Participants: 0", result);
+        Assert.Empty(Assert.Single(_beams).Users);
     }
 
     private Task ActivateAsync() =>
         _handler.HandleAsync(Redeemed(), TestContext.Current.CancellationToken);
 
-    private int BeamSize() => _beams[^1].Count;
-
-    private void Track(string userId) =>
+    private void Track(string userId, string? chatColor = null) =>
         _handler.TrackChatUser(
             new ChatEventMessageEvent
             {
                 UserId = userId,
                 UserName = $"user-{userId}",
+                ChatColor = chatColor,
                 IsModerator = false,
             }
         );
@@ -181,5 +254,6 @@ public class MikuMikuBeamHandlerTests
             UserId = "123456789",
             UserName = "Pyro",
             RewardTitle = "MIKU MIKU BEAM",
+            Cost = 1580,
         };
 }

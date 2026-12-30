@@ -82,11 +82,25 @@ describe("MikuMikuBeamComponent", () => {
     expect(captured.invoke).toHaveBeenCalledWith("UnmuteSessions");
   });
 
-  it("вне окна тикеров строки скрыты, пустой список игнорируется", () => {
+  it("пустой список участников запускает видео и MuteAll, тикеры не показывает", () => {
     const { container } = render(<MikuMikuBeamComponent />);
     act(() => captured.handler?.({ users: [] }));
-    expect(container.querySelector("video")).toBeNull();
 
+    const video = container.querySelector("video") as HTMLVideoElement;
+    expect(video).toBeTruthy();
+    expect(captured.invoke).toHaveBeenCalledWith("MuteAll");
+
+    Object.defineProperty(video, "currentTime", {
+      value: 12,
+      configurable: true,
+    });
+    fireEvent.timeUpdate(video);
+    expect(container.querySelectorAll('[class*="ticker"]').length).toBe(0);
+    expect(container.querySelectorAll('[class*="userItem"]').length).toBe(0);
+  });
+
+  it("вне окна тикеров строки скрыты", () => {
+    const { container } = render(<MikuMikuBeamComponent />);
     act(() => captured.handler?.({ users: [{ twitchId: "42" }] }));
     const video = container.querySelector("video") as HTMLVideoElement;
     Object.defineProperty(video, "currentTime", {
@@ -95,6 +109,7 @@ describe("MikuMikuBeamComponent", () => {
     });
     fireEvent.timeUpdate(video);
     expect(screen.queryByText("42")).toBeNull();
+    expect(container.querySelectorAll('[class*="ticker"]').length).toBe(0);
   });
 
   it("предзагрузка аватарок: load-ветка с profileImageUrl", async () => {

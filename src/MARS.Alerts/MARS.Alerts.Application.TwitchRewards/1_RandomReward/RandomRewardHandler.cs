@@ -29,6 +29,7 @@ public sealed class RandomRewardHandler(
 ) : RewardHandlerBase
 {
     private const int RecentCostsLimit = 7;
+    private const int MaxRandomRewardCost = 10000;
     private static readonly TimeSpan Cooldown = TimeSpan.FromSeconds(60);
 
     private readonly ConcurrentDictionary<string, DateTimeOffset> _userCooldowns = new(
@@ -80,7 +81,11 @@ public sealed class RandomRewardHandler(
 
         var handlers = serviceProvider.GetServices<IRewardAlertHandler>().ToList();
         var namesByCost = handlers
-            .Where(h => h.RewardCost > 0 && h.RewardCost != RewardCost)
+            .Where(h =>
+                h.RewardCost > 0
+                && h.RewardCost != RewardCost
+                && h.RewardCost <= MaxRandomRewardCost
+            )
             .GroupBy(h => h.RewardCost)
             .ToDictionary(g => g.Key, g => g.First().AlertDisplayName);
 

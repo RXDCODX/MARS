@@ -60,7 +60,7 @@ const MikuMikuBeamComponent = () => {
       // Предзагружаем аватарки
       preloadImages(users);
 
-      // Вызываем MuteAll с пустым массивом
+      // Глушим сессии; участники нужны только бегущим строкам
       try {
         invoke("MuteAll");
         console.log("[MikuMikuBeam] MuteAll вызван");
@@ -119,14 +119,12 @@ const MikuMikuBeamComponent = () => {
   useOverlayEvent("MikuMikuBeam", payload => {
     // Сервер шлёт `MikuMikuBeamEvent { Users }` — на проводе `{ users: [...] }`,
     // где каждый элемент — `TwitchUser`. Раньше код ждал `usersJson`.
+    // Луч запускается всегда, даже без участников: список нужен только для
+    // бегущих строк, при пустом списке они просто не показываются.
     const branch = readBranch(payload);
     const users = normalizeBeamUsers(
       Array.isArray(branch?.users) ? branch.users : []
     );
-
-    if (users.length === 0) {
-      return;
-    }
 
     handleMikuBeamActivation(users);
   });

@@ -1703,19 +1703,24 @@
         "additionalProperties": false
       },
       "MikuMikuBeamEvent": {
+        "required": ["users"],
         "type": "object",
         "properties": {
-          "usersJson": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "users": {
             "type": "array",
             "items": {
-              "type": "array",
-              "items": {
-                "type": "integer",
-                "format": "int32"
-              }
-            },
-            "nullable": true,
-            "readOnly": true
+              "$ref": "#/components/schemas/TwitchUserDto"
+            }
           }
         },
         "additionalProperties": false
@@ -1882,6 +1887,73 @@
           },
           "text": {
             "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "TwitchUserDto": {
+        "required": [
+          "displayName",
+          "isBroadcaster",
+          "isInBlockList",
+          "isModerator",
+          "isSimpleUser",
+          "isVip",
+          "twitchId",
+          "userLogin"
+        ],
+        "type": "object",
+        "properties": {
+          "twitchId": {
+            "type": "string"
+          },
+          "userLogin": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "profileImageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "chatColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "isModerator": {
+            "type": "boolean"
+          },
+          "isVip": {
+            "type": "boolean"
+          },
+          "isBroadcaster": {
+            "type": "boolean"
+          },
+          "isSimpleUser": {
+            "type": "boolean"
+          },
+          "aliasNickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "isInBlockList": {
+            "type": "boolean"
+          },
+          "followedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastUpdated": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
             "nullable": true
           }
         },

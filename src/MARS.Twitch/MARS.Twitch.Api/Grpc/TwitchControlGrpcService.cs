@@ -18,6 +18,7 @@ using MARS.Twitch.Infrastructure.Services.MiniGamesStats;
 using MARS.Twitch.Infrastructure.Services.PuntoSwitcher;
 using MARS.Twitch.Infrastructure.Services.Rewards;
 using MARS.Twitch.Infrastructure.Services.StreamManagement;
+using MARS.Twitch.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Api.Helix.Models.Moderation.BanUser;
@@ -699,6 +700,41 @@ public sealed class TwitchControlGrpcService(
             ? false
             : await streamManagementService.ChangeStreamTitleAsync(title);
         return new ProtoTwitch.BoolResult { Success = success };
+    }
+
+    public override async Task<ProtoTwitch.StreamGameResponse> GetStreamGame(
+        Empty request,
+        ServerCallContext context
+    )
+    {
+        var gameName = streamManagementService is null
+            ? null
+            : await streamManagementService.GetCurrentGameNameAsync();
+        return new ProtoTwitch.StreamGameResponse { GameName = gameName ?? string.Empty };
+    }
+
+    public override async Task<ProtoTwitch.ChangeStreamGameResult> ChangeStreamGame(
+        ProtoTwitch.ChangeStreamGameRequest request,
+        ServerCallContext context
+    )
+    {
+        var gameName = (request?.GameName ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(gameName))
+        {
+            return new ProtoTwitch.ChangeStreamGameResult { Failed = true };
+        }
+
+        var result = streamManagementService is null
+            ? StreamGameChangeResult.Failed()
+            : await streamManagementService.ChangeStreamGameAsync(gameName);
+        var response = new ProtoTwitch.ChangeStreamGameResult
+        {
+            Success = result.Success,
+            GameName = result.GameName ?? string.Empty,
+            Failed = result.IsFailure,
+        };
+        response.Candidates.AddRange(result.Candidates);
+        return response;
     }
 
     public override async Task<ProtoTwitch.TwitchUser> AddBlacklistedUser(
