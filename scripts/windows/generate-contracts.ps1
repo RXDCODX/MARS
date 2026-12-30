@@ -1,24 +1,23 @@
 <#
 .SYNOPSIS
-    Генерирует офлайн-снимки контрактов MARS.Alerts (OpenAPI REST + SignalR hubs)
-    для фронтенда MARS.ClientUi.
+    Генерирует офлайн-снимки контрактов всех сервисов MARS для MARS.ClientUi.
 
 .DESCRIPTION
-    Запускает MARS.Alerts.Api.Specs: собирает приложение Alerts в памяти, берёт
-    документы ISwaggerProvider ("v1" и "hubs") и пишет их в каталог api
-    фронтенда (по умолчанию src/MARS.ClientUi/api). Сервисы поднимать не надо —
-    генерация офлайн. Результат коммитится и сверяется гейтом check-contracts.
+    Через общий Node-харнесс (src/MARS.ClientUi/scripts/contracts.js)
+    экспортирует OpenAPI всех сервисов флагом --generate-api, сливает
+    swagger_api.json/swagger_hubs.json, обновляет снимки Alerts и
+    перегенерирует src/shared/api. Сервисы, БД и сеть не нужны.
 
 .PARAMETER Output
-    Каталог для снимков. По умолчанию src/MARS.ClientUi/api.
+    Каталог для api-снимков. По умолчанию src/MARS.ClientUi/api.
 
 .EXAMPLE
     .\scripts\windows\generate-contracts.ps1
-    Пересобрать снимки контрактов Alerts.
+    Пересобрать все контракты и клиентов MARS.ClientUi.
 
 .EXAMPLE
     .\scripts\windows\generate-contracts.ps1 -Output C:\tmp\contracts
-    Сгенерировать в произвольный каталог.
+    Записать api-снимки в произвольный каталог.
 #>
 [CmdletBinding()]
 param(
@@ -40,29 +39,22 @@ if ([string]::IsNullOrWhiteSpace($Output)) {
     $Output = Join-Path $script:MarsRoot "src\MARS.ClientUi\api"
 }
 
-$specsProject = Join-Path $script:MarsRoot "src\MARS.Alerts\MARS.Alerts.Api.Specs\MARS.Alerts.Api.Specs.csproj"
+Assert-MarsCommand -Name "node" -Hint "Нужен Node.js для MARS.ClientUi."
+Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK, указанный в global.json."
 
-Write-Step "Генерация контрактов MARS.Alerts"
+$contractsScript = Join-Path $script:MarsRoot "src\MARS.ClientUi\scripts\contracts.js"
 
-$arguments = @(
-    "run",
-    "--project", $specsProject,
-    "--configuration", "Release",
-    "--",
-    "--output", $Output
+Write-Step "Генерация контрактов MARS (все сервисы)"
+
+$exit = Invoke-MarsTool -FilePath "node" -Arguments @(
+    $contractsScript,
+    "generate",
+    "--output",
+    $Output
 )
 
-$previousErrorActionPreference = $ErrorActionPreference
-$ErrorActionPreference = "Continue"
-
-& dotnet @arguments
-
-$dotnetExitCode = $LASTEXITCODE
-
-$ErrorActionPreference = $previousErrorActionPreference
-
-if ($dotnetExitCode -ne 0) {
-    throw "dotnet run завершился с кодом $dotnetExitCode"
+if ($exit -ne 0) {
+    throw "Генерация контрактов завершилась с кодом $exit"
 }
 
-Write-Success "Снимки контрактов обновлены в $Output"
+Write-Success "Контракты MARS обновлены в $Output"

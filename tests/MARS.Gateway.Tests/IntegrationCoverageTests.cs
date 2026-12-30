@@ -75,7 +75,6 @@ public sealed class IntegrationCoverageTests
                 || program.Contains(
                     $"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}"
                 )
-                || program.Contains(".Api.Specs", StringComparison.Ordinal)
                 || program.Contains(
                     $"{Path.DirectorySeparatorChar}ClientUi{Path.DirectorySeparatorChar}",
                     StringComparison.Ordinal

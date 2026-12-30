@@ -1,4 +1,4 @@
-import { exec } from "child_process";
+import { execSync } from "child_process";
 import fs from "fs";
 import { resolve } from "path";
 import process from "process";
@@ -81,8 +81,24 @@ function getSignalRHubsFromSwagger(swaggerSource) {
 let CONTROLLERS = [];
 let SIGNALR_HUBS = [];
 
+function getCliOption(name) {
+  const index = process.argv.indexOf(name);
+  return index >= 0 && index + 1 < process.argv.length
+    ? process.argv[index + 1]
+    : undefined;
+}
+
 // Новая структура папок: все типы хранятся в одной папке types
-const OUTPUT_DIR_ROOT = resolve(process.cwd(), "./src/shared/api/");
+const API_DIR = resolve(
+  process.cwd(),
+  getCliOption("--api") || process.env.MARS_API_DIR || "./api"
+);
+const OUTPUT_DIR_ROOT = resolve(
+  process.cwd(),
+  getCliOption("--output") ||
+    process.env.MARS_API_OUTPUT_DIR ||
+    "./src/shared/api/"
+);
 const OUTPUT_DIR_TYPES = resolve(OUTPUT_DIR_ROOT, "./types/"); // Все общие типы: data-contracts.ts и signalr-types.ts
 const OUTPUT_DIR_HTTP_CLIENTS = resolve(OUTPUT_DIR_ROOT, "./http-clients/"); // HTTP клиенты
 const OUTPUT_DIR_SIGNALR_CLIENTS = resolve(
@@ -90,24 +106,59 @@ const OUTPUT_DIR_SIGNALR_CLIENTS = resolve(
   "./signalr-clients/"
 ); // SignalR клиенты
 
+// Файлы в генерируемых каталогах, которые поддерживаются вручную:
+// описание каталогов и тест клиентов. Генератор их не создаёт и не удаляет.
+const PRESERVED_FILES = new Set([
+  "types/README.md",
+  "http-clients/README.md",
+  "http-clients/httpClients.test.ts",
+]);
+
+function cleanGeneratedDirectory(directory) {
+  if (!fs.existsSync(directory)) {
+    return;
+  }
+
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = resolve(directory, entry.name);
+
+    if (entry.isDirectory()) {
+      cleanGeneratedDirectory(fullPath);
+      if (fs.readdirSync(fullPath).length === 0) {
+        fs.rmSync(fullPath, { recursive: true, force: true });
+      }
+      continue;
+    }
+
+    const relativePath = fullPath
+      .slice(OUTPUT_DIR_ROOT.length + 1)
+      .replace(/\\/g, "/");
+    if (!PRESERVED_FILES.has(relativePath)) {
+      fs.unlinkSync(fullPath);
+    }
+  }
+}
+
 // Функция для очистки папки API
 function cleanApiDirectory() {
   console.log("🧹 Очищаем только сгенерированные файлы API...");
 
   // Не удаляем всю shared/api: рядом с генерацией лежат поддерживаемые вручную
-  // тесты и исходники шаблонов. Генерируемые каталоги можно пересоздавать.
+  // тесты и исходники шаблонов. Чистим только генерируемые файлы.
   const generatedDirectories = [
     OUTPUT_DIR_TYPES,
     OUTPUT_DIR_HTTP_CLIENTS,
     OUTPUT_DIR_SIGNALR_CLIENTS,
-    resolve(OUTPUT_DIR_ROOT, ".temp"),
   ];
 
-  generatedDirectories.forEach(directory => {
-    if (fs.existsSync(directory)) {
-      fs.rmSync(directory, { recursive: true, force: true });
-    }
-  });
+  cleanGeneratedDirectory(OUTPUT_DIR_TYPES);
+  cleanGeneratedDirectory(OUTPUT_DIR_HTTP_CLIENTS);
+  cleanGeneratedDirectory(OUTPUT_DIR_SIGNALR_CLIENTS);
+
+  const tempDirectory = resolve(OUTPUT_DIR_ROOT, ".temp");
+  if (fs.existsSync(tempDirectory)) {
+    fs.rmSync(tempDirectory, { recursive: true, force: true });
+  }
 
   const generatedRootFiles = [
     resolve(OUTPUT_DIR_ROOT, "api-config.ts"),
@@ -120,7 +171,7 @@ function cleanApiDirectory() {
     }
   });
 
-  [OUTPUT_DIR_ROOT, ...generatedDirectories.slice(0, 3)].forEach(directory => {
+  [OUTPUT_DIR_ROOT, ...generatedDirectories].forEach(directory => {
     fs.mkdirSync(directory, { recursive: true });
   });
 
@@ -198,110 +249,93 @@ function deduplicateEnums(filePath) {
   return enumGroups;
 }
 
-// Разбирает объявления *OperationResult и возвращает карту
-// «имя → обобщённый тип». База берётся из поля result самого объявления: в
-// имени она теряется (AutoMessageDtoArray — это AutoMessageDto[]), а в теле
-// ещё и бывает примитивом C# (Int32 — это number).
-function collectOperationResultReplacements(content) {
-  const replacements = new Map();
-  const startPattern = /export (interface|type) (\w*OperationResult)\b/;
-  const startRe = new RegExp(startPattern.source, "g");
-  let match;
+function readDeclarationEnd(content, start, kind) {
+  let end = start;
 
-  while ((match = startRe.exec(content)) !== null) {
-    const start = match.index;
-    const kind = match[1];
-    const name = match[2];
-    let end = start;
-
-    if (kind === "interface") {
-      const braceStart = content.indexOf("{", start);
-      let depth = 0;
-      for (let i = braceStart; i < content.length; i++) {
-        if (content[i] === "{") {
-          depth++;
-        } else if (content[i] === "}") {
-          depth--;
-          if (depth === 0) {
-            end = i + 1;
-            break;
-          }
-        }
-      }
-    } else {
-      let depth = 0;
-      for (let i = start; i < content.length; i++) {
-        if (content[i] === "{") {
-          depth++;
-        } else if (content[i] === "}") {
-          depth--;
-        } else if (content[i] === ";" && depth === 0) {
+  if (kind === "interface") {
+    const braceStart = content.indexOf("{", start);
+    let depth = 0;
+    for (let i = braceStart; i < content.length; i++) {
+      if (content[i] === "{") {
+        depth++;
+      } else if (content[i] === "}") {
+        depth--;
+        if (depth === 0) {
           end = i + 1;
           break;
         }
       }
     }
-
-    const declaration = content.slice(start, end);
-    const resultMatch = declaration.match(/\bresult\??:\s*([^,;\n}]+)/);
-
-    if (name !== "OperationResult" && resultMatch) {
-      let base = resultMatch[1].trim();
-      // Сгенерированное `(AutoMessageDto)[]` приводим к `AutoMessageDto[]`.
-      base = base.replace(/^\((.*)\)(\[\])?$/, "$1$2");
-      replacements.set(name, `OperationResult<${base}>`);
+  } else {
+    let depth = 0;
+    for (let i = start; i < content.length; i++) {
+      if (content[i] === "{") {
+        depth++;
+      } else if (content[i] === "}") {
+        depth--;
+      } else if (content[i] === ";" && depth === 0) {
+        end = i + 1;
+        break;
+      }
     }
-
-    startRe.lastIndex = end;
   }
 
-  return replacements;
+  return end;
 }
 
-// Собирает диапазоны объявлений, чьё имя оканчивается на OperationResult.
-function collectOperationResultRanges(content) {
+// Разбирает объявления конвертов OperationResult и возвращает карту
+// «имя → обобщённый тип» и диапазоны объявлений для удаления. Swashbuckle
+// называет коллизии полным CLR-именем дженерика (MARS_Shared_Kernel_
+// OperationResult`1[[...]]), после генератора оно превращается в длинный
+// идентификатор без суффикса OperationResult — поэтому смотрим и на форму
+// объявления (success + result/data), а не только на имя.
+function collectOperationResultData(content) {
+  const replacements = new Map();
   const ranges = [];
-  const pattern = /export (interface|type) (\w*OperationResult)\b/g;
+  const pattern = /export (interface|type) (\w*OperationResult\w*)\b/g;
   let match;
 
   while ((match = pattern.exec(content)) !== null) {
     const start = match.index;
     const kind = match[1];
-    let end = start;
+    const name = match[2];
+    const end = readDeclarationEnd(content, start, kind);
+    const declaration = content.slice(start, end);
 
-    if (kind === "interface") {
-      const braceStart = content.indexOf("{", start);
-      let depth = 0;
-      for (let i = braceStart; i < content.length; i++) {
-        if (content[i] === "{") {
-          depth++;
-        } else if (content[i] === "}") {
-          depth--;
-          if (depth === 0) {
-            end = i + 1;
-            break;
-          }
-        }
-      }
-    } else {
-      let depth = 0;
-      for (let i = start; i < content.length; i++) {
-        if (content[i] === "{") {
-          depth++;
-        } else if (content[i] === "}") {
-          depth--;
-        } else if (content[i] === ";" && depth === 0) {
-          end = i + 1;
-          break;
-        }
-      }
+    const isEnvelope =
+      /\bsuccess\??:\s*boolean\b/.test(declaration) &&
+      /\b(result|data)\??:\s*([^,;\n}]+)/.test(declaration);
+
+    if (name === "OperationResult" || isEnvelope) {
+      ranges.push({ start, end });
     }
 
-    ranges.push({ start, end });
+    if (name !== "OperationResult" && isEnvelope) {
+      const fieldMatch = declaration.match(/\b(result|data)\??:\s*([^,;\n}]+)/);
+      let base = fieldMatch[2].trim();
+      // Сгенерированное `(AutoMessageDto)[]` приводим к `AutoMessageDto[]`.
+      base = base.replace(/^\((.*)\)(\[\])?$/, "$1$2");
+      // Пустой `{}` в OpenAPI генератор превращает в any.
+      replacements.set(
+        name,
+        base === "any" || base === "unknown" || base === "{}"
+          ? "OperationResult"
+          : `OperationResult<${base}>`
+      );
+    }
+
     pattern.lastIndex = end;
   }
 
-  return ranges;
+  return { replacements, ranges };
+}
+
+function collectOperationResultReplacements(content) {
+  return collectOperationResultData(content).replacements;
+}
+
+function collectOperationResultRanges(content) {
+  return collectOperationResultData(content).ranges;
 }
 
 // Функция для замены дублирующихся OperationResult типов на обобщенный
@@ -415,7 +449,7 @@ async function generateDataContracts() {
 // методы ведут на страницы, которых в UI нет. Снимок api/swagger_api.json
 // остаётся как есть — чистим только копию, которую читает генератор.
 function prepareSwaggerSpecForGeneration() {
-  const sourcePath = resolve(process.cwd(), "./api/swagger_api.json");
+  const sourcePath = resolve(API_DIR, "swagger_api.json");
   const spec = JSON.parse(fs.readFileSync(sourcePath, "utf-8"));
   const excludedPaths = ["/", "/storage-ui"];
 
@@ -440,7 +474,9 @@ async function generateHttpClients(swaggerApiJsonPath) {
     input: swaggerApiJsonPath,
     output: OUTPUT_DIR_HTTP_CLIENTS,
     name: "types.ts",
-    cleanOutput: true,
+    // Каталог уже очищен cleanApiDirectory от сгенерированных файлов;
+    // cleanOutput:true от swagger-typescript-api удалил бы ручные README и тест.
+    cleanOutput: false,
     httpClientType: "axios",
     prettier: {
       trailingComma: "all",
@@ -547,9 +583,26 @@ async function generateHttpClients(swaggerApiJsonPath) {
         } else if (char === "," && bracketDepth === 0) {
           const trimmed = currentToken.trim();
           if (trimmed) {
+            // Именованный конверт (в т.ч. из Swashbuckle с полным именем
+            // дженерика) заменяется на OperationResult<T> — импортируем T.
+            if (operationResultReplacements.has(trimmed)) {
+              const replacement = operationResultReplacements.get(trimmed);
+              const genericMatch = replacement.match(/^OperationResult<(.+)>$/);
+              if (genericMatch) {
+                const cleanType = genericMatch[1].replace(/\[\]$/, "");
+                if (
+                  !cleanType.match(
+                    /^(string|number|boolean|object|any|Int32|String|Object)$/i
+                  ) &&
+                  /^\w+$/.test(cleanType)
+                ) {
+                  baseTypes.add(cleanType);
+                }
+              }
+            }
             // Если это OperationResult<ConcreteType>, извлекаем ConcreteType
-            const genericMatch = trimmed.match(/^OperationResult<(.+)>$/);
-            if (genericMatch) {
+            else if (trimmed.match(/^OperationResult<(.+)>$/)) {
+              const genericMatch = trimmed.match(/^OperationResult<(.+)>$/);
               const innerType = genericMatch[1];
               // Убираем [] для массивов и добавляем базовый тип
               const cleanType = innerType.replace(/\[\]$/, "");
@@ -726,7 +779,7 @@ function extractTypeDefinitions(filePath) {
 async function mergeSignalRTypesIntoDataContracts() {
   console.log("📡 Добавляем уникальные SignalR типы в data-contracts...");
 
-  const swaggerHubsJsonPath = resolve(process.cwd(), "./api/swagger_hubs.json");
+  const swaggerHubsJsonPath = resolve(API_DIR, "swagger_hubs.json");
   const tempDir = resolve(OUTPUT_DIR_ROOT, ".temp");
 
   // Создаем временную директорию
@@ -959,6 +1012,45 @@ export function ${hub.name}SignalRHubWrapper({
   }
 }
 
+// Экспорты ручного каталога: нужны, чтобы явно перекрыть одноимённые
+// сгенерированные типы и не ломать баррель неоднозначностью двух `export *`.
+function collectManualExports() {
+  const manualDir = resolve(process.cwd(), "./src/shared/api/manual");
+  const exports = new Map();
+  const entryPath = resolve(manualDir, "index.ts");
+
+  if (!fs.existsSync(entryPath)) {
+    return exports;
+  }
+
+  const visited = new Set();
+  const visit = filePath => {
+    if (visited.has(filePath) || !fs.existsSync(filePath)) {
+      return;
+    }
+    visited.add(filePath);
+
+    const content = fs.readFileSync(filePath, "utf-8");
+    const reexportPattern = /export\s+\*\s+from\s+["'](\.\/[^"']+)["']/g;
+    let reexportMatch;
+    while ((reexportMatch = reexportPattern.exec(content)) !== null) {
+      visit(resolve(filePath, "..", `${reexportMatch[1]}.ts`));
+    }
+
+    const declarationPattern =
+      /export\s+(?:declare\s+)?(interface|type|enum|class|function|const|let|var)\s+(\w+)/g;
+    let match;
+    while ((match = declarationPattern.exec(content)) !== null) {
+      const kind = match[1];
+      const typeOnly = kind === "interface" || kind === "type";
+      exports.set(match[2], { typeOnly });
+    }
+  };
+
+  visit(entryPath);
+  return exports;
+}
+
 // Функция для создания индексного файла
 function createIndexFile() {
   // Используем реально сгенерированные файлы: генератор нормализует имена
@@ -968,7 +1060,32 @@ function createIndexFile() {
     .readdirSync(OUTPUT_DIR_HTTP_CLIENTS)
     .filter(file => file.endsWith(".ts"))
     .map(file => file.replace(/\.ts$/, ""))
-    .filter(name => !["http-client", "data-contracts", "types"].includes(name));
+    .filter(
+      name =>
+        !["http-client", "data-contracts", "types"].includes(name) &&
+        !name.endsWith(".test") &&
+        !name.endsWith(".spec")
+    )
+    .sort();
+
+  const generatedTypes = extractExportedTypes(
+    resolve(OUTPUT_DIR_TYPES, "data-contracts.ts")
+  );
+  const manualExports = collectManualExports();
+  const overriddenManualTypes = [...manualExports.entries()]
+    .filter(([name]) => generatedTypes.has(name))
+    .sort(([left], [right]) => left.localeCompare(right));
+  const manualOverrideLines = overriddenManualTypes.flatMap(
+    ([name, { typeOnly }]) => [
+      typeOnly
+        ? `export type { ${name} } from "./manual";`
+        : `export { ${name} } from "./manual";`,
+    ]
+  );
+  const manualOverrideBlock =
+    manualOverrideLines.length > 0
+      ? `\n// Ручные типы перекрывают одноимённые сгенерированные.\n${manualOverrideLines.join("\n")}\n`
+      : "";
 
   const indexContent = `// Автоматически сгенерированный индексный файл
 // Импорты утилит конфигурации
@@ -980,7 +1097,7 @@ export * from "./types/data-contracts";
 // Типы, которых нет в OpenAPI: нагрузки хаба, приезжающие полями bytes,
 // описываются вручную — генератор видит их как number[].
 export * from "./manual";
-
+${manualOverrideBlock}
 // Импорты HTTP клиентов
 ${httpClientNames.map(name => `export { ${name} } from "./http-clients/${name}";`).join("\n")}
 
@@ -995,31 +1112,46 @@ ${SIGNALR_HUBS.map(hub => `export { ${hub.name}SignalRHubWrapper } from "./signa
 }
 
 // Функция для форматирования сгенерированных файлов с помощью Prettier
-async function formatGeneratedFiles() {
+function formatGeneratedFiles() {
   console.log("\n🎨 Форматируем сгенерированные файлы с помощью Prettier...");
 
-  return new Promise(resolve => {
-    // Запускаем Prettier для папки api
-    const prettierCmd = `yarn prettier --write "src/shared/api/**/*.{ts,tsx}"`;
+  // Форматируем только сгенерированные файлы: ручные файлы рядом
+  // (manual/, realtime/, тесты и README) не должны меняться генератором.
+  const root = OUTPUT_DIR_ROOT.replace(/\\/g, "/").replace(/\/+$/, "");
+  const targets = [
+    `${root}/types/**/*.{ts,tsx}`,
+    `${root}/http-clients/**/*.{ts,tsx}`,
+    `${root}/signalr-clients/**/*.{ts,tsx}`,
+    `${root}/api-config.ts`,
+    `${root}/index.ts`,
+  ]
+    .map(path => `"${path}"`)
+    .join(" ");
+  const config = resolve(process.cwd(), ".prettierrc").replace(/\\/g, "/");
+  const ignorePath = resolve(OUTPUT_DIR_ROOT, ".prettierignore.generated");
+  fs.writeFileSync(ignorePath, "**/httpClients.test.ts\n");
+  const prettierCmd = `yarn prettier --write --config "${config}" --ignore-path "${ignorePath.replace(/\\/g, "/")}" ${targets}`;
 
-    exec(prettierCmd, { cwd: process.cwd() }, (error, stdout, stderr) => {
-      if (error) {
-        console.warn(
-          `⚠️ Prettier завершился с предупреждением: ${error.message}`
-        );
-        // Не прерываем процесс, так как это не критично
-        resolve();
-        return;
-      }
-
-      if (stderr) {
-        console.log(`   ${stderr.trim()}`);
-      }
-
-      console.log("✅ Prettier форматирование завершено");
-      resolve();
+  try {
+    const output = execSync(prettierCmd, {
+      cwd: process.cwd(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
     });
-  });
+    if (output.trim()) {
+      console.log(`   ${output.trim()}`);
+    }
+    console.log("✅ Prettier форматирование завершено");
+  } catch (error) {
+    console.warn(
+      `⚠️ Prettier завершился с предупреждением: ${error.message}`
+    );
+    // Не прерываем процесс, так как это не критично
+  } finally {
+    if (fs.existsSync(ignorePath)) {
+      fs.unlinkSync(ignorePath);
+    }
+  }
 }
 
 // Основная функция
@@ -1031,11 +1163,8 @@ async function main() {
     cleanApiDirectory();
 
     // Читаем swagger файлы для контроллеров и хабов
-    const swaggerApiJsonPath = resolve(process.cwd(), "./api/swagger_api.json");
-    const swaggerHubsJsonPath = resolve(
-      process.cwd(),
-      "./api/swagger_hubs.json"
-    );
+    const swaggerApiJsonPath = resolve(API_DIR, "swagger_api.json");
+    const swaggerHubsJsonPath = resolve(API_DIR, "swagger_hubs.json");
 
     const swaggerApiSource = JSON.parse(fs.readFileSync(swaggerApiJsonPath));
     const swaggerHubsSource = JSON.parse(fs.readFileSync(swaggerHubsJsonPath));
@@ -1069,7 +1198,7 @@ async function main() {
     createIndexFile();
 
     // Форматируем все сгенерированные файлы с помощью Prettier
-    await formatGeneratedFiles();
+    formatGeneratedFiles();
 
     console.log("\n" + "=".repeat(60));
     console.log("🎉 Генерация API завершена успешно!");

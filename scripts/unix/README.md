@@ -9,7 +9,7 @@ bash 3.2+. Запускаются из любого каталога — кор�
 | Скрипт | Назначение |
 |---|---|
 | `build.sh` | restore / build / publish одного сервиса |
-| `check-contracts.sh` | проверка актуальности снимков контрактов Alerts |
+| `check-contracts.sh` | проверка актуальности контрактов всех сервисов и сгенерированного API в MARS.ClientUi |
 | `check-dev-volumes.sh` | проверка dev-volume mounts в docker-compose.dev.yml |
 | `clean.sh` | очистка артефактов сборки |
 | `common.sh` | общие функции (подключается, не запускается) |
@@ -19,7 +19,7 @@ bash 3.2+. Запускаются из любого каталога — кор�
 | `env-sync.sh` | сверка и пересборка `.env.development`/`.env.production` по шаблону с сохранением значений |
 | `format.sh` | CSharpier format / check |
 | `frontend.sh` | сборка фронтендов (gateway client, MediaStorage) |
-| `generate-contracts.sh` | офлайн-снимки контрактов MARS.Alerts |
+| `generate-contracts.sh` | офлайн-экспорт OpenAPI всех сервисов, merged-схемы, снимки Alerts и перегенерация `src/shared/api` |
 | `local.sh` | локальный запуск сервисов |
 | `migrate.sh` | миграции БД (поиск проекта по design-time factory) |
 | `ports.sh` | пересборка хостовых портов из MARS_PORT_BASE |

@@ -309,7 +309,7 @@ try {
     }
 
     if ($buildExit -eq 0) {
-        $contractsExit = Invoke-MarsGateStep -Name "Контракты Alerts (ClientUi)" -Body {
+        $contractsExit = Invoke-MarsGateStep -Name "Контракты (ClientUi)" -Body {
             & (Join-Path $PSScriptRoot "check-contracts.ps1")
         }
 
