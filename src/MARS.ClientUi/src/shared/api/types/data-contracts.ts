@@ -1452,6 +1452,76 @@ export interface YouTubeSearchResultDto {
   url: string;
 }
 
+export interface MediaFileInfo {
+  type: MediaFileInfoTypeEnum;
+  filePath: string;
+  isLocalFile: boolean;
+  fileName: string;
+  extension: string;
+  isFileNotConvertable: boolean;
+}
+
+export interface MediaInfo {
+  /** @format uuid */
+  id: string;
+  textInfo: MediaTextInfo;
+  fileInfo: MediaFileInfo;
+  positionInfo: MediaPositionInfo;
+  metaInfo: MediaMetaInfo;
+  stylesInfo: MediaStylesInfo;
+}
+
+export interface MediaMetaInfo {
+  /** @format int32 */
+  twitchPointsCost: number;
+  /** @format uuid */
+  twitchGuid?: string;
+  vip: boolean;
+  displayName: string;
+  isLooped: boolean;
+  isFreezeRequired: boolean;
+  /** @format int32 */
+  duration: number;
+  priority: MediaMetaInfoPriorityEnum;
+  /** @format int32 */
+  volume: number;
+  isEnabled: boolean;
+  isVoiceActivationEnabled: boolean;
+}
+
+export interface MediaPositionInfo {
+  isProportion: boolean;
+  isResizeRequires: boolean;
+  /** @format int32 */
+  height: number;
+  /** @format int32 */
+  width: number;
+  isRotated: boolean;
+  /** @format int32 */
+  rotation: number;
+  /** @format int32 */
+  xCoordinate: number;
+  /** @format int32 */
+  yCoordinate: number;
+  randomCoordinates: boolean;
+  isVerticallCenter: boolean;
+  isHorizontalCenter: boolean;
+  isUseOriginalWidthAndHeight: boolean;
+}
+
+export interface MediaStylesInfo {
+  isBorder: boolean;
+  isShowLetterbox: boolean;
+}
+
+export interface MediaTextInfo {
+  keyWordsColor?: string;
+  triggerWord?: string;
+  text?: string;
+  textColor?: string;
+  keyWordSybmolDelimiter?: string;
+}
+
 export interface OverlayTestEventRequest {
   eventName: string;
   payloadJson?: string;
@@ -1621,15 +1691,6 @@ export interface IndexResultDto {
   updated: number;
 }
 
-export interface MediaFileInfo {
-  type: MediaType;
-  filePath: string;
-  isLocalFile: boolean;
-  fileName: string;
-  extension: string;
-  isFileNotConvertable: boolean;
-}
-
 export interface MediaGitSyncRequest {
   ids: string[];
 }
@@ -1638,54 +1699,6 @@ export interface MediaGitSyncResultDto {
   /** @format int32 */
   filesSelected: number;
   committed: boolean;
-}
-
-export interface MediaInfo {
-  /** @format uuid */
-  id: string;
-  textInfo: MediaTextInfo;
-  fileInfo: MediaFileInfo;
-  positionInfo: MediaPositionInfo;
-  metaInfo: MediaMetaInfo;
-  stylesInfo: MediaStylesInfo;
-}
-
-export interface MediaMetaInfo {
-  /** @format int32 */
-  twitchPointsCost: number;
-  /** @format uuid */
-  twitchGuid?: string;
-  vip: boolean;
-  displayName: string;
-  isLooped: boolean;
-  isFreezeRequired: boolean;
-  /** @format int32 */
-  duration: number;
-  priority: MediaAlertPriority;
-  /** @format int32 */
-  volume: number;
-  isEnabled: boolean;
-  isVoiceActivationEnabled: boolean;
-}
-
-export interface MediaPositionInfo {
-  isProportion: boolean;
-  isResizeRequires: boolean;
-  /** @format int32 */
-  height: number;
-  /** @format int32 */
-  width: number;
-  isRotated: boolean;
-  /** @format int32 */
-  rotation: number;
-  /** @format int32 */
-  xCoordinate: number;
-  /** @format int32 */
-  yCoordinate: number;
-  randomCoordinates: boolean;
-  isVerticallCenter: boolean;
-  isHorizontalCenter: boolean;
-  isUseOriginalWidthAndHeight: boolean;
 }
 
 export interface MediaStorageBrowseDirectory {
@@ -1754,19 +1767,6 @@ export interface MediaStorageTextPreviewDto {
   /** @format int64 */
   sizeBytes: number;
   truncated: boolean;
-}
-
-export interface MediaStylesInfo {
-  isBorder: boolean;
-  isShowLetterbox: boolean;
-}
-
-export interface MediaTextInfo {
-  keyWordsColor?: string;
-  triggerWord?: string;
-  text?: string;
-  textColor?: string;
-  keyWordSybmolDelimiter?: string;
 }
 
 export interface MemeOrderDto {
@@ -2027,6 +2027,12 @@ export enum PlayerStateVideoStateEnum {
   NoVideo = "NoVideo",
   AudioOnly = "AudioOnly",
 }
+
+export type MediaFileInfoTypeEnum = MediaType;
+export const MediaFileInfoTypeEnum = MediaType;
+
+export type MediaMetaInfoPriorityEnum = MediaAlertPriority;
+export const MediaMetaInfoPriorityEnum = MediaAlertPriority;
 
 export type AlertsStringOperationResultStatusCodeEnum = HttpStatusCode;
 export const AlertsStringOperationResultStatusCodeEnum = HttpStatusCode;
@@ -2649,12 +2655,6 @@ export enum EmojiRouletteEventOutcomeEnum {
   SameEmoji = "SameEmoji",
   Jackpot = "Jackpot",
 }
-
-export type MediaFileInfoTypeEnum = MediaType;
-export const MediaFileInfoTypeEnum = MediaType;
-
-export type MediaMetaInfoPriorityEnum = MediaAlertPriority;
-export const MediaMetaInfoPriorityEnum = MediaAlertPriority;
 
 export type PlayerStateHubDtoStateEnum = PlayerStateStateEnum;
 export const PlayerStateHubDtoStateEnum = PlayerStateStateEnum;

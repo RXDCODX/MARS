@@ -7,8 +7,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { StateBlock } from "@/components/ui";
 import DataTable from "@/components/ui/DataTable/DataTable";
-import { ApiMediaInfo, MediaInfoApi } from "@/shared/api";
-import { MediaAlertsApi } from "@/shared/api/manual/mediaAlerts";
+import { ApiMediaInfo, MediaAlerts, MediaInfoApi } from "@/shared/api";
 import { useAsyncResource } from "@/shared/hooks";
 import { messageOf } from "@/shared/types/OperationResult";
 
@@ -80,7 +79,7 @@ export const MediaInfoListPage: React.FC = () => {
 
   const navigate = useNavigate();
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
-  const mediaAlertsApi = useMemo(() => new MediaAlertsApi(), []);
+  const mediaAlertsApi = useMemo(() => new MediaAlerts(), []);
   const voiceActivation = useVoiceActivationPause();
 
   const {
@@ -282,7 +281,7 @@ export const MediaInfoListPage: React.FC = () => {
       setLaunchingIds(previous => new Set(previous).add(record.id));
       setAlertSuccess(null);
       try {
-        await mediaAlertsApi.sendMediaAlert(record);
+        await mediaAlertsApi.alertsMediaAlertsCreate(record);
         setActionError(null);
         setAlertSuccess("Алерт отправлен в /pyroalerts");
       } catch (sendError) {
