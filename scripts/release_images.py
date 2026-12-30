@@ -32,6 +32,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -51,10 +52,18 @@ class ReleaseImageError(Exception):
     pass
 
 
+def _resolve_command(args: list[str]) -> list[str]:
+    # На Windows путь к .cmd/.bat находится по PATHEXT только через shutil.which.
+    if os.name != "nt":
+        return args
+    resolved = shutil.which(args[0])
+    return [resolved, *args[1:]] if resolved else args
+
+
 def _run(args: list[str], cwd: str) -> subprocess.CompletedProcess[str]:
     try:
         return subprocess.run(
-            args,
+            _resolve_command(args),
             cwd=cwd,
             capture_output=True,
             text=True,
@@ -111,47 +120,10 @@ def compute_plan(
         )
 
     data = json.loads(process.stdout)
-    project = data.get("name") or "default"
-    services = data.get("services") or {}
-    digest_cache: dict[str, str] = {}
-    project_cache: dict = {}
-    plan: dict[str, dict[str, str]] = {}
-
-    for service, definition in sorted(services.items()):
-        if not isinstance(definition, dict) or "build" not in definition:
-            continue
-
-        build = definition.get("build")
-        if not isinstance(build, dict):
-            build = {}
-
-        context = build.get("context") or "."
-        context_abs = context if os.path.isabs(context) else os.path.join(root, context)
-        dockerfile = build.get("dockerfile") or "Dockerfile"
-        dockerfile_abs = (
-            dockerfile
-            if os.path.isabs(dockerfile)
-            else os.path.join(context_abs, dockerfile)
-        )
-        image = definition.get("image") or f"{project}-{service}"
-        build_config = docker_inputs._canonical_build_config(build, root)
-        build_config = strip_release_build_args(build_config)
-
-        try:
-            value = docker_inputs.compute_hash(
-                root,
-                context_abs,
-                dockerfile_abs,
-                build_config,
-                digest_cache,
-                project_cache,
-            )
-        except docker_inputs.InputHashError as error:
-            raise ReleaseImageError(f"{service}: {error}") from error
-
-        plan[service] = {"hash": value, "image": image}
-
-    return plan
+    try:
+        return docker_inputs.build_plan(root, data, strip_release_build_args)
+    except docker_inputs.InputHashError as error:
+        raise ReleaseImageError(str(error)) from error
 
 
 def load_plan(path: str | None, root: str) -> dict[str, dict[str, str]] | None:
@@ -229,10 +201,23 @@ def inspect_remote_image(image_ref: str, root: str) -> tuple[str | None, str | N
     except json.JSONDecodeError:
         return None, None
 
+    if not isinstance(data, dict):
+        return None, None
+
     manifest = data.get("manifest") or data.get("Manifest") or {}
+    if not isinstance(manifest, dict):
+        manifest = {}
     digest = manifest.get("digest") or manifest.get("Digest")
+    if not isinstance(digest, str):
+        top_digest = data.get("digest") or data.get("Digest")
+        digest = top_digest if isinstance(top_digest, str) else None
+
     image = data.get("image") or data.get("Image") or {}
+    if not isinstance(image, dict):
+        image = {}
     config = image.get("config") or image.get("Config") or {}
+    if not isinstance(config, dict):
+        config = {}
     labels = config.get("Labels") or config.get("labels") or {}
     label = labels.get(LABEL) if isinstance(labels, dict) else None
 
@@ -243,23 +228,10 @@ def inspect_remote_image(image_ref: str, root: str) -> tuple[str | None, str | N
 
 
 def inspect_remote_digest(image_ref: str, root: str) -> str | None:
-    process = _run(
-        [
-            "docker",
-            "buildx",
-            "imagetools",
-            "inspect",
-            image_ref,
-            "--format",
-            "{{.Manifest.Digest}}",
-        ],
-        root,
-    )
-    if process.returncode != 0:
-        return None
-
-    digest = process.stdout.strip()
-    return digest or None
+    # Единый JSON-формат: старый buildx игнорирует шаблоны вида
+    # {{.Manifest.Digest}} и печатает человекочитаемый блок.
+    _, digest = inspect_remote_image(image_ref, root)
+    return digest
 
 
 def inspect_local_image(image_ref: str, root: str) -> tuple[str | None, str | None]:
@@ -548,6 +520,7 @@ def command_prepare(argv: list[str]) -> int:
         "source_tag": None,
         "source_digest": None,
         "source_image_id": None,
+        "digest": None,
         "target_tags": target_tags,
         "reused": False,
     }
