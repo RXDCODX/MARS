@@ -446,5 +446,3 @@ public sealed class FakeObsServer : IAsyncDisposable
         }
     }
 }
-
-public sealed record ObsRequestRecord(string RequestType, JsonElement? Data);
