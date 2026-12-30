@@ -17,5 +17,6 @@
 | [Оверлей предсказаний Twitch](twitch-predictions-overlay.md) | Оверлей предсказаний Channel Points для OBS: поток EventSub → Alerts → хаб, снимок, состояния, звуки и проверка |
 | [Голосовые клипы Twitch](voice-clips.md) | Локальное распознавание речи и фразы, API настроек/кулдауна/истории, создание нативного клипа Twitch и ассеты tinyasr |
 | [Голосовая активация медиа-алертов](media-voice-activation.md) | Распознанная речь из OBS-оверлея через RabbitMQ, показ медиа-алертов по триггерным словам, окно слов, кулдауны, пауза, настройки и подстановки стримера |
+| [Страница медиа-алертов /media-info](media-info-page.md) | Список и редактирование медиа-алертов: превью в таблице, запуск алерта в `/pyroalerts`, `POST /api/Alerts/media-alerts` и проверка |
 | [Управляемые cookies YouTube и Яндекс.Музыки](youtube-cookies-management.md) | API загрузки/удаления/проверки cookies, шифрование, tmpfs, live-проверка, fallback и userscript |
 | [YouTube: yt-dlp, JS-рантайм и cookies](youtube-yt-dlp.md) | JS-рантайм Deno и EJS, плагин Яндекс.Музыки, cookies, SoundCloud и Яндекс.Музыка по URL, диагностика статуса и повтор при 403 |
