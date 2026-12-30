@@ -63,7 +63,7 @@ This file contains the full list of route-level components where `data-test-id` 
 | `/gaoalert`         | Гао алертс          | `GaoAlertController`       |
 | `/vip-alert`        | VIP Алерт           | `VipAlert`                 |
 | `/adhd`             | ADHD Layout         | `ADHDController`           |
-| `/automessage`      | Автосообщения       | `AutoMessageBillboard`     |
+| `/automessage`      | Автосообщения (OBS) | `AutoMessageBillboard`     |
 | `/automessage-test` | Тест автосообщений  | `AutoMessageBillboardTest` |
 | `/pyroalerts`       | Pyro Алерты         | `PyroAlerts`               |
 | `/randommem`        | Случайные мемы      | `RandomMem`                |

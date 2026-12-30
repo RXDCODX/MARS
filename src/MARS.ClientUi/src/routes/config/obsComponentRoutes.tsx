@@ -293,7 +293,7 @@ export const obsComponentRoutes: RouteConfig[] = [
   },
   {
     path: "/automessage",
-    name: "Автосообщения",
+    name: "Автосообщения (OBS)",
     type: "obs",
     element: (
       <OBSComponentWrapper>

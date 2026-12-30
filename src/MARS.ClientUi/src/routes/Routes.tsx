@@ -13,6 +13,7 @@ import {
   obsComponentRoutes,
   specialRoutes,
 } from "./config";
+import RouteTitle from "./route-title";
 import { markRouteVisited } from "./visited-routes";
 
 /** Запоминает каждый открытый путь, чтобы /routes отличал новые страницы. */
@@ -27,6 +28,7 @@ const RouteVisitTracker = () => {
 const PrivateRoutes = () => (
   <BrowserRouter>
     <RouteVisitTracker />
+    <RouteTitle />
     <Routes>
       {/* Основные страницы сайта с Layout */}
       {mainSiteRoutes.map(route => (

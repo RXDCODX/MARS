@@ -79,9 +79,13 @@ describe("MediaInfoEditPage", () => {
   });
 
   it("при отсутствии поля голосовой активации в payload считает его включённым", async () => {
-    const metaInfo: Partial<typeof stored.metaInfo> = { ...stored.metaInfo };
-    delete metaInfo.isVoiceActivationEnabled;
-    const storedWithoutField = { ...stored, metaInfo };
+    const storedWithoutField = {
+      ...stored,
+      metaInfo: { ...stored.metaInfo },
+    };
+    delete (
+      storedWithoutField.metaInfo as Partial<typeof storedWithoutField.metaInfo>
+    ).isVoiceActivationEnabled;
     api.detail.mockResolvedValue({
       data: { success: true, data: storedWithoutField },
     });
