@@ -83,7 +83,9 @@ describe("MediaInfoEditPage", () => {
       ...stored,
       metaInfo: { ...stored.metaInfo },
     };
-    delete storedWithoutField.metaInfo.isVoiceActivationEnabled;
+    delete (
+      storedWithoutField.metaInfo as Partial<typeof storedWithoutField.metaInfo>
+    ).isVoiceActivationEnabled;
     api.detail.mockResolvedValue({
       data: { success: true, data: storedWithoutField },
     });

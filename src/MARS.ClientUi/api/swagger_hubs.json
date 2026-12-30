@@ -2421,6 +2421,7 @@
           "isEnabled",
           "isFreezeRequired",
           "isLooped",
+          "isVoiceActivationEnabled",
           "priority",
           "twitchPointsCost",
           "vip",
@@ -2466,6 +2467,9 @@
             "format": "int32"
           },
           "isEnabled": {
+            "type": "boolean"
+          },
+          "isVoiceActivationEnabled": {
             "type": "boolean"
           }
         },
