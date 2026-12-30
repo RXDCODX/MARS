@@ -13,7 +13,9 @@
   "paths": {
     "/hubs/soundrequest/Ended": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "track",
@@ -28,7 +30,9 @@
     },
     "/hubs/soundrequest/ErrorPlaying": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "track",
@@ -43,7 +47,9 @@
     },
     "/hubs/soundrequest/FrontStateChange": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "state",
@@ -58,13 +64,17 @@
     },
     "/hubs/soundrequest/PlayPrevious": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "responses": {}
       }
     },
     "/hubs/soundrequest/SeekTrack": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "seconds",
@@ -80,7 +90,9 @@
     },
     "/hubs/soundrequest/SetVolume": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "volume",
@@ -91,18 +103,43 @@
             }
           }
         ],
-        "responses": {}
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeUpdateResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeUpdateResult"
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VolumeUpdateResult"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/hubs/soundrequest/SkipTrack": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "responses": {}
       }
     },
     "/hubs/soundrequest/Started": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "track",
@@ -117,7 +154,9 @@
     },
     "/hubs/soundrequest/TrackProgress": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "seconds",
@@ -133,7 +172,9 @@
     },
     "/hubs/soundrequest/PlayerStateChange": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "playerStateChange",
@@ -148,7 +189,9 @@
     },
     "/hubs/soundrequest/QueueChanged": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "queueChanged",
@@ -163,7 +206,9 @@
     },
     "/hubs/soundrequest/RootStateChanged": {
       "post": {
-        "tags": ["SoundRequestHub"],
+        "tags": [
+          "SoundRequestHub"
+        ],
         "parameters": [
           {
             "name": "change",
@@ -176,18 +221,126 @@
         "responses": {}
       }
     },
-    "/hubs/overlay/MuteAll": {
+    "/hubs/overlay/DecrementAvailableMikuTrack": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
+        "responses": {}
+      }
+    },
+    "/hubs/overlay/MikuMondayTracks": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
-            "name": "excludedProcessNames",
+            "name": "cancellationToken",
             "in": "query",
             "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
+              "$ref": "#/components/schemas/CancellationToken"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MikuTrackDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MikuTrackDto"
+                  }
+                }
+              },
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MikuTrackDto"
+                  }
+                }
               }
+            }
+          }
+        }
+      }
+    },
+    "/hubs/overlay/MuteAll": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "responses": {}
+      }
+    },
+    "/hubs/overlay/ReportAlertPlayback": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "correlationId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "eventName",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "stage",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {}
+      }
+    },
+    "/hubs/overlay/TwitchMsg": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "message",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cancellationToken",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/CancellationToken"
             }
           }
         ],
@@ -196,13 +349,17 @@
     },
     "/hubs/overlay/UnmuteSessions": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "responses": {}
       }
     },
     "/hubs/overlay/UpdateAdhdConfig": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "config",
@@ -238,7 +395,9 @@
     },
     "/hubs/overlay/AddNewWaifu": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "addNewWaifu",
@@ -253,7 +412,9 @@
     },
     "/hubs/overlay/Adhd": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "adhd",
@@ -268,7 +429,9 @@
     },
     "/hubs/overlay/AdhdConfig": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "adhdConfig",
@@ -283,7 +446,9 @@
     },
     "/hubs/overlay/Alert": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "alert",
@@ -298,7 +463,9 @@
     },
     "/hubs/overlay/Alerts": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "alerts",
@@ -313,7 +480,9 @@
     },
     "/hubs/overlay/AllRefund": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "allRefund",
@@ -328,13 +497,17 @@
     },
     "/hubs/overlay/Credits": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "responses": {}
       }
     },
     "/hubs/overlay/DeleteMessage": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "deleteMessage",
@@ -347,15 +520,17 @@
         "responses": {}
       }
     },
-    "/hubs/overlay/Highlite": {
+    "/hubs/overlay/EmojiRoulette": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
-            "name": "highlite",
+            "name": "emojiRoulette",
             "in": "query",
             "schema": {
-              "$ref": "#/components/schemas/HighliteEvent"
+              "$ref": "#/components/schemas/EmojiRouletteEvent"
             }
           }
         ],
@@ -364,7 +539,9 @@
     },
     "/hubs/overlay/FrogRoll": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "frogRoll",
@@ -379,7 +556,9 @@
     },
     "/hubs/overlay/FumoFriday": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "fumoFriday",
@@ -394,7 +573,9 @@
     },
     "/hubs/overlay/FumoRoll": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "fumoRoll",
@@ -409,7 +590,9 @@
     },
     "/hubs/overlay/GaoAlert": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "gaoAlert",
@@ -422,9 +605,28 @@
         "responses": {}
       }
     },
+    "/hubs/overlay/Highlite": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "highlite",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/HighliteEvent"
+            }
+          }
+        ],
+        "responses": {}
+      }
+    },
     "/hubs/overlay/MakeScreenEmojisParticles": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "makeScreenEmojisParticles",
@@ -439,7 +641,9 @@
     },
     "/hubs/overlay/MakeScreenParticles": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "makeScreenParticles",
@@ -454,7 +658,9 @@
     },
     "/hubs/overlay/MergeWaifu": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "mergeWaifu",
@@ -469,13 +675,17 @@
     },
     "/hubs/overlay/MichaelJackson": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "responses": {}
       }
     },
     "/hubs/overlay/MikuMikuBeam": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "mikuMikuBeam",
@@ -490,7 +700,9 @@
     },
     "/hubs/overlay/MikuMonday": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "mikuMonday",
@@ -505,7 +717,9 @@
     },
     "/hubs/overlay/MikuRoll": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "mikuRoll",
@@ -520,7 +734,9 @@
     },
     "/hubs/overlay/NewMessage": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "newMessage",
@@ -535,13 +751,34 @@
     },
     "/hubs/overlay/PhonkEdit": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
+        "responses": {}
+      }
+    },
+    "/hubs/overlay/Prediction": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "prediction",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PredictionEvent"
+            }
+          }
+        ],
         "responses": {}
       }
     },
     "/hubs/overlay/RandomMem": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "randomMem",
@@ -556,7 +793,9 @@
     },
     "/hubs/overlay/ShowCurrentWife": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "showCurrentWife",
@@ -571,7 +810,9 @@
     },
     "/hubs/overlay/TikTokEdit": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "tikTokEdit",
@@ -584,9 +825,28 @@
         "responses": {}
       }
     },
+    "/hubs/overlay/VipAlert": {
+      "post": {
+        "tags": [
+          "OverlayHub"
+        ],
+        "parameters": [
+          {
+            "name": "vipAlert",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VipAlertEvent"
+            }
+          }
+        ],
+        "responses": {}
+      }
+    },
     "/hubs/overlay/WaifuRoll": {
       "post": {
-        "tags": ["OverlayHub"],
+        "tags": [
+          "OverlayHub"
+        ],
         "parameters": [
           {
             "name": "waifuRoll",
@@ -601,7 +861,9 @@
     },
     "/hubs/scoreboard/SetPlayerFinal": {
       "post": {
-        "tags": ["ScoreboardHub"],
+        "tags": [
+          "ScoreboardHub"
+        ],
         "parameters": [
           {
             "name": "playerPosition",
@@ -645,7 +907,9 @@
     },
     "/hubs/scoreboard/SetVisibility": {
       "post": {
-        "tags": ["ScoreboardHub"],
+        "tags": [
+          "ScoreboardHub"
+        ],
         "parameters": [
           {
             "name": "isVisible",
@@ -681,7 +945,9 @@
     },
     "/hubs/scoreboard/UpdatePlayerScore": {
       "post": {
-        "tags": ["ScoreboardHub"],
+        "tags": [
+          "ScoreboardHub"
+        ],
         "parameters": [
           {
             "name": "playerPosition",
@@ -726,7 +992,9 @@
     },
     "/hubs/scoreboard/UpdateState": {
       "post": {
-        "tags": ["ScoreboardHub"],
+        "tags": [
+          "ScoreboardHub"
+        ],
         "parameters": [
           {
             "name": "state",
@@ -741,7 +1009,9 @@
     },
     "/hubs/scoreboard/ReceiveState": {
       "post": {
-        "tags": ["ScoreboardHub"],
+        "tags": [
+          "ScoreboardHub"
+        ],
         "parameters": [
           {
             "name": "stateUpdated",
@@ -757,32 +1027,16 @@
   },
   "components": {
     "schemas": {
-      "RootStateChangedSnapshot": {
-        "required": ["changeKind", "name", "value"],
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string"
-          },
-          "value": {
-            "type": "string"
-          },
-          "changeKind": {
-            "type": "string"
-          }
-        },
-        "additionalProperties": false
-      },
       "PlayerStateHubDto": {
         "required": [
           "id",
           "isMuted",
           "pausedByMute",
           "seekRevision",
-          "volumeRevision",
           "state",
           "videoState",
-          "volume"
+          "volume",
+          "volumeRevision"
         ],
         "type": "object",
         "properties": {
@@ -816,7 +1070,11 @@
             "type": "string"
           },
           "videoState": {
-            "enum": ["Video", "NoVideo", "AudioOnly"],
+            "enum": [
+              "Video",
+              "NoVideo",
+              "AudioOnly"
+            ],
             "type": "string"
           },
           "isMuted": {
@@ -842,25 +1100,26 @@
       },
       "PlayerStateSnapshot": {
         "required": [
-          "currentTrackProgressSeconds",
+          "currentQueueItemId",
           "currentTrackProgressMilliseconds",
+          "currentTrackProgressSeconds",
           "hasCurrentTrackProgress",
-          "seekRevision",
+          "id",
           "isMuted",
           "pausedByMute",
+          "seekRevision",
           "state",
           "videoState",
-          "volume"
+          "volume",
+          "volumeRevision"
         ],
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "currentQueueItemId": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "currentTrackProgressSeconds": {
             "type": "integer",
@@ -877,10 +1136,6 @@
             "type": "integer",
             "format": "int64"
           },
-          "volumeRevision": {
-            "type": "integer",
-            "format": "int64"
-          },
           "state": {
             "enum": [
               "Stopped",
@@ -892,7 +1147,11 @@
             "type": "string"
           },
           "videoState": {
-            "enum": ["Video", "NoVideo", "AudioOnly"],
+            "enum": [
+              "Video",
+              "NoVideo",
+              "AudioOnly"
+            ],
             "type": "string"
           },
           "isMuted": {
@@ -900,6 +1159,10 @@
           },
           "pausedByMute": {
             "type": "boolean"
+          },
+          "volumeRevision": {
+            "type": "integer",
+            "format": "int64"
           },
           "volume": {
             "type": "number",
@@ -917,7 +1180,12 @@
         "additionalProperties": false
       },
       "QueueItemHubDto": {
-        "required": ["id"],
+        "required": [
+          "id",
+          "requestedAt",
+          "requestedByDisplayName",
+          "requestedByTwitchId"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -931,32 +1199,34 @@
             ],
             "nullable": true
           },
-          "requestedByDisplayName": {
-            "type": "string",
-            "nullable": true
-          },
           "requestedByTwitchId": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
+          },
+          "requestedByDisplayName": {
+            "type": "string"
           },
           "requestedAt": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
       "QueueItemSnapshot": {
-        "required": ["queueOrder"],
+        "required": [
+          "id",
+          "queueOrder",
+          "requestedAt",
+          "requestedByDisplayName",
+          "requestedByTwitchId",
+          "trackId"
+        ],
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "trackId": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "track": {
             "allOf": [
@@ -971,90 +1241,126 @@
             "format": "int32"
           },
           "requestedByTwitchId": {
-            "type": "string",
-            "nullable": true
-          },
-          "requestedAt": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "requestedByDisplayName": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
+          },
+          "requestedAt": {
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
       "QueueState": {
+        "required": [
+          "queue"
+        ],
         "type": "object",
         "properties": {
           "queue": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/QueueItemSnapshot"
-            },
-            "nullable": true,
-            "readOnly": true
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "RootStateChangedSnapshot": {
+        "required": [
+          "changeKind",
+          "name",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "changeKind": {
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
       "TrackInfo": {
-        "required": ["durationSeconds", "isDeleted"],
+        "required": [
+          "artworkUrl",
+          "authors",
+          "cacheStatus",
+          "createdAt",
+          "durationSeconds",
+          "id",
+          "isDeleted",
+          "lastTimePlays",
+          "mediaKind",
+          "mediaUrl",
+          "trackName",
+          "updatedAt",
+          "url",
+          "videoId"
+        ],
         "type": "object",
         "properties": {
           "id": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "trackName": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "authors": {
             "type": "array",
             "items": {
               "type": "string"
-            },
-            "nullable": true,
-            "readOnly": true
+            }
           },
           "durationSeconds": {
             "type": "integer",
             "format": "int64"
           },
           "url": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "lastTimePlays": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "artworkUrl": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "videoId": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
+          },
+          "mediaUrl": {
+            "type": "string"
+          },
+          "mediaKind": {
+            "type": "string"
+          },
+          "cacheStatus": {
+            "type": "string"
           },
           "isDeleted": {
             "type": "boolean"
           },
           "createdAt": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "updatedAt": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
       "TrackInfoHubDto": {
-        "required": ["id", "trackName"],
+        "required": [
+          "cacheStatus",
+          "id",
+          "trackName"
+        ],
         "type": "object",
         "properties": {
           "id": {
@@ -1085,28 +1391,77 @@
           "videoId": {
             "type": "string",
             "nullable": true
+          },
+          "mediaUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "mediaKind": {
+            "type": "string",
+            "nullable": true
+          },
+          "cacheStatus": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VolumeUpdateResult": {
+        "required": [
+          "volume",
+          "volumeRevision"
+        ],
+        "type": "object",
+        "properties": {
+          "volume": {
+            "type": "number",
+            "format": "float"
+          },
+          "volumeRevision": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "additionalProperties": false
       },
       "AddNewWaifuEvent": {
+        "required": [
+          "color",
+          "displayName"
+        ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/WaifuInfo"
+                "$ref": "#/components/schemas/WaifuDto"
+              }
+            ],
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
               }
             ],
             "nullable": true
           },
           "displayName": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "color": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -1114,21 +1469,43 @@
       "AdhdConfigEvent": {
         "type": "object",
         "properties": {
-          "configJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "config": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdhdLayoutConfigDto"
+              }
+            ],
             "nullable": true
           }
         },
         "additionalProperties": false
       },
       "AdhdEvent": {
-        "required": ["seconds"],
+        "required": [
+          "seconds"
+        ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "seconds": {
             "type": "integer",
             "format": "int32"
@@ -1212,10 +1589,20 @@
       "AlertEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "media": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MediaPayload"
+                "$ref": "#/components/schemas/MediaDto"
               }
             ],
             "nullable": true
@@ -1224,15 +1611,26 @@
         "additionalProperties": false
       },
       "AlertsEvent": {
+        "required": [
+          "media"
+        ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "media": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MediaPayload"
-            },
-            "nullable": true,
-            "readOnly": true
+              "$ref": "#/components/schemas/MediaDto"
+            }
           }
         },
         "additionalProperties": false
@@ -1240,47 +1638,316 @@
       "AllRefundEvent": {
         "type": "object",
         "properties": {
-          "userJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "AudioQuizStartEvent": {
-        "type": "object",
-        "properties": {
-          "roundJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "AutoMessageEvent": {
-        "type": "object",
-        "properties": {
-          "message": {
+          "correlationId": {
             "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "CancellationToken": {
+        "required": [
+          "canBeCanceled",
+          "isCancellationRequested",
+          "waitHandle"
+        ],
+        "type": "object",
+        "properties": {
+          "isCancellationRequested": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "canBeCanceled": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "waitHandle": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WaitHandle"
+              }
+            ],
+            "readOnly": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChatEventMessageEvent": {
+        "required": [
+          "bits",
+          "bitsInDollars",
+          "botUsername",
+          "channel",
+          "displayName",
+          "id",
+          "isBroadcaster",
+          "isFirstMessage",
+          "isHighlighted",
+          "isModerator",
+          "isSkippingSubMode",
+          "isVip",
+          "message",
+          "roomId",
+          "timestamp",
+          "tmiSent",
+          "userId",
+          "userName"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isModerator": {
+            "type": "boolean"
+          },
+          "isVip": {
+            "type": "boolean"
+          },
+          "isBroadcaster": {
+            "type": "boolean"
+          },
+          "chatColor": {
+            "type": "string",
+            "nullable": true
+          },
+          "customRewardId": {
+            "type": "string",
+            "nullable": true
+          },
+          "bits": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "bitsInDollars": {
+            "type": "number",
+            "format": "double"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "emoteReplacedMessage": {
+            "type": "string",
+            "nullable": true
+          },
+          "isFirstMessage": {
+            "type": "boolean"
+          },
+          "isHighlighted": {
+            "type": "boolean"
+          },
+          "roomId": {
+            "type": "string"
+          },
+          "botUsername": {
+            "type": "string"
+          },
+          "tmiSent": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isSkippingSubMode": {
+            "type": "boolean"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUser"
+              }
+            ],
             "nullable": true
           }
         },
         "additionalProperties": false
       },
       "DeleteMessageEvent": {
+        "required": [
+          "id"
+        ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "id": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmojiRouletteEvent": {
+        "required": [
+          "outcome",
+          "refundedPoints",
+          "refundedRedemptions",
+          "slots"
+        ],
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
+            "nullable": true
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmojiRouletteSlot"
+            }
+          },
+          "outcome": {
+            "enum": [
+              "Miss",
+              "SameEmoji",
+              "Jackpot"
+            ],
+            "type": "string"
+          },
+          "refundedPoints": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "refundedRedemptions": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "EmojiRouletteSlot": {
+        "required": [
+          "emoteId",
+          "name",
+          "provider",
+          "scope"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "emoteId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "FrogDto": {
+        "required": [
+          "commonName",
+          "lastOrder",
+          "orderCount",
+          "pid",
+          "scientificName",
+          "thumbnailUrl",
+          "whenAdded"
+        ],
+        "type": "object",
+        "properties": {
+          "pid": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "commonName": {
+            "type": "string"
+          },
+          "scientificName": {
+            "type": "string"
+          },
+          "family": {
             "type": "string",
             "nullable": true
+          },
+          "russianName": {
+            "type": "string",
+            "nullable": true
+          },
+          "thumbnailUrl": {
+            "type": "string"
+          },
+          "size": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "nullable": true
+          },
+          "category": {
+            "type": "string",
+            "nullable": true
+          },
+          "habits": {
+            "type": "string",
+            "nullable": true
+          },
+          "whenAdded": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastOrder": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -1288,25 +1955,89 @@
       "FrogRollEvent": {
         "type": "object",
         "properties": {
-          "frogJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
           },
-          "twitchUserJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           },
-          "color": {
+          "frog": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FrogDto"
+              }
+            ],
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "FumoDto": {
+        "required": [
+          "character",
+          "lastOrder",
+          "mfcId",
+          "name",
+          "orderCount",
+          "rating",
+          "ratingCount",
+          "thumbnailUrl",
+          "whenAdded"
+        ],
+        "type": "object",
+        "properties": {
+          "mfcId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "character": {
+            "type": "string"
+          },
+          "characterTranslit": {
             "type": "string",
             "nullable": true
+          },
+          "origin": {
+            "type": "string",
+            "nullable": true
+          },
+          "thumbnailUrl": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "number",
+            "format": "double"
+          },
+          "ratingCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "whenAdded": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastOrder": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false
@@ -1314,39 +2045,58 @@
       "FumoFridayEvent": {
         "type": "object",
         "properties": {
-          "displayName": {
+          "correlationId": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
           },
-          "color": {
-            "type": "string",
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
             "nullable": true
           }
         },
         "additionalProperties": false
       },
       "FumoRollEvent": {
-        "required": ["collectedCount", "totalCount"],
+        "required": [
+          "collectedCount",
+          "totalCount"
+        ],
         "type": "object",
         "properties": {
-          "fumoJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
-          },
-          "twitchUserJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
-          },
-          "color": {
+          "correlationId": {
             "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "fumo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FumoDto"
+              }
+            ],
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
             "nullable": true
           },
           "collectedCount": {
@@ -1361,58 +2111,224 @@
         "additionalProperties": false
       },
       "GaoAlertEvent": {
+        "required": [
+          "id",
+          "isJustText"
+        ],
         "type": "object",
         "properties": {
-          "gaoAlertJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "twitchUser": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
+            "nullable": true
+          },
+          "isJustText": {
+            "type": "boolean"
+          },
+          "justText": {
+            "type": "string",
             "nullable": true
           }
         },
         "additionalProperties": false
       },
       "HighliteEvent": {
+        "required": [
+          "color",
+          "id"
+        ],
         "type": "object",
         "properties": {
-          "id": {
+          "correlationId": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
           },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
           "message": {
-            "type": "object",
-            "additionalProperties": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatEventMessageEvent"
+              }
+            ],
             "nullable": true
           },
           "color": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
-      "HusbandInfo": {
+      "HusbandAutoHelloDto": {
+        "required": [
+          "guid",
+          "husbandId",
+          "time"
+        ],
         "type": "object",
         "properties": {
-          "id": {
+          "guid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "husbandId": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "HusbandCoolDownDto": {
+        "required": [
+          "guid",
+          "husbandId",
+          "time"
+        ],
+        "type": "object",
+        "properties": {
+          "guid": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "husbandId": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "HusbandDto": {
+        "required": [
+          "isAutoHelloEnabled",
+          "isPrivated",
+          "orderCount",
+          "twitchId",
+          "whenOrdered"
+        ],
+        "type": "object",
+        "properties": {
+          "twitchId": {
+            "type": "string"
+          },
+          "whenOrdered": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "waifuBrideId": {
             "type": "string",
             "nullable": true
           },
-          "displayName": {
+          "isPrivated": {
+            "type": "boolean"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "waifuRollId": {
             "type": "string",
             "nullable": true
           },
-          "avatarUrl": {
+          "whenPrivated": {
             "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastWeddingCongratulatedMonths": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "isAutoHelloEnabled": {
+            "type": "boolean"
+          },
+          "husbandGreetings": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HusbandAutoHelloDto"
+              }
+            ],
+            "nullable": true
+          },
+          "husbandCoolDown": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HusbandCoolDownDto"
+              }
+            ],
+            "nullable": true
+          },
+          "twitchUser": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
             "nullable": true
           }
         },
         "additionalProperties": false
       },
-      "MediaFilePayload": {
-        "required": ["isFileNotConvertable", "isLocalFile", "type"],
+      "MediaDto": {
+        "required": [
+          "mediaInfo",
+          "uploadStartTime"
+        ],
+        "type": "object",
+        "properties": {
+          "mediaInfo": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MediaInfo"
+              }
+            ]
+          },
+          "uploadStartTime": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MediaFileInfo": {
+        "required": [
+          "extension",
+          "fileName",
+          "filePath",
+          "isFileNotConvertable",
+          "isLocalFile",
+          "type"
+        ],
         "type": "object",
         "properties": {
           "type": {
@@ -1428,19 +2344,16 @@
             "type": "string"
           },
           "filePath": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "isLocalFile": {
             "type": "boolean"
           },
           "fileName": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "extension": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "isFileNotConvertable": {
             "type": "boolean"
@@ -1448,58 +2361,62 @@
         },
         "additionalProperties": false
       },
-      "MediaInfoPayload": {
+      "MediaInfo": {
+        "required": [
+          "fileInfo",
+          "id",
+          "metaInfo",
+          "positionInfo",
+          "stylesInfo",
+          "textInfo"
+        ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "nullable": true
+            "format": "uuid"
           },
           "textInfo": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MediaTextPayload"
+                "$ref": "#/components/schemas/MediaTextInfo"
               }
-            ],
-            "nullable": true
+            ]
           },
           "fileInfo": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MediaFilePayload"
+                "$ref": "#/components/schemas/MediaFileInfo"
               }
-            ],
-            "nullable": true
+            ]
           },
           "positionInfo": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MediaPositionPayload"
+                "$ref": "#/components/schemas/MediaPositionInfo"
               }
-            ],
-            "nullable": true
+            ]
           },
           "metaInfo": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MediaMetaPayload"
+                "$ref": "#/components/schemas/MediaMetaInfo"
               }
-            ],
-            "nullable": true
+            ]
           },
           "stylesInfo": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/MediaStylesPayload"
+                "$ref": "#/components/schemas/MediaStylesInfo"
               }
-            ],
-            "nullable": true
+            ]
           }
         },
         "additionalProperties": false
       },
-      "MediaMetaPayload": {
+      "MediaMetaInfo": {
         "required": [
+          "displayName",
           "duration",
           "isEnabled",
           "isFreezeRequired",
@@ -1517,14 +2434,14 @@
           },
           "twitchGuid": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
           },
           "vip": {
             "type": "boolean"
           },
           "displayName": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "isLooped": {
             "type": "boolean"
@@ -1537,7 +2454,11 @@
             "format": "int32"
           },
           "priority": {
-            "enum": ["Low", "Normal", "High"],
+            "enum": [
+              "Low",
+              "Normal",
+              "High"
+            ],
             "type": "string"
           },
           "volume": {
@@ -1550,25 +2471,7 @@
         },
         "additionalProperties": false
       },
-      "MediaPayload": {
-        "type": "object",
-        "properties": {
-          "mediaInfo": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/MediaInfoPayload"
-              }
-            ],
-            "nullable": true
-          },
-          "uploadStartTime": {
-            "type": "string",
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "MediaPositionPayload": {
+      "MediaPositionInfo": {
         "required": [
           "height",
           "isHorizontalCenter",
@@ -1629,8 +2532,11 @@
         },
         "additionalProperties": false
       },
-      "MediaStylesPayload": {
-        "required": ["isBorder", "isShowLetterbox"],
+      "MediaStylesInfo": {
+        "required": [
+          "isBorder",
+          "isShowLetterbox"
+        ],
         "type": "object",
         "properties": {
           "isBorder": {
@@ -1642,11 +2548,10 @@
         },
         "additionalProperties": false
       },
-      "MediaTextPayload": {
-        "required": ["hasKeywordSymbolDelimiter", "keywordSymbolDelimiter"],
+      "MediaTextInfo": {
         "type": "object",
         "properties": {
-          "keywordsColor": {
+          "keyWordsColor": {
             "type": "string",
             "nullable": true
           },
@@ -1662,12 +2567,9 @@
             "type": "string",
             "nullable": true
           },
-          "keywordSymbolDelimiter": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "hasKeywordSymbolDelimiter": {
-            "type": "boolean"
+          "keyWordSybmolDelimiter": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -1675,10 +2577,20 @@
       "MergeWaifuEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/WaifuInfo"
+                "$ref": "#/components/schemas/WaifuDto"
               }
             ],
             "nullable": true
@@ -1686,24 +2598,18 @@
           "husband": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/HusbandInfo"
+                "$ref": "#/components/schemas/HusbandDto"
               }
             ],
-            "nullable": true
-          },
-          "avatar": {
-            "type": "string",
-            "nullable": true
-          },
-          "color": {
-            "type": "string",
             "nullable": true
           }
         },
         "additionalProperties": false
       },
       "MikuMikuBeamEvent": {
-        "required": ["users"],
+        "required": [
+          "users"
+        ],
         "type": "object",
         "properties": {
           "correlationId": {
@@ -1725,42 +2631,139 @@
         },
         "additionalProperties": false
       },
-      "MikuMondayEvent": {
+      "MikuModuleDto": {
+        "required": [
+          "lastOrder",
+          "orderCount",
+          "pageId",
+          "thumbnailUrl",
+          "title",
+          "whenAdded"
+        ],
         "type": "object",
         "properties": {
-          "mikuMondayJson": {
+          "pageId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "japaneseName": {
+            "type": "string",
+            "nullable": true
+          },
+          "designer": {
+            "type": "string",
+            "nullable": true
+          },
+          "thumbnailUrl": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "songs": {
+            "type": "string",
+            "nullable": true
+          },
+          "whenAdded": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastOrder": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "MikuMondayEvent": {
+        "required": [
+          "id",
+          "skipAvailableTracksUpdate"
+        ],
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "twitchUser": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
+            "nullable": true
+          },
+          "selectedTrack": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MikuTrackDto"
+              }
+            ],
+            "nullable": true
+          },
+          "availableTracks": {
             "type": "array",
             "items": {
-              "type": "integer",
-              "format": "int32"
+              "$ref": "#/components/schemas/MikuTrackDto"
             },
             "nullable": true
+          },
+          "skipAvailableTracksUpdate": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
       },
       "MikuRollEvent": {
-        "required": ["collectedCount", "totalCount"],
+        "required": [
+          "collectedCount",
+          "totalCount"
+        ],
         "type": "object",
         "properties": {
-          "mikuModuleJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
-          },
-          "twitchUserJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
-          },
-          "color": {
+          "correlationId": {
             "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "module": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MikuModuleDto"
+              }
+            ],
+            "nullable": true
+          },
+          "user": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TwitchUserDto"
+              }
+            ],
             "nullable": true
           },
           "collectedCount": {
@@ -1774,76 +2777,209 @@
         },
         "additionalProperties": false
       },
-      "NewMessageEvent": {
+      "MikuTrackDto": {
+        "required": [
+          "artist",
+          "id",
+          "number",
+          "title",
+          "url"
+        ],
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "nullable": true
+            "format": "uuid"
           },
-          "messageJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
-          }
-        },
-        "additionalProperties": false
-      },
-      "PostTwitchInfoEvent": {
-        "type": "object",
-        "properties": {
-          "clientId": {
-            "type": "string",
-            "nullable": true
+          "number": {
+            "type": "integer",
+            "format": "int32"
           },
-          "secret": {
+          "artist": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "thumbnailUrl": {
             "type": "string",
             "nullable": true
           }
         },
         "additionalProperties": false
       },
-      "PrizesEvent": {
+      "NewMessageEvent": {
+        "required": [
+          "id"
+        ],
         "type": "object",
         "properties": {
-          "prizesJson": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatEventMessageEvent"
+              }
+            ],
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "PredictionEvent": {
+        "required": [
+          "id",
+          "outcomes",
+          "phase",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "locksAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "endedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "winningOutcomeId": {
+            "type": "string",
+            "nullable": true
+          },
+          "outcomes": {
             "type": "array",
             "items": {
-              "type": "integer",
-              "format": "int32"
-            },
-            "nullable": true
+              "$ref": "#/components/schemas/PredictionOutcomeEvent"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "PredictionOutcomeEvent": {
+        "required": [
+          "channelPoints",
+          "color",
+          "id",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          },
+          "channelPoints": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SafeWaitHandle": {
+        "required": [
+          "isClosed",
+          "isInvalid"
+        ],
+        "type": "object",
+        "properties": {
+          "isClosed": {
+            "type": "boolean",
+            "readOnly": true
+          },
+          "isInvalid": {
+            "type": "boolean",
+            "readOnly": true
           }
         },
         "additionalProperties": false
       },
       "ScreenEmojisParticlesEvent": {
+        "required": [
+          "message"
+        ],
         "type": "object",
         "properties": {
-          "messageJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "message": {
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
       "ScreenParticlesEvent": {
+        "required": [
+          "particles"
+        ],
         "type": "object",
         "properties": {
-          "particlesJson": {
-            "type": "array",
-            "items": {
-              "type": "integer",
-              "format": "int32"
-            },
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
             "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "particles": {
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -1851,10 +2987,20 @@
       "ShowCurrentWifeEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/WaifuInfo"
+                "$ref": "#/components/schemas/WaifuDto"
               }
             ],
             "nullable": true
@@ -1862,32 +3008,95 @@
           "husband": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/HusbandInfo"
+                "$ref": "#/components/schemas/HusbandDto"
               }
             ],
-            "nullable": true
-          },
-          "avatar": {
-            "type": "string",
-            "nullable": true
-          },
-          "color": {
-            "type": "string",
             "nullable": true
           }
         },
         "additionalProperties": false
       },
       "TikTokEditEvent": {
+        "required": [
+          "guid",
+          "text"
+        ],
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "guid": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "TwitchUser": {
+        "required": [
+          "createdAt",
+          "displayName",
+          "isInBlockList",
+          "isModerator",
+          "isVip",
+          "lastUpdated",
+          "twitchId",
+          "userLogin"
+        ],
+        "type": "object",
+        "properties": {
+          "twitchId": {
+            "type": "string"
+          },
+          "userLogin": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "profileImageUrl": {
             "type": "string",
             "nullable": true
           },
-          "text": {
+          "chatColor": {
             "type": "string",
             "nullable": true
+          },
+          "isModerator": {
+            "type": "boolean"
+          },
+          "isVip": {
+            "type": "boolean"
+          },
+          "followedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "lastUpdated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "aliasNickname": {
+            "type": "string",
+            "nullable": true
+          },
+          "isInBlockList": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -1959,24 +3168,93 @@
         },
         "additionalProperties": false
       },
-      "WaifuInfo": {
+      "VipAlertEvent": {
+        "required": [
+          "displayName"
+        ],
         "type": "object",
         "properties": {
-          "id": {
+          "correlationId": {
             "type": "string",
+            "format": "uuid",
             "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "displayName": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "WaifuDto": {
+        "required": [
+          "age",
+          "imageUrl",
+          "isAdded",
+          "isMerged",
+          "isPrivated",
+          "lastOrder",
+          "name",
+          "orderCount",
+          "shikiId",
+          "whenAdded"
+        ],
+        "type": "object",
+        "properties": {
+          "shikiId": {
+            "type": "string"
           },
           "name": {
+            "type": "string"
+          },
+          "age": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "anime": {
             "type": "string",
             "nullable": true
+          },
+          "manga": {
+            "type": "string",
+            "nullable": true
+          },
+          "whenAdded": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastOrder": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "orderCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isPrivated": {
+            "type": "boolean"
           },
           "imageUrl": {
+            "type": "string"
+          },
+          "audioId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "audioName": {
             "type": "string",
             "nullable": true
           },
-          "source": {
-            "type": "string",
-            "nullable": true
+          "isMerged": {
+            "type": "boolean"
+          },
+          "isAdded": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -1984,55 +3262,92 @@
       "WaifuRollEvent": {
         "type": "object",
         "properties": {
+          "correlationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "ackTimeoutMs": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "waifu": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/WaifuInfo"
+                "$ref": "#/components/schemas/WaifuDto"
               }
             ],
             "nullable": true
           },
-          "displayName": {
-            "type": "string",
-            "nullable": true
-          },
-          "color": {
-            "type": "string",
+          "husband": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/HusbandDto"
+              }
+            ],
             "nullable": true
           }
         },
         "additionalProperties": false
       },
+      "WaitHandle": {
+        "required": [
+          "handle",
+          "safeWaitHandle"
+        ],
+        "type": "object",
+        "properties": {
+          "handle": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IntPtr"
+              }
+            ],
+            "deprecated": true
+          },
+          "safeWaitHandle": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/SafeWaitHandle"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
       "ScoreboardColors": {
+        "required": [
+          "backgroundColor",
+          "borderColor",
+          "fightModeColor",
+          "mainColor",
+          "playerNamesColor",
+          "scoreColor",
+          "tournamentTitleColor"
+        ],
         "type": "object",
         "properties": {
           "mainColor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "playerNamesColor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "tournamentTitleColor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "fightModeColor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "scoreColor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "backgroundColor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "borderColor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -2127,52 +3442,59 @@
         "additionalProperties": false
       },
       "ScoreboardMeta": {
+        "required": [
+          "fightRule",
+          "title"
+        ],
         "type": "object",
         "properties": {
           "title": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "fightRule": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
       "ScoreboardPlayer": {
-        "required": ["score"],
+        "required": [
+          "final",
+          "flag",
+          "name",
+          "score",
+          "sponsor",
+          "tag"
+        ],
         "type": "object",
         "properties": {
           "name": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "sponsor": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "score": {
             "type": "integer",
             "format": "int32"
           },
           "tag": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "flag": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "final": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           }
         },
         "additionalProperties": false
       },
       "ScoreboardSnapshot": {
-        "required": ["animationDuration", "isVisible"],
+        "required": [
+          "animationDuration",
+          "isVisible"
+        ],
         "type": "object",
         "properties": {
           "player1": {

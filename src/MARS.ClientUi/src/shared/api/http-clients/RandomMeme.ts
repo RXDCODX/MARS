@@ -13,6 +13,9 @@
 import type {
   CreateMemeOrderDto,
   CreateMemeTypeDto,
+  MediaInfo,
+  MemeOrderDto,
+  MemeTypeDto,
   OperationResult,
   ProblemDetails,
   UpdateMemeOrderDto,
@@ -227,6 +230,28 @@ export class RandomMeme<
   ) =>
     this.request<OperationResult<MemeOrderDto>, any>({
       path: `/api/RandomMeme/random`,
+      method: "GET",
+      query: query,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags RandomMeme
+   * @name RandomMemeNextList
+   * @request GET:/api/RandomMeme/next
+   * @response `200` `OperationResult<MediaInfo>` OK
+   */
+  randomMemeNextList = (
+    query?: {
+      folderPath: string;
+      displayName: string;
+    },
+    params: RequestParams = {}
+  ) =>
+    this.request<OperationResult<MediaInfo>, any>({
+      path: `/api/RandomMeme/next`,
       method: "GET",
       query: query,
       format: "json",

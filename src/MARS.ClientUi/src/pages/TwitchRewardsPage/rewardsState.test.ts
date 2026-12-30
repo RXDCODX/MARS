@@ -30,6 +30,7 @@ const reward = (
   isGlobalCooldownEnabled: false,
   shouldRedemptionsSkipRequestQueue: false,
   isDeleted: false,
+  bindingStatus: "Unknown",
   twitchRewardId: "tw-1",
   ...overrides,
 });

@@ -10,7 +10,12 @@
  * ---------------------------------------------------------------
  */
 
-import type { OperationResult } from "../types/data-contracts";
+import type {
+  OperationResult,
+  ShikimoriCharacterRef,
+  ShikimoriRateLimiterInfo,
+  ShikimoriTitleRef,
+} from "../types/data-contracts";
 import { HttpClient, RequestParams } from "./http-client";
 
 export class Shikimori<

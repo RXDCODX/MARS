@@ -4,7 +4,7 @@ import { Music2, Plus, Search, X } from "lucide-react";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 
-import type { YouTubeSearchResult } from "@/shared/api";
+import type { YouTubeSearchResultDto as YouTubeSearchResult } from "@/shared/api";
 
 import styles from "./AddTrackModal.module.scss";
 import { formatResultDuration, isDirectTrackInput } from "./addTrackSearch";

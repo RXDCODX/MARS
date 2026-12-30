@@ -9,7 +9,7 @@ PowerShell 5.1. Запускаются из любого каталога — к
 | Скрипт | Назначение |
 |---|---|
 | `build.ps1` | restore / build / publish одного сервиса |
-| `check-contracts.ps1` | проверка актуальности снимков контрактов Alerts |
+| `check-contracts.ps1` | проверка актуальности контрактов всех сервисов и сгенерированного API в MARS.ClientUi |
 | `check-dev-volumes.ps1` | проверка dev-volume mounts в docker-compose.dev.yml |
 | `clean.ps1` | очистка артефактов сборки |
 | `common.ps1` | общие функции (подключается, не запускается) |
@@ -19,7 +19,7 @@ PowerShell 5.1. Запускаются из любого каталога — к
 | `env-sync.ps1` | сверка и пересборка `.env.development`/`.env.production` по шаблону с сохранением значений |
 | `format.ps1` | CSharpier format / check |
 | `frontend.ps1` | сборка фронтендов (gateway client, MediaStorage) |
-| `generate-contracts.ps1` | офлайн-снимки контрактов MARS.Alerts |
+| `generate-contracts.ps1` | офлайн-экспорт OpenAPI всех сервисов, merged-схемы, снимки Alerts и перегенерация `src/shared/api` |
 | `local.ps1` | локальный запуск сервисов |
 | `migrate.ps1` | миграции БД (поиск проекта по design-time factory) |
 | `ports.ps1` | пересборка хостовых портов из MARS_PORT_BASE |

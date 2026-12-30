@@ -20,6 +20,7 @@ const reward: ChannelRewardRecord = {
   isGlobalCooldownEnabled: false,
   shouldRedemptionsSkipRequestQueue: false,
   isDeleted: false,
+  bindingStatus: "Unknown",
   backgroundColor: "#ff0000",
   twitchRewardId: "tw-1",
 };

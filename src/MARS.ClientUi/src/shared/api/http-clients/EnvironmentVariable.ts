@@ -11,6 +11,7 @@
  */
 
 import type {
+  EnvironmentVariable,
   OperationResult,
   SetEnvironmentVariableRequest,
 } from "../types/data-contracts";
@@ -25,10 +26,10 @@ export class EnvironmentVariable<
    * @tags EnvironmentVariable
    * @name EnvironmentVariableList
    * @request GET:/api/EnvironmentVariable
-   * @response `200` `EnvironmentVariableListOperationResult` OK
+   * @response `200` `OperationResult<EnvironmentVariable[]>` OK
    */
   environmentVariableList = (params: RequestParams = {}) =>
-    this.request<EnvironmentVariableListOperationResult, any>({
+    this.request<OperationResult<EnvironmentVariable[]>, any>({
       path: `/api/EnvironmentVariable`,
       method: "GET",
       format: "json",
@@ -60,10 +61,10 @@ export class EnvironmentVariable<
    * @tags EnvironmentVariable
    * @name EnvironmentVariableDetail
    * @request GET:/api/EnvironmentVariable/{key}
-   * @response `200` `EnvironmentVariableOperationResult` OK
+   * @response `200` `OperationResult<EnvironmentVariable>` OK
    */
   environmentVariableDetail = (key: string, params: RequestParams = {}) =>
-    this.request<EnvironmentVariableOperationResult, any>({
+    this.request<OperationResult<EnvironmentVariable>, any>({
       path: `/api/EnvironmentVariable/${key}`,
       method: "GET",
       format: "json",

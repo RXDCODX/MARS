@@ -11,10 +11,13 @@
  */
 
 import type {
-  CacheStatusResult,
+  BaseTrackInfo,
   OperationResult,
+  PlayerState,
+  QueueItem,
   QueueReorderRequest,
-  YouTubeSearchResult,
+  YouTubeCacheStatusDto,
+  YouTubeSearchResultDto,
 } from "../types/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
 
@@ -120,47 +123,6 @@ export class SoundRequest<
    * No description
    *
    * @tags SoundRequest
-   * @name SoundRequestSearchList
-   * @request GET:/api/SoundRequest/search
-   * @response `200` `OperationResult<YouTubeSearchResult[]>` OK
-   */
-  soundRequestSearchList = (
-    query?: {
-      query: string;
-      /**
-       * @format int32
-       * @default 10
-       */
-      limit?: number;
-    },
-    params: RequestParams = {}
-  ) =>
-    this.request<OperationResult<YouTubeSearchResult[]>, any>({
-      path: `/api/SoundRequest/search`,
-      method: "GET",
-      query: query,
-      format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags SoundRequest
-   * @name SoundRequestCacheStatusList
-   * @request GET:/api/SoundRequest/cache/{videoId}
-   * @response `200` `OperationResult<CacheStatusResult>` OK
-   */
-  soundRequestCacheStatusList = (videoId: string, params: RequestParams = {}) =>
-    this.request<OperationResult<CacheStatusResult>, any>({
-      path: `/api/SoundRequest/cache/${videoId}`,
-      method: "GET",
-      format: "json",
-      ...params,
-    });
-  /**
-   * No description
-   *
-   * @tags SoundRequest
    * @name SoundRequestQueueDelete
    * @request DELETE:/api/SoundRequest/queue/{queueItemId}
    * @response `200` `OperationResult` OK
@@ -190,6 +152,47 @@ export class SoundRequest<
       path: `/api/SoundRequest/add-track`,
       method: "POST",
       query: query,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags SoundRequest
+   * @name SoundRequestSearchList
+   * @request GET:/api/SoundRequest/search
+   * @response `200` `OperationResult<YouTubeSearchResultDto[]>` OK
+   */
+  soundRequestSearchList = (
+    query?: {
+      query: string;
+      /**
+       * @format int32
+       * @default 10
+       */
+      limit: number;
+    },
+    params: RequestParams = {}
+  ) =>
+    this.request<OperationResult<YouTubeSearchResultDto[]>, any>({
+      path: `/api/SoundRequest/search`,
+      method: "GET",
+      query: query,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags SoundRequest
+   * @name SoundRequestCacheDetail
+   * @request GET:/api/SoundRequest/cache/{videoId}
+   * @response `200` `OperationResult<YouTubeCacheStatusDto>` OK
+   */
+  soundRequestCacheDetail = (videoId: string, params: RequestParams = {}) =>
+    this.request<OperationResult<YouTubeCacheStatusDto>, any>({
+      path: `/api/SoundRequest/cache/${videoId}`,
+      method: "GET",
       format: "json",
       ...params,
     });

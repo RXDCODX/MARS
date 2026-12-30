@@ -23,7 +23,7 @@ import { MediaInfoApi } from "./MediaInfoApi";
 import { MediaStorage } from "./MediaStorage";
 import { Memory } from "./Memory";
 import { Obs } from "./Obs";
-import { OverlayTest } from "./OverlayTest";
+import { OverlayTestEvent } from "./OverlayTestEvent";
 import { RandomMeme } from "./RandomMeme";
 import { RootState } from "./RootState";
 import { RxdcodxViewers } from "./RxdcodxViewers";
@@ -64,7 +64,7 @@ const clients: Array<[string, ClientCtor]> = [
   ["MediaStorage", MediaStorage],
   ["Memory", Memory],
   ["Obs", Obs],
-  ["OverlayTest", OverlayTest],
+  ["OverlayTestEvent", OverlayTestEvent],
   ["RandomMeme", RandomMeme],
   ["RootState", RootState],
   ["RxdcodxViewers", RxdcodxViewers],

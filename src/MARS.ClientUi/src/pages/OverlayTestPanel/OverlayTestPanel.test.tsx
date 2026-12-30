@@ -6,14 +6,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Providers } from "@/tests/renderWithProviders";
 
 /**
- * `OverlayTest` — сгенерированный клиент. Страница отправляет события через
- * Gateway, поэтому в тесте мокается только сетевой вызов, а шаблоны остаются
- * настоящими: их состав — часть проверяемого поведения.
+ * `OverlayTestEvent` — сгенерированный клиент. Страница отправляет события
+ * через Gateway, поэтому в тесте мокается только сетевой вызов, а шаблоны
+ * остаются настоящими: их состав — часть проверяемого поведения.
  */
 const send = vi.hoisted(() => vi.fn());
 
-vi.mock("@/shared/api/http-clients/OverlayTest", () => ({
-  OverlayTest: class {
+vi.mock("@/shared/api/http-clients/OverlayTestEvent", () => ({
+  OverlayTestEvent: class {
     overlayTestEventCreate = send;
   },
 }));
@@ -69,7 +69,7 @@ describe("OverlayTestPanel", () => {
     await waitFor(() => {
       expect(send).toHaveBeenCalledWith({
         eventName: "MichaelJackson",
-        payloadJson: null,
+        payloadJson: undefined,
       });
     });
     expect(await screen.findByText("Отправлено")).toBeTruthy();

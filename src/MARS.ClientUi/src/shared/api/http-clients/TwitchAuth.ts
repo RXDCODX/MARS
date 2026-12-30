@@ -10,7 +10,10 @@
  * ---------------------------------------------------------------
  */
 
-import type { OperationResult } from "../types/data-contracts";
+import type {
+  OperationResult,
+  TwitchAuthStatusResponse,
+} from "../types/data-contracts";
 import { HttpClient, RequestParams } from "./http-client";
 
 export class TwitchAuth<
@@ -22,23 +25,23 @@ export class TwitchAuth<
    * @tags TwitchAuth
    * @name TwitchAuthUserAuthList
    * @request GET:/api/TwitchAuth/user-auth
-   * @response `200` `OperationResult<any>` OK
+   * @response `200` `OperationResult` OK
    */
   twitchAuthUserAuthList = (
     query?: {
       code: string;
       error: string;
+      state: string;
     },
     params: RequestParams = {}
   ) =>
-    this.request<OperationResult<any>, any>({
+    this.request<OperationResult, any>({
       path: `/api/TwitchAuth/user-auth`,
       method: "GET",
       query: query,
       format: "json",
       ...params,
     });
-
   /**
    * No description
    *
@@ -54,7 +57,27 @@ export class TwitchAuth<
       format: "json",
       ...params,
     });
-
+  /**
+   * No description
+   *
+   * @tags TwitchAuth
+   * @name TwitchAuthAuthorizeUrlList
+   * @request GET:/api/TwitchAuth/authorize-url
+   * @response `200` `OperationResult<string>` OK
+   */
+  twitchAuthAuthorizeUrlList = (
+    query?: {
+      account: string;
+    },
+    params: RequestParams = {}
+  ) =>
+    this.request<OperationResult<string>, any>({
+      path: `/api/TwitchAuth/authorize-url`,
+      method: "GET",
+      query: query,
+      format: "json",
+      ...params,
+    });
   /**
    * No description
    *
@@ -67,26 +90,6 @@ export class TwitchAuth<
     this.request<OperationResult<string>, any>({
       path: `/api/TwitchAuth/reconnect`,
       method: "POST",
-      format: "json",
-      ...params,
-    });
-
-  /**
-   * No description
-   *
-   * @tags TwitchAuth
-   * @name TwitchAuthAuthorizeUrlList
-   * @request GET:/api/TwitchAuth/authorize-url
-   * @response `200` `OperationResult<string>` OK
-   */
-  twitchAuthAuthorizeUrlList = (
-    query?: { account?: string },
-    params: RequestParams = {}
-  ) =>
-    this.request<OperationResult<string>, any>({
-      path: `/api/TwitchAuth/authorize-url`,
-      method: "GET",
-      query: query,
       format: "json",
       ...params,
     });

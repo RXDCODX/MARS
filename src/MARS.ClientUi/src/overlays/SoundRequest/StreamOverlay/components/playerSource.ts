@@ -1,11 +1,19 @@
-import type { CacheStatus, MediaKind } from "@/shared/api";
+export type CacheStatus =
+  | "none"
+  | "queued"
+  | "downloading"
+  | "ready"
+  | "failed"
+  | "evicted";
+
+export type MediaKind = "video" | "audio";
 
 export interface PlayableTrack {
   url?: string;
   mediaUrl?: string;
-  cacheStatus?: CacheStatus;
+  cacheStatus?: CacheStatus | string;
   videoId?: string;
-  mediaKind?: MediaKind;
+  mediaKind?: MediaKind | string;
 }
 
 export interface PlayableTrackIdentity {
@@ -114,7 +122,9 @@ export function buildPlayerKey(
 }
 
 /** Подпись состояния ожидания кеша для оверлея. */
-export function getPlayerWaitingLabel(cacheStatus?: CacheStatus): string {
+export function getPlayerWaitingLabel(
+  cacheStatus?: CacheStatus | string
+): string {
   return cacheStatus === "failed"
     ? "Не удалось подготовить трек"
     : "Готовится…";

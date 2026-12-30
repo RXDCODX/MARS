@@ -30,8 +30,8 @@ scripts/
 | `verify` | fail-fast гейт: формат → правило типов → сборка Release → тесты | останавливается до сборки при нарушении правила классов |
 | `format` | `dotnet csharpier format` / `check` | формат обязателен перед пушем |
 | `frontend` | оба фронтенда: Yarn 4 для клиента шлюза, npm для страницы хранилища | менялся клиент |
-| `generate-contracts` | офлайн-снимки контрактов MARS.Alerts (OpenAPI REST + SignalR hubs) для MARS.ClientUi | менялся Alerts API/хабы |
-| `check-contracts` | проверка актуальности снимков контрактов Alerts в MARS.ClientUi (офлайн) | гейт, вызывается из verify |
+| `generate-contracts` | офлайн-экспорт OpenAPI всех сервисов, merged-схемы и снимки Alerts, перегенерация `src/shared/api` MARS.ClientUi | менялись API/хабы любого сервиса |
+| `check-contracts` | проверка актуальности merged-схем, снимков Alerts и сгенерированного `src/shared/api` (офлайн) | гейт, вызывается из verify |
 | `e2e` | стенд целиком (e2e-compose с публикацией RabbitMQ) и навигационные тесты клиента на Playwright | проверка, что стенд живой |
 | `coverage` | локальный замер покрытия тем же путём, что CI; фронтенд (`-Frontend`/`--frontend`, `-All`/`--all`) считается отдельно | ответ на вопрос «покрыли ли мы сервис X» |
 | `release` | образы релиза: список, сборка, публикация, тег версии | подготовка релиза |
@@ -108,6 +108,23 @@ Compose-файлов четыре, и у каждого одна роль: `dock
 
 Алгоритм один на обе платформы — `scripts/env_sync.py`; обёртки
 `env-sync.ps1`/`env-sync.sh` только передают действие, среду и `Force`.
+
+## Контракты ClientUi
+
+`generate-contracts` и `check-contracts` — тонкие обёртки над общим харнессом
+`src/MARS.ClientUi/scripts/contracts.js`. Харнесс собирает host-проекты
+сервисов и запускает каждый с `--generate-api <каталог>` (без Kestrel, БД,
+RabbitMQ и сети), затем сливает per-service `swagger_v1.json`/`swagger_hubs.json`
+в `swagger_api.json`/`swagger_hubs.json` тем же правилом, что и живой
+`fetch-swagger-specs.js` (порядок `SERVICES`, при дублях побеждает первый
+сервис), обновляет снимки `swagger_alerts_v1.json`/`swagger_alerts_hubs.json`
+и перегенерирует `src/shared/api` через `build-api.js`. `check-contracts`
+делает всё это во временном каталоге и сравнивает с репозиторием,
+нормализуя CRLF/LF; при расхождении печатает список файлов и подсказку
+запустить `generate-contracts`. Параметр `-Output`/`--output` задаёт каталог
+api-снимков (по умолчанию `src/MARS.ClientUi/api`). Ручные файлы
+(`manual/`, `realtime/`, README и тесты в генерируемых каталогах) не
+сравниваются и не удаляются.
 
 ## Интерактивный режим
 
