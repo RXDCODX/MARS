@@ -233,6 +233,10 @@ jobs:
         working-directory: src/MARS.ClientUi
         run: yarn install --immutable
 
+      - name: Тест офлайн-харнесса контрактов
+        working-directory: src/MARS.ClientUi
+        run: yarn test:contracts
+
       - name: Проверить контракты и сгенерированный API
         run: bash scripts/unix/check-contracts.sh
 

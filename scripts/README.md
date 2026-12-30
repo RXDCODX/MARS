@@ -124,7 +124,9 @@ RabbitMQ и сети), затем сливает per-service `swagger_v1.json`/`
 запустить `generate-contracts`. Параметр `-Output`/`--output` задаёт каталог
 api-снимков (по умолчанию `src/MARS.ClientUi/api`). Ручные файлы
 (`manual/`, `realtime/`, README и тесты в генерируемых каталогах) не
-сравниваются и не удаляются.
+сравниваются и не удаляются. Логика харнесса покрыта тестами
+`yarn test:contracts` (`node --test scripts/contracts.test.mjs`); job
+`api-contracts` запускает их перед `check-contracts`.
 
 ## Интерактивный режим
 

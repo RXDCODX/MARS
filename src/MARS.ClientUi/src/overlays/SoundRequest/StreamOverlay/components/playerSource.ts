@@ -11,9 +11,11 @@ export type MediaKind = "video" | "audio";
 export interface PlayableTrack {
   url?: string;
   mediaUrl?: string;
-  cacheStatus?: CacheStatus | string;
+  // Сервер отдаёт эти поля строкой (в том числе из старой БД), поэтому не
+  // сужаем их до CacheStatus/MediaKind: известные значения описаны этими типами.
+  cacheStatus?: string;
   videoId?: string;
-  mediaKind?: MediaKind | string;
+  mediaKind?: string;
 }
 
 export interface PlayableTrackIdentity {
@@ -122,9 +124,7 @@ export function buildPlayerKey(
 }
 
 /** Подпись состояния ожидания кеша для оверлея. */
-export function getPlayerWaitingLabel(
-  cacheStatus?: CacheStatus | string
-): string {
+export function getPlayerWaitingLabel(cacheStatus?: string): string {
   return cacheStatus === "failed"
     ? "Не удалось подготовить трек"
     : "Готовится…";

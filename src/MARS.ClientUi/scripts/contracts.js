@@ -33,7 +33,7 @@ const GATEWAY_URL = "http://localhost:9155";
 
 // Порядок важен: при совпадении путей и схем побеждает первый сервис.
 // Состав совпадает с SERVICES в fetch-swagger-specs.js.
-const SERVICES = [
+export const SERVICES = [
   {
     name: "TwitchCore",
     project: "src/MARS.Twitch/MARS.Twitch.Host/MARS.Twitch.Host.csproj",
@@ -88,18 +88,22 @@ const SERVICES = [
   },
 ];
 
-const API_SNAPSHOT_FILES = [
+export const API_SNAPSHOT_FILES = [
   "swagger_api.json",
   "swagger_hubs.json",
   "swagger_alerts_v1.json",
   "swagger_alerts_hubs.json",
 ];
 
-const GENERATED_DIRECTORIES = ["types", "http-clients", "signalr-clients"];
-const GENERATED_ROOT_FILES = ["api-config.ts", "index.ts"];
+export const GENERATED_DIRECTORIES = [
+  "types",
+  "http-clients",
+  "signalr-clients",
+];
+export const GENERATED_ROOT_FILES = ["api-config.ts", "index.ts"];
 
 // Поддерживаются вручную внутри генерируемых каталогов, см. build-api.js.
-const PRESERVED_FILES = new Set([
+export const PRESERVED_FILES = new Set([
   "types/README.md",
   "http-clients/README.md",
   "http-clients/httpClients.test.ts",
@@ -194,7 +198,7 @@ function rewriteRefs(value, rewrites) {
 // слиянии сервисов такие имена сталкиваются с разной полезной нагрузкой, и
 // правило «первый победил» подменило бы тип ответа чужим сервисом. Даём им
 // уникальные имена по сервису и типу нагрузки и обновляем ссылки.
-function normalizeServiceSchemaNames(spec, serviceName) {
+export function normalizeServiceSchemaNames(spec, serviceName) {
   const schemas = spec.components?.schemas;
   if (!schemas) {
     return spec;
@@ -251,7 +255,7 @@ function normalizeServiceSchemaNames(spec, serviceName) {
   return spec;
 }
 
-function mergeSpecs(specs) {
+export function mergeSpecs(specs) {
   const mergedPaths = {};
   const mergedSchemas = {};
 
@@ -304,26 +308,6 @@ function exportServices(exportRoot) {
   const restSpecs = {};
   const hubsSpecs = {};
 
-  // MediaStorage до UseMarsDefaults проверяет смонтированную Git-рабочую
-  // копию wwwroot. Для офлайн-экспорта достаточно временного репозитория с
-  // ожидаемым remote: синхронизация выключена, БД и файлы не нужны.
-  const mediaGitDir = resolve(exportRoot, ".media-storage-git");
-  const mediaGitUrl = "https://example.invalid/media-storage.git";
-  fs.mkdirSync(mediaGitDir, { recursive: true });
-  runOrFail("git", ["init", "-q", mediaGitDir], "Инициализация временного media-git");
-  runOrFail(
-    "git",
-    ["-C", mediaGitDir, "remote", "add", "origin", mediaGitUrl],
-    "Настройка remote временного media-git"
-  );
-  const mediaStorageEnv = {
-    ...process.env,
-    ASPNETCORE_WEBROOT: mediaGitDir,
-    MediaGit__RepositoryUrl: mediaGitUrl,
-    MediaGit__RemoteName: "origin",
-    MediaGit__Enabled: "false",
-  };
-
   for (const service of SERVICES) {
     const projectPath = resolve(REPO_ROOT, service.project);
     const serviceDir = resolve(exportRoot, service.name);
@@ -343,8 +327,7 @@ function exportServices(exportRoot) {
         "--generate-api",
         serviceDir,
       ],
-      `Экспорт OpenAPI ${service.name}`,
-      { env: service.name === "MediaStorage" ? mediaStorageEnv : process.env }
+      `Экспорт OpenAPI ${service.name}`
     );
 
     const restPath = resolve(serviceDir, "swagger_v1.json");
@@ -396,11 +379,11 @@ function writeMergedSpecs(exportRoot, targetApiDir) {
   // Свежие снимки Alerts: сырой экспорт сервиса, как их ждёт check-contracts.
   fs.writeFileSync(
     resolve(targetApiDir, "swagger_alerts_v1.json"),
-    fs.readFileSync(resolve(exportRoot, "Alerts/swagger_v1.json"))
+    readAlertsSnapshot(exportRoot, "swagger_v1.json")
   );
   fs.writeFileSync(
     resolve(targetApiDir, "swagger_alerts_hubs.json"),
-    fs.readFileSync(resolve(exportRoot, "Alerts/swagger_hubs.json"))
+    readAlertsSnapshot(exportRoot, "swagger_hubs.json")
   );
 
   log(
@@ -432,19 +415,29 @@ function withTempDirectory(callback) {
   }
 }
 
-function normalizeText(text) {
+export function readAlertsSnapshot(exportRoot, fileName) {
+  const filePath = resolve(exportRoot, "Alerts", fileName);
+  if (!fs.existsSync(filePath)) {
+    throw new Error(
+      `Alerts: не создан ${fileName} (${filePath}); проверьте экспорт сервиса Alerts`
+    );
+  }
+  return fs.readFileSync(filePath);
+}
+
+export function normalizeText(text) {
   return text.replace(/\r\n/g, "\n");
 }
 
-function normalizePath(value) {
+export function normalizePath(value) {
   return value.replace(/\\/g, "/");
 }
 
-function relativeToRepo(filePath) {
-  return normalizePath(relative(REPO_ROOT, filePath));
+function relativeToRepo(filePath, displayRoot = REPO_ROOT) {
+  return normalizePath(relative(displayRoot, filePath));
 }
 
-function collectGeneratedFiles(root) {
+export function collectGeneratedFiles(root) {
   const files = new Map();
 
   if (!fs.existsSync(root)) {
@@ -482,10 +475,65 @@ function collectGeneratedFiles(root) {
   return files;
 }
 
-function compareTextFiles(committedPath, freshPath) {
+export function compareTextFiles(committedPath, freshPath) {
   const committed = normalizeText(fs.readFileSync(committedPath, "utf8"));
   const fresh = normalizeText(fs.readFileSync(freshPath, "utf8"));
   return committed === fresh;
+}
+
+export function collectSnapshotDrift(
+  committedDir,
+  freshDir,
+  { snapshotFiles = API_SNAPSHOT_FILES, displayRoot = REPO_ROOT } = {}
+) {
+  const mismatches = [];
+
+  for (const file of snapshotFiles) {
+    const committedPath = resolve(committedDir, file);
+    const freshPath = resolve(freshDir, file);
+
+    if (!fs.existsSync(committedPath)) {
+      mismatches.push(
+        `${relativeToRepo(committedPath, displayRoot)} (отсутствует в репозитории)`
+      );
+      continue;
+    }
+
+    if (!fs.existsSync(freshPath) || !compareTextFiles(committedPath, freshPath)) {
+      mismatches.push(relativeToRepo(committedPath, displayRoot));
+    }
+  }
+
+  return mismatches;
+}
+
+export function collectGeneratedFileDrift(
+  committedDir,
+  freshDir,
+  { displayPrefix = "src/MARS.ClientUi/src/shared/api/" } = {}
+) {
+  const committedFiles = collectGeneratedFiles(committedDir);
+  const freshFiles = collectGeneratedFiles(freshDir);
+  const allRelativePaths = [
+    ...new Set([...committedFiles.keys(), ...freshFiles.keys()]),
+  ].sort();
+  const mismatches = [];
+
+  for (const relativePath of allRelativePaths) {
+    const committedPath = committedFiles.get(relativePath);
+    const freshPath = freshFiles.get(relativePath);
+    const displayPath = `${displayPrefix}${relativePath}`;
+
+    if (!committedPath) {
+      mismatches.push(`${displayPath} (отсутствует в репозитории)`);
+    } else if (!freshPath) {
+      mismatches.push(`${displayPath} (лишний сгенерированный файл)`);
+    } else if (!compareTextFiles(committedPath, freshPath)) {
+      mismatches.push(displayPath);
+    }
+  }
+
+  return mismatches;
 }
 
 function checkContracts() {
@@ -497,43 +545,10 @@ function checkContracts() {
     writeMergedSpecs(exportRoot, tempApiDir);
     generateSharedApi(tempApiDir, tempSharedApiDir);
 
-    const mismatches = [];
-
-    for (const file of API_SNAPSHOT_FILES) {
-      const committedPath = resolve(DEFAULT_API_DIR, file);
-      const freshPath = resolve(tempApiDir, file);
-
-      if (!fs.existsSync(committedPath)) {
-        mismatches.push(
-          `${relativeToRepo(committedPath)} (отсутствует в репозитории)`
-        );
-        continue;
-      }
-
-      if (!compareTextFiles(committedPath, freshPath)) {
-        mismatches.push(relativeToRepo(committedPath));
-      }
-    }
-
-    const committedFiles = collectGeneratedFiles(DEFAULT_SHARED_API_DIR);
-    const freshFiles = collectGeneratedFiles(tempSharedApiDir);
-    const allRelativePaths = [
-      ...new Set([...committedFiles.keys(), ...freshFiles.keys()]),
-    ].sort();
-
-    for (const relativePath of allRelativePaths) {
-      const committedPath = committedFiles.get(relativePath);
-      const freshPath = freshFiles.get(relativePath);
-      const displayPath = `src/MARS.ClientUi/src/shared/api/${relativePath}`;
-
-      if (!committedPath) {
-        mismatches.push(`${displayPath} (отсутствует в репозитории)`);
-      } else if (!freshPath) {
-        mismatches.push(`${displayPath} (лишний сгенерированный файл)`);
-      } else if (!compareTextFiles(committedPath, freshPath)) {
-        mismatches.push(displayPath);
-      }
-    }
+    const mismatches = [
+      ...collectSnapshotDrift(DEFAULT_API_DIR, tempApiDir),
+      ...collectGeneratedFileDrift(DEFAULT_SHARED_API_DIR, tempSharedApiDir),
+    ];
 
     if (mismatches.length > 0) {
       console.error("");
@@ -598,9 +613,23 @@ function main() {
   return 2;
 }
 
-try {
-  process.exitCode = main();
-} catch (error) {
-  console.error(`❌ ${error instanceof Error ? error.message : error}`);
-  process.exitCode = 1;
+function isMainModule() {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  const entryPath = resolve(entry);
+  const modulePath = fileURLToPath(import.meta.url);
+  return process.platform === "win32"
+    ? entryPath.toLowerCase() === modulePath.toLowerCase()
+    : entryPath === modulePath;
+}
+
+if (isMainModule()) {
+  try {
+    process.exitCode = main();
+  } catch (error) {
+    console.error(`❌ ${error instanceof Error ? error.message : error}`);
+    process.exitCode = 1;
+  }
 }

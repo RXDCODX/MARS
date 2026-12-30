@@ -2,6 +2,7 @@ import { execSync } from "child_process";
 import fs from "fs";
 import { resolve } from "path";
 import process from "process";
+import { fileURLToPath } from "url";
 import { generateApi } from "swagger-typescript-api";
 
 // Функция для автоматического определения контроллеров из swagger (api)
@@ -108,13 +109,13 @@ const OUTPUT_DIR_SIGNALR_CLIENTS = resolve(
 
 // Файлы в генерируемых каталогах, которые поддерживаются вручную:
 // описание каталогов и тест клиентов. Генератор их не создаёт и не удаляет.
-const PRESERVED_FILES = new Set([
+export const PRESERVED_FILES = new Set([
   "types/README.md",
   "http-clients/README.md",
   "http-clients/httpClients.test.ts",
 ]);
 
-function cleanGeneratedDirectory(directory) {
+export function cleanGeneratedDirectory(directory, outputRoot = OUTPUT_DIR_ROOT) {
   if (!fs.existsSync(directory)) {
     return;
   }
@@ -123,7 +124,7 @@ function cleanGeneratedDirectory(directory) {
     const fullPath = resolve(directory, entry.name);
 
     if (entry.isDirectory()) {
-      cleanGeneratedDirectory(fullPath);
+      cleanGeneratedDirectory(fullPath, outputRoot);
       if (fs.readdirSync(fullPath).length === 0) {
         fs.rmSync(fullPath, { recursive: true, force: true });
       }
@@ -131,7 +132,7 @@ function cleanGeneratedDirectory(directory) {
     }
 
     const relativePath = fullPath
-      .slice(OUTPUT_DIR_ROOT.length + 1)
+      .slice(outputRoot.length + 1)
       .replace(/\\/g, "/");
     if (!PRESERVED_FILES.has(relativePath)) {
       fs.unlinkSync(fullPath);
@@ -330,7 +331,7 @@ function collectOperationResultData(content) {
   return { replacements, ranges };
 }
 
-function collectOperationResultReplacements(content) {
+export function collectOperationResultReplacements(content) {
   return collectOperationResultData(content).replacements;
 }
 
@@ -1148,10 +1149,9 @@ function formatGeneratedFiles() {
     }
     console.log("✅ Prettier форматирование завершено");
   } catch (error) {
-    console.warn(
-      `⚠️ Prettier завершился с предупреждением: ${error.message}`
+    throw new Error(
+      `Prettier завершился с ошибкой: ${error instanceof Error ? error.message : error}`
     );
-    // Не прерываем процесс, так как это не критично
   } finally {
     if (fs.existsSync(ignorePath)) {
       fs.unlinkSync(ignorePath);
@@ -1243,5 +1243,19 @@ async function main() {
   }
 }
 
+function isMainModule() {
+  const entry = process.argv[1];
+  if (!entry) {
+    return false;
+  }
+  const entryPath = resolve(entry);
+  const modulePath = fileURLToPath(import.meta.url);
+  return process.platform === "win32"
+    ? entryPath.toLowerCase() === modulePath.toLowerCase()
+    : entryPath === modulePath;
+}
+
 // Запускаем генерацию
-main();
+if (isMainModule()) {
+  main();
+}
