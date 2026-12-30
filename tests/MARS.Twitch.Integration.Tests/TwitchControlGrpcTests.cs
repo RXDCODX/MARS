@@ -48,6 +48,31 @@ public sealed class TwitchControlGrpcTests
         Assert.Equal("IntegrationSmile", entry.Name);
     }
 
+    [Fact]
+    public async Task StreamGameWithoutTokenReturnsEmptyCategoryAndRejectsChange()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await using var scenario = await ServiceHostScenario.StartAsync(
+            "src/MARS.Twitch/MARS.Twitch.Host/MARS.Twitch.Host.csproj",
+            usesDatabase: true,
+            connectionName: "TwitchDb",
+            usesRabbitMq: true,
+            extraArguments: [$"--ServiceAuth:ApiKey={ApiKey}"],
+            cancellationToken: cancellationToken
+        );
+
+        using var provider = BuildGrpcClientProvider(scenario.GrpcBaseAddress);
+        var client = provider.GetRequiredService<IMarsGrpcClient>();
+
+        var currentGame = await client.Twitch.GetStreamGameAsync(cancellationToken);
+        var changeResult = await client.Twitch.ChangeStreamGameAsync("Tekken 8", cancellationToken);
+
+        Assert.Null(currentGame);
+        Assert.False(changeResult.Success);
+        Assert.True(changeResult.IsFailure);
+    }
+
     private static async Task SeedEmoteAsync(
         string connectionString,
         CancellationToken cancellationToken

@@ -31,6 +31,13 @@ public interface ITwitchApi
 
     Task<bool> ChangeStreamTitleAsync(string title, CancellationToken cancellationToken = default);
 
+    Task<string?> GetStreamGameAsync(CancellationToken cancellationToken = default);
+
+    Task<StreamGameChangeResult> ChangeStreamGameAsync(
+        string gameName,
+        CancellationToken cancellationToken = default
+    );
+
     Task<bool> AddBlacklistedUserAsync(string input, CancellationToken cancellationToken = default);
 
     Task<bool> RemoveBlacklistedUserAsync(
