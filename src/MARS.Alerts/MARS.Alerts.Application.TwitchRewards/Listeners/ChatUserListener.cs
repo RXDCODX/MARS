@@ -11,7 +11,7 @@ namespace MARS.Alerts.Application.TwitchRewards.Listeners;
 /// </summary>
 [System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
 public sealed class ChatUserListener(
-    RewardEventManager eventManager,
+    IRewardEventManager eventManager,
     ILogger<ChatUserListener> logger
 ) : MarsEventListener<ChatEventMessageEvent>
 {
