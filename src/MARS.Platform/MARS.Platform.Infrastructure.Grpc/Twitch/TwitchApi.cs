@@ -325,6 +325,33 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         return response.Success;
     }
 
+    public async Task<string?> GetStreamGameAsync(CancellationToken cancellationToken = default)
+    {
+        var response = await clientFactory
+            .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>("TwitchCore")
+            .GetStreamGameAsync(new Empty(), cancellationToken: cancellationToken);
+        return string.IsNullOrWhiteSpace(response.GameName) ? null : response.GameName;
+    }
+
+    public async Task<StreamGameChangeResult> ChangeStreamGameAsync(
+        string gameName,
+        CancellationToken cancellationToken = default
+    )
+    {
+        var response = await clientFactory
+            .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>("TwitchCore")
+            .ChangeStreamGameAsync(
+                new ProtoTwitch.ChangeStreamGameRequest { GameName = gameName },
+                cancellationToken: cancellationToken
+            );
+        return new StreamGameChangeResult(
+            response.Success,
+            string.IsNullOrWhiteSpace(response.GameName) ? null : response.GameName,
+            response.Candidates.ToArray(),
+            response.Failed
+        );
+    }
+
     public async Task<bool> AddBlacklistedUserAsync(
         string input,
         CancellationToken cancellationToken = default
