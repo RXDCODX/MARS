@@ -69,7 +69,7 @@ describe("routes config", () => {
     expect(allRoutes).toContainEqual(
       expect.objectContaining({
         path: "/voice-clips-overlay",
-        type: "special",
+        type: "obs",
       })
     );
 

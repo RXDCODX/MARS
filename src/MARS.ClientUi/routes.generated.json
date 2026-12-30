@@ -312,7 +312,7 @@
     },
     {
       "path": "/voice-clips-overlay",
-      "type": "special",
+      "type": "obs",
       "name": "Голосовые клипы (OBS)"
     }
   ]

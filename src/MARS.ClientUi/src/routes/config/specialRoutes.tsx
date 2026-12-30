@@ -66,7 +66,7 @@ export const specialRoutes: RouteConfig[] = [
   {
     path: "/voice-clips-overlay",
     name: "Голосовые клипы (OBS)",
-    type: "special",
+    type: "obs",
     element: <LegacyVoiceClipsOverlayRedirect />,
   },
 ];
