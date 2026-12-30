@@ -5,8 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { StateBlock } from "@/components/ui";
-import { ApiMediaInfo, MediaInfoApi } from "@/shared/api";
-import { MediaAlertsApi } from "@/shared/api/manual/mediaAlerts";
+import { ApiMediaInfo, MediaAlerts, MediaInfoApi } from "@/shared/api";
 import { useAsyncResource } from "@/shared/hooks";
 import { messageOf } from "@/shared/types/OperationResult";
 
@@ -31,7 +30,7 @@ export const MediaInfoEditPage: React.FC = () => {
   const [success, setSuccess] = useState<string | null>(null);
 
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
-  const mediaAlertsApi = useMemo(() => new MediaAlertsApi(), []);
+  const mediaAlertsApi = useMemo(() => new MediaAlerts(), []);
 
   const {
     data: loadedAlert,
@@ -213,7 +212,7 @@ export const MediaInfoEditPage: React.FC = () => {
 
     setLaunchingAlert(true);
     try {
-      await mediaAlertsApi.sendMediaAlert(alert);
+      await mediaAlertsApi.alertsMediaAlertsCreate(alert);
       setError(null);
       setSuccess("Алерт отправлен в /pyroalerts");
     } catch (sendError) {

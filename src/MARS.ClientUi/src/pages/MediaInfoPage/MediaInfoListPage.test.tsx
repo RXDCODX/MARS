@@ -45,7 +45,7 @@ const activationApi = vi.hoisted(() => ({
 }));
 
 const mediaAlertsApi = vi.hoisted(() => ({
-  sendMediaAlert: vi.fn(),
+  alertsMediaAlertsCreate: vi.fn(),
 }));
 
 const server = setupServer(
@@ -120,9 +120,9 @@ vi.mock("@/shared/api/manual/voiceActivation", async importOriginal => {
   return { ...actual, VoiceActivationApi };
 });
 
-vi.mock("@/shared/api/manual/mediaAlerts", () => ({
-  MediaAlertsApi: class {
-    sendMediaAlert = mediaAlertsApi.sendMediaAlert;
+vi.mock("@/shared/api/http-clients/MediaAlerts", () => ({
+  MediaAlerts: class {
+    alertsMediaAlertsCreate = mediaAlertsApi.alertsMediaAlertsCreate;
   },
 }));
 
@@ -146,8 +146,8 @@ beforeEach(() => {
     isPaused: false,
   });
   activationApi.setPaused.mockReset();
-  mediaAlertsApi.sendMediaAlert.mockReset();
-  mediaAlertsApi.sendMediaAlert.mockResolvedValue(undefined);
+  mediaAlertsApi.alertsMediaAlertsCreate.mockReset();
+  mediaAlertsApi.alertsMediaAlertsCreate.mockResolvedValue(undefined);
   mediaData.listCalls = 0;
   mediaData.failList = false;
   mediaData.failListPayload = false;
@@ -1013,9 +1013,11 @@ describe("MediaInfoListPage (запуск алерта)", () => {
     fireEvent.click(screen.getByTestId("button-launch-media-2"));
 
     await waitFor(() => {
-      expect(mediaAlertsApi.sendMediaAlert).toHaveBeenCalledTimes(1);
+      expect(mediaAlertsApi.alertsMediaAlertsCreate).toHaveBeenCalledTimes(1);
     });
-    expect(mediaAlertsApi.sendMediaAlert.mock.calls[0]![0]).toMatchObject({
+    expect(
+      mediaAlertsApi.alertsMediaAlertsCreate.mock.calls[0]![0]
+    ).toMatchObject({
       id: "media-2",
       fileInfo: { filePath: "/media/other.png" },
     });
@@ -1040,12 +1042,12 @@ describe("MediaInfoListPage (запуск алерта)", () => {
     expect(
       await screen.findByText("Ошибка: У медиа не указан путь к файлу")
     ).toBeTruthy();
-    expect(mediaAlertsApi.sendMediaAlert).not.toHaveBeenCalled();
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
     expect(screen.queryByText("Алерт отправлен в /pyroalerts")).toBeNull();
   });
 
   it("ошибка отправки показывается в inline alert", async () => {
-    mediaAlertsApi.sendMediaAlert.mockRejectedValueOnce(
+    mediaAlertsApi.alertsMediaAlertsCreate.mockRejectedValueOnce(
       new Error("Сервис недоступен")
     );
     renderPage();
@@ -1059,7 +1061,7 @@ describe("MediaInfoListPage (запуск алерта)", () => {
 
   it("во время отправки кнопка строки заблокирована", async () => {
     const pending = Promise.withResolvers<void>();
-    mediaAlertsApi.sendMediaAlert.mockReturnValueOnce(pending.promise);
+    mediaAlertsApi.alertsMediaAlertsCreate.mockReturnValueOnce(pending.promise);
     renderPage();
     await screen.findAllByText("Тестовое медиа");
 

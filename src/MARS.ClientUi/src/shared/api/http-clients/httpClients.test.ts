@@ -25,6 +25,7 @@ import {
 import { Leaderboard } from "./Leaderboard";
 import { LinkRules } from "./LinkRules";
 import { LoggerTest } from "./LoggerTest";
+import { MediaAlerts } from "./MediaAlerts";
 import { MediaDownloadArtifacts } from "./MediaDownloadArtifacts";
 import { MediaInfoApi } from "./MediaInfoApi";
 import { MediaStorage } from "./MediaStorage";
@@ -82,6 +83,7 @@ const clients: Array<[string, ClientCtor]> = [
   ["Leaderboard", Leaderboard],
   ["LinkRules", LinkRules],
   ["LoggerTest", LoggerTest],
+  ["MediaAlerts", MediaAlerts],
   ["MediaDownloadArtifacts", MediaDownloadArtifacts],
   ["MediaInfoApi", MediaInfoApi],
   ["MediaStorage", MediaStorage],

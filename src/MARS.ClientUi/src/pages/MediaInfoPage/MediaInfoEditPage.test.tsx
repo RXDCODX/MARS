@@ -15,7 +15,7 @@ const api = vi.hoisted(() => ({
 }));
 
 const mediaAlertsApi = vi.hoisted(() => ({
-  sendMediaAlert: vi.fn(),
+  alertsMediaAlertsCreate: vi.fn(),
 }));
 
 vi.mock("@/shared/api/http-clients/MediaInfoApi", () => ({
@@ -26,9 +26,9 @@ vi.mock("@/shared/api/http-clients/MediaInfoApi", () => ({
   },
 }));
 
-vi.mock("@/shared/api/manual/mediaAlerts", () => ({
-  MediaAlertsApi: class {
-    sendMediaAlert = mediaAlertsApi.sendMediaAlert;
+vi.mock("@/shared/api/http-clients/MediaAlerts", () => ({
+  MediaAlerts: class {
+    alertsMediaAlertsCreate = mediaAlertsApi.alertsMediaAlertsCreate;
   },
 }));
 
@@ -54,8 +54,8 @@ const renderPage = () =>
   );
 
 beforeEach(() => {
-  mediaAlertsApi.sendMediaAlert.mockReset();
-  mediaAlertsApi.sendMediaAlert.mockResolvedValue(undefined);
+  mediaAlertsApi.alertsMediaAlertsCreate.mockReset();
+  mediaAlertsApi.alertsMediaAlertsCreate.mockResolvedValue(undefined);
 });
 
 describe("MediaInfoEditPage", () => {
@@ -435,9 +435,10 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     await user.click(screen.getByTestId("button-launch-alert"));
 
     await waitFor(() => {
-      expect(mediaAlertsApi.sendMediaAlert).toHaveBeenCalledTimes(1);
+      expect(mediaAlertsApi.alertsMediaAlertsCreate).toHaveBeenCalledTimes(1);
     });
-    const payload = mediaAlertsApi.sendMediaAlert.mock.calls[0]![0] as {
+    const payload = mediaAlertsApi.alertsMediaAlertsCreate.mock
+      .calls[0]![0] as {
       metaInfo: { displayName: string };
       textInfo: { text: string };
     };
@@ -472,7 +473,7 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
         "Ошибка: Сначала сохраните изменения: новый файл ещё не загружен на сервер"
       )
     ).toBeTruthy();
-    expect(mediaAlertsApi.sendMediaAlert).not.toHaveBeenCalled();
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
   });
 
   it("блокирует запуск без пути к файлу", async () => {
@@ -502,11 +503,11 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     expect(
       await screen.findByText("Ошибка: У медиа не указан путь к файлу")
     ).toBeTruthy();
-    expect(mediaAlertsApi.sendMediaAlert).not.toHaveBeenCalled();
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
   });
 
   it("ошибка отправки показывается в inline alert", async () => {
-    mediaAlertsApi.sendMediaAlert.mockRejectedValueOnce(
+    mediaAlertsApi.alertsMediaAlertsCreate.mockRejectedValueOnce(
       new Error("Сервис недоступен")
     );
     const user = userEvent.setup();
@@ -520,7 +521,7 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
 
   it("во время отправки кнопка заблокирована и показывает загрузку", async () => {
     const pending = Promise.withResolvers<void>();
-    mediaAlertsApi.sendMediaAlert.mockReturnValueOnce(pending.promise);
+    mediaAlertsApi.alertsMediaAlertsCreate.mockReturnValueOnce(pending.promise);
     const user = userEvent.setup();
     renderPage();
     await screen.findByTestId("input-display-name");
