@@ -59,7 +59,7 @@ function FallbackIcon({ kind }: { kind: ThumbnailKind }) {
   return <FileOutlined />;
 }
 
-export const MediaInfoThumbnail: React.FC<MediaInfoThumbnailProperties> = ({
+const MediaInfoThumbnailContent: React.FC<MediaInfoThumbnailProperties> = ({
   item,
 }) => {
   const kind = getThumbnailKind(item.fileInfo.type);
@@ -136,5 +136,14 @@ export const MediaInfoThumbnail: React.FC<MediaInfoThumbnailProperties> = ({
     </div>
   );
 };
+
+export const MediaInfoThumbnail: React.FC<MediaInfoThumbnailProperties> = ({
+  item,
+}) => (
+  <MediaInfoThumbnailContent
+    key={`${item.id}:${item.fileInfo.filePath ?? ""}:${item.fileInfo.type}`}
+    item={item}
+  />
+);
 
 export default memo(MediaInfoThumbnail);

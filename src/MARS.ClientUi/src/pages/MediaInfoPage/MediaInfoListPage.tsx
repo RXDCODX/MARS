@@ -285,6 +285,7 @@ export const MediaInfoListPage: React.FC = () => {
         setActionError(null);
         setAlertSuccess("Алерт отправлен в /pyroalerts");
       } catch (sendError) {
+        setAlertSuccess(null);
         setActionError(messageOf(sendError, "Не удалось отправить алерт"));
       } finally {
         setLaunchingIds(previous => {
@@ -840,7 +841,7 @@ function getSortValue(
     }
     case "metaInfo.displayName":
     default: {
-      return item.metaInfo.displayName || "";
+      return resolveMediaDisplayName(item);
     }
   }
 }

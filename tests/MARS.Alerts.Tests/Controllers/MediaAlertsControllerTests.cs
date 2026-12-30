@@ -10,6 +10,7 @@ using MARS.Shared.Contracts.Alerts;
 using MARS.Shared.Kernel;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using Xunit;
@@ -84,11 +85,82 @@ public class MediaAlertsControllerTests
         _clients.Verify(c => c.Alert(It.IsAny<AlertEvent>()), Times.Never);
     }
 
-    private MediaAlertsController CreateController()
+    [Fact]
+    public async Task Post_NullFileInfo_ReturnsFailAndSendsNothing()
+    {
+        var controller = CreateController();
+        var media = new MediaInfo
+        {
+            Id = Guid.NewGuid(),
+            TextInfo = new MediaTextInfo(),
+            FileInfo = null!,
+            PositionInfo = new MediaPositionInfo(),
+            MetaInfo = new MediaMetaInfo { DisplayName = "MediaAlert" },
+            StylesInfo = new MediaStylesInfo(),
+        };
+
+        var result = await controller.Post(media, TestContext.Current.CancellationToken);
+
+        var op = Assert.IsType<OkObjectResult>(result.Result).Value as OperationResult;
+        Assert.NotNull(op);
+        Assert.False(op!.Success);
+        Assert.Equal("У медиа не указан путь к файлу", op.ErrorMessage);
+        Assert.Empty(_sent);
+        _clients.Verify(c => c.Alert(It.IsAny<AlertEvent>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Post_HubThrowsUnexpectedException_ReturnsFailAndLogsError()
+    {
+        var logger = new Mock<ILogger<MediaAlertsController>>();
+        _clients
+            .Setup(c => c.Alert(It.IsAny<AlertEvent>()))
+            .ThrowsAsync(new InvalidOperationException("hub failed"));
+        var controller = CreateController(logger.Object);
+        var media = CreateMedia("/Alerts/uploaded_mems/alert.png");
+
+        var result = await controller.Post(media, TestContext.Current.CancellationToken);
+
+        var op = Assert.IsType<OkObjectResult>(result.Result).Value as OperationResult;
+        Assert.NotNull(op);
+        Assert.False(op!.Success);
+        Assert.Equal("Не удалось отправить алерт в оверлей", op.ErrorMessage);
+        Assert.Empty(_sent);
+        logger.Verify(
+            x =>
+                x.Log(
+                    LogLevel.Error,
+                    It.IsAny<EventId>(),
+                    It.Is<It.IsAnyType>((v, _) => true),
+                    It.IsAny<InvalidOperationException>(),
+                    It.IsAny<Func<It.IsAnyType, Exception?, string>>()
+                ),
+            Times.Once
+        );
+    }
+
+    [Fact]
+    public async Task Post_HubThrowsOperationCanceled_WhenTokenCanceled_Rethrows()
+    {
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        _clients
+            .Setup(c => c.Alert(It.IsAny<AlertEvent>()))
+            .ThrowsAsync(new OperationCanceledException(cts.Token));
+        var controller = CreateController();
+        var media = CreateMedia("/Alerts/uploaded_mems/alert.png");
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            controller.Post(media, cts.Token)
+        );
+        Assert.Empty(_sent);
+    }
+
+    private MediaAlertsController CreateController(ILogger<MediaAlertsController>? logger = null)
     {
         return new MediaAlertsController(
             _hubContext.Object,
-            NullLogger<MediaAlertsController>.Instance
+            logger ?? NullLogger<MediaAlertsController>.Instance
         );
     }
 

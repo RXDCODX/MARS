@@ -228,6 +228,28 @@ describe("сгенерированные и ручные API-клиенты", ()
   }
 });
 
+describe("MediaAlerts (контракт generated-клиента)", () => {
+  it("alertsMediaAlertsCreate отправляет POST /api/Alerts/media-alerts", async () => {
+    const client = new MediaAlerts();
+    const stub = vi.fn(async () => ({ data: { success: true } }));
+
+    client.request = stub as never;
+
+    const body = { id: "media-1" } as never;
+
+    await client.alertsMediaAlertsCreate(body);
+
+    expect(stub).toHaveBeenCalledTimes(1);
+    expect(stub).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: "/api/Alerts/media-alerts",
+        method: "POST",
+        body,
+      })
+    );
+  });
+});
+
 /** Доступ к защищённым помощникам HttpClient. */
 type AnyClient = {
   instance: HttpClient["instance"];
