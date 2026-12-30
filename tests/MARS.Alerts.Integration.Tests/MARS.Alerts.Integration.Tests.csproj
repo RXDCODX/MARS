@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\MARS.Alerts\MARS.Alerts.Api\MARS.Alerts.Api.csproj" />
     <ProjectReference Include="..\..\src\MARS.AudioController\MARS.AudioController.Host\MARS.AudioController.Host.csproj" />
+    <ProjectReference Include="..\..\src\MARS.MediaStorage\MARS.MediaStorage.Host\MARS.MediaStorage.Host.csproj" />
     <ProjectReference Include="..\..\src\MARS.Platform\MARS.Platform.Infrastructure.Http\MARS.Platform.Infrastructure.Http.csproj" />
     <ProjectReference Include="..\MARS.TestKit\MARS.TestKit.csproj" />
   </ItemGroup>

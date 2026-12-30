@@ -4,6 +4,7 @@ using MARS.Modules.Alerts.Infrastructure.Postgres.Entities;
 using MARS.Modules.Alerts.Infrastructure.Postgres.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.Alerts.Tests.VoiceActivation;
 
@@ -109,6 +110,52 @@ public class VoiceActivationSettingsServiceTests : IDisposable
         Assert.NotNull(entity);
         Assert.Equal("alerts", entity!.GetSchema());
         Assert.Equal("VoiceActivationSettings", entity!.GetTableName());
+    }
+
+    [Fact]
+    public async Task ConcurrentFirstAccess_CreatesSingleRowWithoutErrors()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var service = CreateService();
+        var operations = Enumerable
+            .Range(0, 12)
+            .Select(
+                (index) =>
+                    (index % 3) switch
+                    {
+                        0 => service.GetAsync(ct),
+                        1 => service.UpdateAsync(5, 30, 20, ct),
+                        _ => service.SetPausedAsync(false, ct),
+                    }
+            )
+            .ToArray();
+
+        var results = await Task.WhenAll(operations);
+
+        Assert.All(results, result => Assert.True(result.Success, result.ErrorMessage));
+        await using var context = await _factory.CreateDbContextAsync(ct);
+        Assert.Equal(1, await context.VoiceActivationSettings.CountAsync(ct));
+    }
+
+    [Fact]
+    public async Task GetAsync_ReturnsStableErrorWithoutExceptionDetails()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var factory = new Mock<IDbContextFactory<AlertsDbContext>>();
+        factory
+            .Setup(item => item.CreateDbContextAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("secret connection string"));
+        var service = new VoiceActivationSettingsService(
+            factory.Object,
+            _time,
+            NullLogger<VoiceActivationSettingsService>.Instance
+        );
+
+        var result = await service.GetAsync(ct);
+
+        Assert.False(result.Success);
+        Assert.Equal("Не удалось прочитать настройки голосовой активации.", result.ErrorMessage);
+        Assert.DoesNotContain("secret", result.ErrorMessage!);
     }
 
     [Fact]

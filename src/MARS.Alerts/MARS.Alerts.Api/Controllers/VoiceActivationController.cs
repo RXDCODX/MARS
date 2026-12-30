@@ -25,7 +25,7 @@ public class VoiceActivationController(IVoiceActivationSettingsService settingsS
         {
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
-                new { error = stored.ErrorMessage ?? "Не удалось прочитать настройки." }
+                new { error = "Не удалось прочитать настройки голосовой активации." }
             );
         }
 
@@ -80,7 +80,7 @@ public class VoiceActivationController(IVoiceActivationSettingsService settingsS
         {
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
-                new { error = saved.ErrorMessage ?? "Не удалось сохранить настройки." }
+                new { error = "Не удалось сохранить настройки голосовой активации." }
             );
         }
 
@@ -103,7 +103,7 @@ public class VoiceActivationController(IVoiceActivationSettingsService settingsS
         {
             return StatusCode(
                 StatusCodes.Status500InternalServerError,
-                new { error = saved.ErrorMessage ?? "Не удалось сохранить паузу." }
+                new { error = "Не удалось сохранить паузу голосовой активации." }
             );
         }
 

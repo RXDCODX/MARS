@@ -16,19 +16,35 @@ public class VoiceTriggerActivationServiceTests
     {
         var service = new VoiceTriggerActivationService(_time);
         var alert = Alert("аяка", "Аяка");
-        var settings = Settings(window: 3);
+        var settings = Settings(window: 10);
 
         var first = service.SelectAlert("s1", "аяка привет", [alert], settings);
         var second = service.SelectAlert("s1", "как дела", [alert], settings);
-        var third = service.SelectAlert("s1", "дела", [alert], settings);
-        var fourth = service.SelectAlert("s1", "аяка", [alert], settings);
+        var third = service.SelectAlert("s1", "еще новости", [alert], settings);
 
         Assert.NotNull(first);
         Assert.Equal(alert.Id, first!.Id);
         Assert.Null(second);
         Assert.Null(third);
-        Assert.NotNull(fourth);
-        Assert.Equal(alert.Id, fourth!.Id);
+    }
+
+    [Fact]
+    public void TriggersAgainAfterTriggerLeavesWindowAndReappears()
+    {
+        var service = new VoiceTriggerActivationService(_time);
+        var alert = Alert("аяка", "Аяка");
+        var settings = Settings(perAlert: 0, window: 2);
+
+        var first = service.SelectAlert("s1", "аяка", [alert], settings);
+        var stillInWindow = service.SelectAlert("s1", "привет", [alert], settings);
+        var leftWindow = service.SelectAlert("s1", "дела", [alert], settings);
+        var reappeared = service.SelectAlert("s1", "аяка", [alert], settings);
+
+        Assert.NotNull(first);
+        Assert.Null(stillInWindow);
+        Assert.Null(leftWindow);
+        Assert.NotNull(reappeared);
+        Assert.Equal(alert.Id, reappeared!.Id);
     }
 
     [Fact]

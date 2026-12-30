@@ -170,6 +170,59 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         }
     }
 
+    public async Task<MARS.Twitch.Models.TwitchUserDto?> GetStoredUserByLoginAsync(
+        string login,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (string.IsNullOrWhiteSpace(login))
+        {
+            return null;
+        }
+
+        try
+        {
+            var response = await clientFactory
+                .CreateClient<ProtoTwitch.TwitchControlService.TwitchControlServiceClient>(
+                    "TwitchCore"
+                )
+                .GetStoredUserByLoginAsync(
+                    new ProtoTwitch.GetUserByLoginRequest { Login = login },
+                    cancellationToken: cancellationToken
+                );
+
+            return new MARS.Twitch.Models.TwitchUserDto
+            {
+                TwitchId = response.TwitchId,
+                UserLogin = response.UserLogin,
+                DisplayName = response.DisplayName,
+                ProfileImageUrl = string.IsNullOrWhiteSpace(response.ProfileImageUrl)
+                    ? null
+                    : response.ProfileImageUrl,
+                ChatColor = string.IsNullOrWhiteSpace(response.ChatColor)
+                    ? null
+                    : response.ChatColor,
+                IsModerator = response.IsModerator,
+                IsVip = response.IsVip,
+                IsBroadcaster = response.IsBroadcaster,
+                IsSimpleUser = response.IsSimpleUser,
+                AliasNickname = string.IsNullOrWhiteSpace(response.AliasNickname)
+                    ? null
+                    : response.AliasNickname,
+                IsInBlockList = response.IsInBlockList,
+                FollowedAt = response.FollowedAt is null ? null : response.FollowedAt.ToDateTime(),
+                LastUpdated = response.LastUpdated is null
+                    ? null
+                    : response.LastUpdated.ToDateTime(),
+                CreatedAt = response.CreatedAt is null ? null : response.CreatedAt.ToDateTime(),
+            };
+        }
+        catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
     public async Task<bool> SendChatMessageAsync(
         ProtoTwitch.TwitchChatSendRequest request,
         CancellationToken cancellationToken = default

@@ -22,7 +22,7 @@ public sealed class TwitchStreamerProfileSource(
         TwitchUserDto? profile;
         try
         {
-            profile = await grpcClient.Twitch.EnsureUserByLoginAsync(
+            profile = await grpcClient.Twitch.GetStoredUserByLoginAsync(
                 TwitchConstants.Channel,
                 cancellationToken
             );
