@@ -17,5 +17,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\MARS.Platform\MARS.Platform.Infrastructure.YouTube\MARS.Platform.Infrastructure.YouTube.csproj" />
+    <ProjectReference Include="..\..\src\MARS.Platform\MARS.Platform.Infrastructure.Hosting\MARS.Platform.Infrastructure.Hosting.csproj" />
   </ItemGroup>
 </Project>
