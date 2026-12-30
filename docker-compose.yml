@@ -524,6 +524,18 @@ services:
     build:
       context: .
       dockerfile: src/MARS.OBS/Dockerfile
+    # OBS WebSocket v5 и CDP browser sources работают на Windows-хосте.
+    # extra_hosts нужен, чтобы host.docker.internal резолвился и на Linux.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      <<: *service-env
+      Obs__Host: host.docker.internal
+      Obs__Port: "4455"
+      Obs__Password: "${OBS_WEBSOCKET_PASSWORD:-}"
+      Obs__CdpBaseUrl: http://host.docker.internal:9222
+      # Скриншоты пишет сам OBS на хосте; .obs в MediaStorage игнорируется.
+      Obs__PauseImageHostDirectory: "${MEDIA_STORAGE_HOST_PATH}\\.obs"
     # Общий media-каталог должен быть проверен MediaStorage до запуска OBS.
     depends_on:
       media-storage: { condition: service_healthy }
