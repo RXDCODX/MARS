@@ -8,87 +8,126 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
-namespace MARS.Modules.Alerts.Infrastructure.Postgres.Data.Migrations
+namespace MARS.Modules.Alerts.Infrastructure.Postgres.Data.Migrations;
+
+[DbContext(typeof(AlertsDbContext))]
+partial class AlertsDbContextModelSnapshot : ModelSnapshot
 {
-    [DbContext(typeof(AlertsDbContext))]
-    partial class AlertsDbContextModelSnapshot : ModelSnapshot
+    // If you encounter a merge conflict in the line below, it means you need to
+    // discard one of the migration branches and recreate its migrations on top of
+    // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
+    public override string LastMigrationId => "20261230084814_AddVoiceActivation";
+
+    protected override void BuildModel(ModelBuilder modelBuilder)
     {
-        protected override void BuildModel(ModelBuilder modelBuilder)
-        {
 #pragma warning disable 612, 618
-            modelBuilder
-                .HasDefaultSchema("alerts")
-                .HasAnnotation("ProductVersion", "10.0.10")
-                .HasAnnotation("Relational:MaxIdentifierLength", 63);
+        modelBuilder
+            .HasDefaultSchema("alerts")
+            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
+        NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("MARS.Modules.Alerts.Infrastructure.Postgres.Entities.AdhdLayoutConfig", b =>
-                {
-                    b.Property<int>("Id")
-                        .HasColumnType("integer");
+        modelBuilder.Entity("MARS.Modules.Alerts.Infrastructure.Postgres.Entities.AdhdLayoutConfig", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("now()");
+                b.Property<DateTime>("CreatedAt")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
 
-                    b.Property<int>("DvdLogosCount")
-                        .HasColumnType("integer");
+                b.Property<int>("DvdLogosCount")
+                    .HasColumnType("integer");
 
-                    b.Property<bool>("ShowBreakingNews")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowBreakingNews")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowCatisa")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowCatisa")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowDVDLogos")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowDVDLogos")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowFitnessVideo")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowFitnessVideo")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowGTAVideo")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowGTAVideo")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowHydraulicMobileVideo")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowHydraulicMobileVideo")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowLOFIGirl")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowLOFIGirl")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowMukbangVideo")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowMukbangVideo")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowNotifications")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowNotifications")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowQuiz")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowQuiz")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowRainEffect")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowRainEffect")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowSlimeVideo")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowSlimeVideo")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowStreamerVideo")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowStreamerVideo")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowSurfer")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowSurfer")
+                    .HasColumnType("boolean");
 
-                    b.Property<bool>("ShowTimer")
-                        .HasColumnType("boolean");
+                b.Property<bool>("ShowTimer")
+                    .HasColumnType("boolean");
 
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("timestamp with time zone");
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("timestamp with time zone");
 
-                    b.HasKey("Id");
+                b.HasKey("Id");
 
-                    b.ToTable("AdhdLayoutConfig", "alerts");
-                });
+                b.ToTable("AdhdLayoutConfig", "alerts");
+            });
+
+        modelBuilder.Entity("MARS.Modules.Alerts.Infrastructure.Postgres.Entities.VoiceActivationSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer");
+
+                b.Property<int>("GlobalCooldownSeconds")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(5);
+
+                b.Property<bool>("IsPaused")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("boolean")
+                    .HasDefaultValue(false);
+
+                b.Property<int>("PerAlertCooldownSeconds")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(30);
+
+                b.Property<int>("TranscriptWindowWords")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer")
+                    .HasDefaultValue(20);
+
+                b.Property<DateTime>("UpdatedAtUtc")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("timestamp with time zone")
+                    .HasDefaultValueSql("now()");
+
+                b.HasKey("Id");
+
+                b.ToTable("VoiceActivationSettings", "alerts");
+            });
 #pragma warning restore 612, 618
-        }
     }
 }

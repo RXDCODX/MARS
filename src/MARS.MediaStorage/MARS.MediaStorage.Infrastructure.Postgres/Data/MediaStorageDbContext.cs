@@ -137,6 +137,10 @@ public class MediaStorageDbContext : DbContext
                         .HasColumnName("MetaInfo_TwitchPointsCost");
                     metaInfo.Property(p => p.Vip).HasColumnName("MetaInfo_VIP");
                     metaInfo.Property(e => e.Priority).HasColumnName("MetaInfo_Priority");
+                    metaInfo
+                        .Property(p => p.IsVoiceActivationEnabled)
+                        .HasColumnName("MetaInfo_IsVoiceActivationEnabled")
+                        .HasDefaultValue(true);
                 }
             );
 

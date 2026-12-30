@@ -18,6 +18,9 @@ public class MediaMetaInfo : IValidatableObject
 
     public bool IsEnabled { get; set; } = true;
 
+    /// <summary>Разрешена ли активация алерта по распознанной речи.</summary>
+    public bool IsVoiceActivationEnabled { get; set; } = true;
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (IsFreezeRequired && Priority != MediaAlertPriority.High)

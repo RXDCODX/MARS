@@ -4,6 +4,7 @@ using MARS.Alerts.Application.Alerts;
 using MARS.Alerts.Application.RewardInput;
 using MARS.Alerts.Application.TwitchMessages;
 using MARS.Alerts.Application.TwitchMessages.TriggerWords;
+using MARS.Alerts.Application.TwitchMessages.VoiceActivation;
 using MARS.Alerts.Application.TwitchRewards;
 using MARS.Alerts.Application.TwitchRewards._11_RandomMemReward.Services;
 using MARS.Alerts.Application.TwitchRewards._8_EmojiRoulette;
@@ -13,6 +14,7 @@ using MARS.Alerts.Application.TwitchRewards.RewardInput;
 using MARS.Alerts.Application.TwitchRewards.Routing;
 using MARS.Alerts.Application.TwitchRewards.Services;
 using MARS.Alerts.Application.TwitchRewards.Services.Validation;
+using MARS.Alerts.Application.VoiceActivation;
 using MARS.Alerts.Infrastructure.Alerts;
 using MARS.Alerts.Infrastructure.Audio;
 using MARS.Alerts.Infrastructure.Overlay;
@@ -132,6 +134,13 @@ public class Program
         // регистрация AddHostedService не требуется.
         builder.Services.AddSingleton<TriggerWordAlertDispatcher>();
         builder.Services.AddSingleton<RewardBoundAlertDispatcher>();
+        builder.Services.AddSingleton<
+            IVoiceActivationSettingsService,
+            VoiceActivationSettingsService
+        >();
+        builder.Services.AddSingleton<IStreamerProfileSource, TwitchStreamerProfileSource>();
+        builder.Services.AddSingleton<VoiceTriggerActivationService>();
+        builder.Services.AddSingleton<VoiceTriggerAlertDispatcher>();
         builder.Services.AddSingleton<AllRefundState>();
 
         // Meme workers

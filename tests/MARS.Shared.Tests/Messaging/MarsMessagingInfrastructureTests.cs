@@ -260,6 +260,10 @@ public sealed class MarsMessagingInfrastructureTests
             "mars.event-sub-raw",
             MarsMessageNaming.ExchangeNameFor(typeof(EventSubRawEvent))
         );
+        Assert.Equal(
+            "mars.speech-transcript-committed",
+            MarsMessageNaming.ExchangeNameFor(typeof(SpeechTranscriptCommittedEvent))
+        );
     }
 
     [Fact]
@@ -326,7 +330,7 @@ public sealed class MarsMessagingInfrastructureTests
 
         var exchangeNames = contracts.Select(contract => contract.ExchangeName).ToArray();
 
-        Assert.Equal(13, contracts.Count);
+        Assert.Equal(14, contracts.Count);
         Assert.Equal(
             new[]
             {
@@ -343,6 +347,7 @@ public sealed class MarsMessagingInfrastructureTests
                 "mars.reward-input-chat-message",
                 "mars.reward-redeemed",
                 "mars.root-state-changed",
+                "mars.speech-transcript-committed",
             },
             exchangeNames.OrderBy(name => name, StringComparer.Ordinal)
         );
