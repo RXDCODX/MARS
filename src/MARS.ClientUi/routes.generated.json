@@ -133,7 +133,7 @@
     {
       "path": "/automessage",
       "type": "obs",
-      "name": "Автосообщения"
+      "name": "Автосообщения (OBS)"
     },
     {
       "path": "/pyroalerts",
