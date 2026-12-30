@@ -59,6 +59,41 @@ public class TwitchStreamManagementServiceTests
         Assert.Null(await _service.GetCurrentTitleAsync());
     }
 
+    [Fact]
+    public async Task EmptyGameNameIsRejected()
+    {
+        var result = await _service.ChangeStreamGameAsync("   ");
+
+        Assert.True(result.IsFailure);
+        Assert.False(result.Success);
+    }
+
+    [Fact]
+    public async Task GameChangeWithoutTokenFails()
+    {
+        var result = await _service.ChangeStreamGameAsync("Tekken 8");
+
+        Assert.True(result.IsFailure);
+        Assert.False(result.Success);
+    }
+
+    [Fact]
+    public async Task DisabledServiceDoesNotChangeGame()
+    {
+        var service = Create();
+        service.IsServiceActive = false;
+
+        var result = await service.ChangeStreamGameAsync("Tekken 8");
+
+        Assert.True(result.IsFailure);
+    }
+
+    [Fact]
+    public async Task CurrentGameIsNullWithoutToken()
+    {
+        Assert.Null(await _service.GetCurrentGameNameAsync());
+    }
+
     /// <summary>
     /// Сервис считается доступным, когда он включён и есть токен: без токена
     /// Twitch отклонил бы любой запрос, и команда должна сказать об этом сразу.

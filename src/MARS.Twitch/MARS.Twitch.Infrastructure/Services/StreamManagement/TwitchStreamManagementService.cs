@@ -1,5 +1,6 @@
 using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Infrastructure.Extensions;
+using MARS.Twitch.Models;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using TwitchLib.Api.Helix.Models.Channels.GetChannelInformation;
@@ -107,6 +108,88 @@ public class TwitchStreamManagementService(
     {
         var streamInfo = await GetStreamInfoAsync();
         return streamInfo?.Title;
+    }
+
+    /// <summary>
+    /// Смена категории трансляции. Категория меняется только при точном
+    /// совпадении названия; иначе возвращаются похожие варианты без изменения.
+    /// </summary>
+    public async Task<StreamGameChangeResult> ChangeStreamGameAsync(string newGame)
+    {
+        if (!IsServiceActive)
+        {
+            logger.LogWarning("Сервис управления трансляцией отключен");
+            return StreamGameChangeResult.Failed();
+        }
+
+        var query = newGame?.Trim();
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            logger.LogWarning("Категория трансляции не может быть пустой");
+            return StreamGameChangeResult.Failed();
+        }
+
+        if (tokenService.Token?.AccessToken == null)
+        {
+            logger.LogError("Токен доступа недоступен");
+            return StreamGameChangeResult.Failed();
+        }
+
+        try
+        {
+            var response = await api.Helix.Games.GetGamesAsync(
+                gameNames: [query],
+                accessToken: tokenService.Token.AccessToken
+            );
+            if (response?.Data is null)
+            {
+                logger.LogWarning("Twitch не вернул данные о категории для: {GameName}", query);
+                return StreamGameChangeResult.Failed();
+            }
+
+            var games = response.Data;
+            var exactMatches = games
+                .Where(game => string.Equals(game.Name, query, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (exactMatches.Length == 1)
+            {
+                var game = exactMatches[0];
+                await api.Helix.Channels.ModifyChannelInformationAsync(
+                    TwitchConstants.ChannelId,
+                    new ModifyChannelInformationRequest { GameId = game.Id },
+                    tokenService.Token.AccessToken
+                );
+
+                logger.LogInformation(
+                    "Категория трансляции успешно изменена на: {GameName}",
+                    game.Name
+                );
+                return StreamGameChangeResult.Changed(game.Name);
+            }
+
+            var candidates = games
+                .Select(game => game.Name)
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            return candidates.Length == 0
+                ? StreamGameChangeResult.NotFound()
+                : StreamGameChangeResult.WithCandidates(candidates);
+        }
+        catch (Exception ex)
+        {
+            logger.LogException(ex);
+            return StreamGameChangeResult.Failed();
+        }
+    }
+
+    /// <summary>
+    /// Получение текущей категории трансляции
+    /// </summary>
+    public async Task<string?> GetCurrentGameNameAsync()
+    {
+        var streamInfo = await GetStreamInfoAsync();
+        return string.IsNullOrWhiteSpace(streamInfo?.GameName) ? null : streamInfo.GameName;
     }
 
     /// <summary>
