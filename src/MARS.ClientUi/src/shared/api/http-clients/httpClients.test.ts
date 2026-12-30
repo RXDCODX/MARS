@@ -8,9 +8,14 @@ import {
 import { AutoMessages } from "./AutoMessages";
 import { ChannelRewardsManager } from "./ChannelRewardsManager";
 import { Commands } from "./Commands";
+import { Dashboard } from "./Dashboard";
 import { Discord } from "./Discord";
+import { DownloadJobs } from "./DownloadJobs";
+import { Emotes } from "./Emotes";
 import { EnvironmentVariable } from "./EnvironmentVariable";
+import { Framedata } from "./Framedata";
 import { GooglePhotos } from "./GooglePhotos";
+import { HelloVideos } from "./HelloVideos";
 import {
   ContentType,
   HttpClient,
@@ -18,7 +23,9 @@ import {
   unwrapOperationResult,
 } from "./http-client";
 import { Leaderboard } from "./Leaderboard";
+import { LinkRules } from "./LinkRules";
 import { LoggerTest } from "./LoggerTest";
+import { MediaDownloadArtifacts } from "./MediaDownloadArtifacts";
 import { MediaInfoApi } from "./MediaInfoApi";
 import { MediaStorage } from "./MediaStorage";
 import { Memory } from "./Memory";
@@ -27,19 +34,28 @@ import { OverlayTestEvent } from "./OverlayTestEvent";
 import { RandomMeme } from "./RandomMeme";
 import { RootState } from "./RootState";
 import { RxdcodxViewers } from "./RxdcodxViewers";
+import { Scoreboard } from "./Scoreboard";
 import { ServerStats } from "./ServerStats";
 import { Shikimori } from "./Shikimori";
 import { ShikimoriRateLimiter } from "./ShikimoriRateLimiter";
 import { SoundRequest } from "./SoundRequest";
 import { StreamArchive } from "./StreamArchive";
 import { Telegram } from "./Telegram";
+import { TelegramAlert } from "./TelegramAlert";
 import { TelegramClipboardCopy } from "./TelegramClipboardCopy";
 import { TestLogger } from "./TestLogger";
+import { TtsAudio } from "./TtsAudio";
 import { TwitchAuth } from "./TwitchAuth";
+import { TwitchConsole } from "./TwitchConsole";
+import { TwitchPredictions } from "./TwitchPredictions";
 import { TwitchRewards } from "./TwitchRewards";
 import { TwitchUsers } from "./TwitchUsers";
+import { VoiceClips } from "./VoiceClips";
 import { WaifuRoll } from "./WaifuRoll";
+import { WaifuRollCatalog } from "./WaifuRollCatalog";
+import { WaifuRollImage } from "./WaifuRollImage";
 import { WTelegram } from "./WTelegram";
+import { YouTubeCache } from "./YouTubeCache";
 
 /**
  * Сгенерированные клиенты: ни один метод не должен падать до `request` и обязан
@@ -55,11 +71,18 @@ const clients: Array<[string, ClientCtor]> = [
   ["AutoMessages", AutoMessages],
   ["ChannelRewardsManager", ChannelRewardsManager],
   ["Commands", Commands],
+  ["Dashboard", Dashboard],
   ["Discord", Discord],
+  ["DownloadJobs", DownloadJobs],
+  ["Emotes", Emotes],
   ["EnvironmentVariable", EnvironmentVariable],
+  ["Framedata", Framedata],
   ["GooglePhotos", GooglePhotos],
+  ["HelloVideos", HelloVideos],
   ["Leaderboard", Leaderboard],
+  ["LinkRules", LinkRules],
   ["LoggerTest", LoggerTest],
+  ["MediaDownloadArtifacts", MediaDownloadArtifacts],
   ["MediaInfoApi", MediaInfoApi],
   ["MediaStorage", MediaStorage],
   ["Memory", Memory],
@@ -68,19 +91,28 @@ const clients: Array<[string, ClientCtor]> = [
   ["RandomMeme", RandomMeme],
   ["RootState", RootState],
   ["RxdcodxViewers", RxdcodxViewers],
+  ["Scoreboard", Scoreboard],
   ["ServerStats", ServerStats],
   ["Shikimori", Shikimori],
   ["ShikimoriRateLimiter", ShikimoriRateLimiter],
   ["SoundRequest", SoundRequest],
   ["StreamArchive", StreamArchive],
   ["Telegram", Telegram],
+  ["TelegramAlert", TelegramAlert],
   ["TelegramClipboardCopy", TelegramClipboardCopy],
   ["TestLogger", TestLogger],
+  ["TtsAudio", TtsAudio],
   ["TwitchAuth", TwitchAuth],
+  ["TwitchConsole", TwitchConsole],
+  ["TwitchPredictions", TwitchPredictions],
   ["TwitchRewards", TwitchRewards],
   ["TwitchUsers", TwitchUsers],
+  ["VoiceClips", VoiceClips],
   ["WaifuRoll", WaifuRoll],
+  ["WaifuRollCatalog", WaifuRollCatalog],
+  ["WaifuRollImage", WaifuRollImage],
   ["WTelegram", WTelegram],
+  ["YouTubeCache", YouTubeCache],
   ["LinkRulesApi (manual)", LinkRulesApi],
   ["TelegramLinkRulesApi (manual)", TelegramLinkRulesApi],
   ["DiscordLinkRulesApi (manual)", DiscordLinkRulesApi],
