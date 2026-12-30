@@ -242,9 +242,6 @@ public class TwitchUserSyncServiceTests
     {
         var ct = TestContext.Current.CancellationToken;
         var calls = 0;
-        var secondSync = new TaskCompletionSource(
-            TaskCreationOptions.RunContinuationsAsynchronously
-        );
         var info = new Mock<TwitchUserInfoService>(
             Mock.Of<ITwitchAPI>(),
             TwitchTokenServiceStub.WithoutToken(),
@@ -254,15 +251,8 @@ public class TwitchUserSyncServiceTests
                 service.GetUserInfoAsync(TwitchConstants.ChannelId, It.IsAny<CancellationToken>())
             )
             .ReturnsAsync(() =>
-            {
-                var call = Interlocked.Increment(ref calls);
-                if (call >= 2)
-                {
-                    secondSync.TrySetResult();
-                }
-
-                return ApiUser(displayName: call >= 2 ? "RX2" : "RX");
-            });
+                ApiUser(displayName: Interlocked.Increment(ref calls) >= 2 ? "RX2" : "RX")
+            );
         info.Setup(service =>
                 service.GetUserChatColorAsync(
                     TwitchConstants.ChannelId,
@@ -278,7 +268,8 @@ public class TwitchUserSyncServiceTests
         await service.StartAsync(ct);
         await clock.TimerCreated.WaitAsync(TimeSpan.FromSeconds(5), ct);
         clock.Advance(TimeSpan.FromHours(1));
-        await secondSync.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        // Второй таймер создаётся только после того, как вторая синхронизация записала владельца.
+        await clock.SecondTimerCreated.WaitAsync(TimeSpan.FromSeconds(5), ct);
         await service.StopAsync(ct);
 
         Assert.True(Volatile.Read(ref calls) >= 2);
@@ -466,9 +457,15 @@ public class TwitchUserSyncServiceTests
         private readonly TaskCompletionSource _timerCreated = new(
             TaskCreationOptions.RunContinuationsAsynchronously
         );
+        private readonly TaskCompletionSource _secondTimerCreated = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private DateTimeOffset _now = start;
+        private int _timerCount;
 
         public Task TimerCreated => _timerCreated.Task;
+
+        public Task SecondTimerCreated => _secondTimerCreated.Task;
 
         public override DateTimeOffset GetUtcNow()
         {
@@ -490,9 +487,17 @@ public class TwitchUserSyncServiceTests
             {
                 timer = new ManualTimer(this, callback, state, _now + dueTime);
                 _timers.Add(timer);
+                _timerCount++;
+                if (_timerCount == 1)
+                {
+                    _timerCreated.TrySetResult();
+                }
+                else if (_timerCount == 2)
+                {
+                    _secondTimerCreated.TrySetResult();
+                }
             }
 
-            _timerCreated.TrySetResult();
             return timer;
         }
 

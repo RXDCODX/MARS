@@ -114,9 +114,10 @@ public sealed class VoiceActivationIntegrationTests
                 await settingsResponse.Content.ReadAsStringAsync(cancellationToken)
             );
 
+            // «звездопад» не встречается в триггерах legacy-сидов, иначе матчатся два алерта.
             var firstResponse = await http.PostAsJsonAsync(
                 "api/Alerts/speech/commits",
-                new { sessionId = "voice-session", text = "аяка привет" },
+                new { sessionId = "voice-session", text = "аяка звездопад" },
                 cancellationToken
             );
             Assert.Equal(HttpStatusCode.Accepted, firstResponse.StatusCode);
@@ -126,7 +127,7 @@ public sealed class VoiceActivationIntegrationTests
                 .GetProperty("media")
                 .GetProperty("mediaInfo")
                 .GetProperty("textInfo");
-            Assert.Equal("RX: аяка привет", firstText.GetProperty("text").GetString());
+            Assert.Equal("RX: аяка звездопад", firstText.GetProperty("text").GetString());
             Assert.Equal("#123456", firstText.GetProperty("textColor").GetString());
             Assert.Equal("#123456", firstText.GetProperty("keyWordsColor").GetString());
 
