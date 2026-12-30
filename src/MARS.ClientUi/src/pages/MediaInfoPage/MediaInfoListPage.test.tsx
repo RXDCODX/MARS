@@ -14,6 +14,12 @@ const mediaData = vi.hoisted(() => ({
 
 const api = vi.hoisted(() => ({
   remove: vi.fn(),
+  update: vi.fn(),
+}));
+
+const activationApi = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  setPaused: vi.fn(),
 }));
 
 vi.mock("@/shared/api/http-clients/MediaInfoApi", () => ({
@@ -33,8 +39,23 @@ vi.mock("@/shared/api/http-clients/MediaInfoApi", () => ({
       };
     };
     mediaInfoApiDelete = api.remove;
+    mediaInfoApiUpdate = api.update;
   },
 }));
+
+vi.mock("@/shared/api/manual/voiceActivation", async importOriginal => {
+  const actual =
+    await importOriginal<
+      typeof import("@/shared/api/manual/voiceActivation")
+    >();
+
+  class VoiceActivationApi {
+    getSettings = activationApi.getSettings;
+    setPaused = activationApi.setPaused;
+  }
+
+  return { ...actual, VoiceActivationApi };
+});
 
 import { MediaInfoListPage } from "./MediaInfoListPage";
 
@@ -46,6 +67,24 @@ const renderPage = () =>
       </MemoryRouter>
     </Providers>
   );
+
+beforeEach(() => {
+  activationApi.getSettings.mockReset();
+  activationApi.getSettings.mockResolvedValue({
+    globalCooldownSeconds: 5,
+    perAlertCooldownSeconds: 30,
+    transcriptWindowWords: 20,
+    isPaused: false,
+  });
+  activationApi.setPaused.mockReset();
+  api.update.mockReset();
+  api.update.mockImplementation(
+    async (_id: string, payload: { AlertJson: string }) => {
+      const parsed = JSON.parse(payload.AlertJson) as Record<string, unknown>;
+      return { data: { success: true, data: parsed, result: parsed } };
+    }
+  );
+});
 
 const mediaItem = {
   id: "media-1",
@@ -661,5 +700,137 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
     expect(
       await screen.findByText("Ошибка: Список недоступен (payload)")
     ).toBeTruthy();
+  });
+});
+
+describe("MediaInfoListPage (голосовая активация)", () => {
+  beforeEach(() => {
+    mediaData.items = [mediaItem];
+    mediaData.failList = false;
+    mediaData.failListPayload = false;
+  });
+
+  it("ссылка «Настройки голоса» ведёт на /media-info/voice", async () => {
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    expect(
+      screen.getByTestId("button-voice-settings").closest("a")
+    ).toHaveAttribute("href", "/media-info/voice");
+  });
+
+  it("в шапке показывает статус и переключает паузу распознавания", async () => {
+    activationApi.setPaused.mockResolvedValueOnce({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: true,
+    });
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    expect(
+      await screen.findByTestId("voice-activation-status")
+    ).toHaveTextContent("Распознавание активно");
+
+    fireEvent.click(screen.getByTestId("button-pause-recognition"));
+    await waitFor(() => {
+      expect(activationApi.setPaused).toHaveBeenCalledWith({ paused: true });
+    });
+    expect(
+      await screen.findByTestId("voice-activation-status")
+    ).toHaveTextContent("Распознавание приостановлено");
+    expect(screen.getByTestId("button-resume-recognition")).toBeTruthy();
+
+    activationApi.setPaused.mockResolvedValueOnce({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: false,
+    });
+    fireEvent.click(screen.getByTestId("button-resume-recognition"));
+    await waitFor(() => {
+      expect(activationApi.setPaused).toHaveBeenLastCalledWith({
+        paused: false,
+      });
+    });
+    expect(
+      await screen.findByTestId("voice-activation-status")
+    ).toHaveTextContent("Распознавание активно");
+  });
+
+  it("ошибка паузы показывается в шапке", async () => {
+    activationApi.setPaused.mockRejectedValueOnce(
+      new Error("Сервис недоступен")
+    );
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    fireEvent.click(await screen.findByTestId("button-pause-recognition"));
+    expect(
+      await screen.findByTestId("voice-activation-error")
+    ).toHaveTextContent("Сервис недоступен");
+  });
+
+  it("быстрый switch сохраняет запись через update API и обновляет состояние", async () => {
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    const toggle = screen.getByTestId("switch-voice-activation-media-1");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(1);
+    });
+
+    const [id, payload] = api.update.mock.calls[0] as [
+      string,
+      { AlertJson: string },
+    ];
+    expect(id).toBe("media-1");
+    const parsed = JSON.parse(payload.AlertJson) as {
+      metaInfo: { isVoiceActivationEnabled?: boolean; displayName: string };
+      fileInfo: { fileName: string };
+      textInfo: { triggerWord: string };
+    };
+    expect(parsed.metaInfo.isVoiceActivationEnabled).toBe(false);
+    expect(parsed.metaInfo.displayName).toBe("Тестовое медиа");
+    expect(parsed.fileInfo.fileName).toBe("test.png");
+    expect(parsed.textInfo.triggerWord).toBe("!test");
+
+    await waitFor(() => {
+      expect(
+        screen.getByTestId("switch-voice-activation-media-1")
+      ).toHaveAttribute("aria-checked", "false");
+    });
+  });
+
+  it("ошибка update показывает alert и оставляет switch включённым", async () => {
+    api.update.mockRejectedValueOnce(new Error("Не удалось обновить"));
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    fireEvent.click(screen.getByTestId("switch-voice-activation-media-1"));
+    expect(await screen.findByText("Ошибка: Не удалось обновить")).toBeTruthy();
+    expect(
+      screen.getByTestId("switch-voice-activation-media-1")
+    ).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("во время сохранения switch заблокирован", async () => {
+    const pending = Promise.withResolvers<{
+      data: { success: boolean; data: unknown };
+    }>();
+    api.update.mockReturnValueOnce(pending.promise);
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    fireEvent.click(screen.getByTestId("switch-voice-activation-media-1"));
+    const toggle = screen.getByTestId("switch-voice-activation-media-1");
+    await waitFor(() => expect(toggle).toBeDisabled());
+
+    pending.resolve({ data: { success: true, data: {} } });
+    await waitFor(() => expect(toggle).not.toBeDisabled());
   });
 });

@@ -9,6 +9,7 @@ import {
   hasMediaDevices,
   type TranscriptState,
 } from "@/pages/VoiceClipsPage/voiceClipsUi";
+import { VoiceActivationApi } from "@/shared/api/manual/voiceActivation";
 import {
   isVoiceClipsCooldownError,
   VoiceClipsApi,
@@ -28,12 +29,14 @@ import { KeywordStreamMatcher } from "@/shared/voiceClips/keywordMatcher";
 
 import {
   activeOverlayPhrases,
+  commitWordsText,
   isSamePhraseList,
   type OverlayLastTrigger,
   overlayRetryDelay,
   overlayTriggerStatusFromEntry,
   readOverlayMicrophoneId,
   storeOverlayMicrophoneId,
+  VOICE_ACTIVATION_POLL_MS,
   VOICE_CLIPS_SETTINGS_POLL_MS,
   type VoiceClipsOverlayStatus,
 } from "./voiceClipsOverlayUi";
@@ -44,6 +47,7 @@ export interface UseVoiceClipsOverlayOptions {
 
 export interface UseVoiceClipsOverlayResult {
   status: VoiceClipsOverlayStatus;
+  isPaused: boolean;
   settings: VoiceClipSettingsDto | undefined;
   settingsError: string | undefined;
   transcript: TranscriptState;
@@ -74,6 +78,11 @@ const LOADING_SETTINGS_STATUS: VoiceClipsOverlayStatus = {
   text: "Загрузка настроек…",
 };
 
+const PAUSED_STATUS: VoiceClipsOverlayStatus = {
+  kind: "paused",
+  text: "Распознавание речи приостановлено.",
+};
+
 const MEDIA_DEVICES_MESSAGE =
   "Микрофон недоступен: браузер не поддерживает getUserMedia или страница открыта не по HTTPS.";
 
@@ -81,9 +90,11 @@ export function useVoiceClipsOverlay({
   debug = false,
 }: UseVoiceClipsOverlayOptions = {}): UseVoiceClipsOverlayResult {
   const api = useMemo(() => new VoiceClipsApi(), []);
+  const activationApi = useMemo(() => new VoiceActivationApi(), []);
   const [status, setStatus] = useState<VoiceClipsOverlayStatus>(
     LOADING_SETTINGS_STATUS
   );
+  const [isPaused, setIsPaused] = useState(false);
   const [settings, setSettings] = useState<VoiceClipSettingsDto>();
   const [settingsError, setSettingsError] = useState<string>();
   const [transcript, setTranscript] =
@@ -96,10 +107,12 @@ export function useVoiceClipsOverlay({
   );
 
   const mountedReference = useRef(true);
+  const pausedReference = useRef(false);
   const settingsReference = useRef<VoiceClipSettingsDto>();
   const selectedDeviceIdReference = useRef(selectedDeviceId);
   const cooldownDeadlineReference = useRef<number>();
   const sessionTokenReference = useRef(0);
+  const sessionIdReference = useRef<string | undefined>(undefined);
   const retryAttemptReference = useRef(0);
   const retryTimerReference = useRef<ReturnType<typeof setTimeout>>();
   const engineReference = useRef<AsrEngine>();
@@ -120,6 +133,7 @@ export function useVoiceClipsOverlay({
   }, []);
 
   const cleanupResources = useCallback(() => {
+    sessionIdReference.current = undefined;
     const microphone = microphoneReference.current;
     microphoneReference.current = undefined;
     if (microphone) {
@@ -250,6 +264,14 @@ export function useVoiceClipsOverlay({
       }
 
       if (event.type === "commit") {
+        const sessionId = sessionIdReference.current;
+        const text = commitWordsText(event.words);
+        if (!pausedReference.current && sessionId && text.length > 0) {
+          void activationApi
+            .postSpeechCommit({ sessionId, text })
+            .catch(() => {});
+        }
+
         const matcher = matcherReference.current;
         if (matcher) {
           for (const match of matcher.addCommit(event.words)) {
@@ -258,7 +280,7 @@ export function useVoiceClipsOverlay({
         }
       }
     },
-    [debug, handleAutoTrigger]
+    [activationApi, debug, handleAutoTrigger]
   );
 
   const failSession = useCallback(
@@ -289,7 +311,7 @@ export function useVoiceClipsOverlay({
   }, []);
 
   const startSession = useCallback(async () => {
-    if (!mountedReference.current) return;
+    if (!mountedReference.current || pausedReference.current) return;
 
     clearRetryTimer();
     const token = ++sessionTokenReference.current;
@@ -313,6 +335,7 @@ export function useVoiceClipsOverlay({
 
     setTranscript(EMPTY_TRANSCRIPT);
     updateStatus(LOADING_MODEL_STATUS);
+    sessionIdReference.current = crypto.randomUUID();
     const language = current.language === "en" ? "en" : "ru";
     matcherReference.current = new KeywordStreamMatcher(
       phrases,
@@ -377,6 +400,7 @@ export function useVoiceClipsOverlay({
       if (shouldSyncCooldown) {
         updateCooldownDeadline(cooldownDeadlineFromSettings(next));
       }
+      if (pausedReference.current) return;
 
       const nextPhrases = activeOverlayPhrases(next.phrases);
 
@@ -432,6 +456,39 @@ export function useVoiceClipsOverlay({
       updateCooldownDeadline,
       updateStatus,
     ]
+  );
+
+  const applyPaused = useCallback(
+    (shouldPause: boolean) => {
+      if (pausedReference.current === shouldPause) return;
+
+      pausedReference.current = shouldPause;
+      if (mountedReference.current) setIsPaused(shouldPause);
+
+      if (shouldPause) {
+        sessionTokenReference.current += 1;
+        cleanupResources();
+        matcherReference.current = undefined;
+        clearRetryTimer();
+        setTranscript(EMPTY_TRANSCRIPT);
+        updateStatus(PAUSED_STATUS);
+        return;
+      }
+
+      retryAttemptReference.current = 0;
+      const current = settingsReference.current;
+      if (!current) {
+        updateStatus(LOADING_SETTINGS_STATUS);
+        return;
+      }
+      if (activeOverlayPhrases(current.phrases).length === 0) {
+        setTranscript(EMPTY_TRANSCRIPT);
+        updateStatus(WAITING_STATUS);
+        return;
+      }
+      void startSession();
+    },
+    [cleanupResources, clearRetryTimer, startSession, updateStatus]
   );
 
   const selectMicrophone = useCallback(
@@ -515,8 +572,37 @@ export function useVoiceClipsOverlay({
     };
   }, [api, applySettings, updateStatus]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let isActive = true;
+
+    const load = async () => {
+      try {
+        const result = await activationApi.getSettings({
+          signal: controller.signal,
+        });
+        if (!isActive || controller.signal.aborted) return;
+        applyPaused(result.isPaused);
+      } catch {
+        // Ошибка проверки паузы не должна останавливать распознавание.
+      }
+    };
+
+    void load();
+    const interval = setInterval(() => {
+      void load();
+    }, VOICE_ACTIVATION_POLL_MS);
+
+    return () => {
+      isActive = false;
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [activationApi, applyPaused]);
+
   return {
     status,
+    isPaused,
     settings,
     settingsError,
     transcript,

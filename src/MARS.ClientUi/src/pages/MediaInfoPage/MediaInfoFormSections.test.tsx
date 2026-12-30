@@ -104,6 +104,32 @@ describe("MediaInfoFormSections", () => {
     );
   });
 
+  it("голосовая активация включена по умолчанию и передаёт переключение", async () => {
+    const user = userEvent.setup();
+    const properties = renderSections();
+    const toggle = screen.getByTestId("switch-voice-activation-enabled");
+
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByText("Голосовая активация")).toBeTruthy();
+
+    await user.click(toggle);
+    expect(properties.onChange).toHaveBeenCalledWith(
+      "metaInfo.isVoiceActivationEnabled",
+      false
+    );
+  });
+
+  it("отсутствующее поле голосовой активации считается включённым", () => {
+    const formData = createDefaultMediaInfo();
+    const metaInfo = { ...formData.metaInfo };
+    delete metaInfo.isVoiceActivationEnabled;
+    renderSections({ formData: { ...formData, metaInfo } });
+
+    expect(
+      screen.getByTestId("switch-voice-activation-enabled")
+    ).toHaveAttribute("aria-checked", "true");
+  });
+
   it("передаёт выбранный локальный файл", () => {
     const properties = renderSections();
     const file = new File(["image"], "picture.png", { type: "image/png" });

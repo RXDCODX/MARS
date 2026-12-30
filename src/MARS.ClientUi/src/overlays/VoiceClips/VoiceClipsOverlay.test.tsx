@@ -66,6 +66,11 @@ const apiMocks = vi.hoisted(() => ({
   trigger: vi.fn(),
 }));
 
+const activationMocks = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  postSpeechCommit: vi.fn(),
+}));
+
 vi.mock("@/shared/api/manual/voiceClips", async importOriginal => {
   const actual =
     await importOriginal<typeof import("@/shared/api/manual/voiceClips")>();
@@ -76,6 +81,20 @@ vi.mock("@/shared/api/manual/voiceClips", async importOriginal => {
   }
 
   return { ...actual, VoiceClipsApi };
+});
+
+vi.mock("@/shared/api/manual/voiceActivation", async importOriginal => {
+  const actual =
+    await importOriginal<
+      typeof import("@/shared/api/manual/voiceActivation")
+    >();
+
+  class VoiceActivationApi {
+    getSettings = activationMocks.getSettings;
+    postSpeechCommit = activationMocks.postSpeechCommit;
+  }
+
+  return { ...actual, VoiceActivationApi };
 });
 
 import VoiceClipsOverlay from "./VoiceClipsOverlay";
@@ -163,7 +182,7 @@ describe("VoiceClipsOverlay", () => {
     vi.setSystemTime(FIXED_NOW);
     vi.clearAllMocks();
     localStorage.clear();
-    history.replaceState({}, "", "/voice-clips-overlay?debug=1");
+    history.replaceState({}, "", "/speech-recognition?debug=1");
     asrMocks.engines.length = 0;
     asrMocks.microphones.length = 0;
     asrMocks.initImpl = () => Promise.resolve();
@@ -190,6 +209,13 @@ describe("VoiceClipsOverlay", () => {
     );
     apiMocks.getSettings.mockResolvedValue(settings());
     apiMocks.trigger.mockResolvedValue(triggerResponse());
+    activationMocks.getSettings.mockResolvedValue({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: false,
+    });
+    activationMocks.postSpeechCommit.mockResolvedValue(undefined);
     installMediaDevices();
   });
 
@@ -201,7 +227,7 @@ describe("VoiceClipsOverlay", () => {
   });
 
   it("в обычном режиме ничего не рендерит, но продолжает слушать микрофон", async () => {
-    history.replaceState({}, "", "/voice-clips-overlay");
+    history.replaceState({}, "", "/speech-recognition");
     const { container, unmount } = render(<VoiceClipsOverlay />);
 
     await settle();
@@ -436,6 +462,39 @@ describe("VoiceClipsOverlay", () => {
       engine.options.onError?.({ message: "движок упал" } as AsrError);
     });
     expect(screen.getByText("Повтор через 2 с: движок упал")).toBeTruthy();
+    unmount();
+  });
+
+  it("показывает статус паузы в debug-панели и останавливает сессию", async () => {
+    let isPaused = false;
+    activationMocks.getSettings.mockImplementation(async () => ({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused,
+    }));
+    const { unmount } = render(<VoiceClipsOverlay />);
+    await settle();
+    expect(screen.getByText("Слушаю фразы…")).toBeTruthy();
+
+    isPaused = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+    expect(screen.getByTestId("voice-clips-overlay-paused")).toBeTruthy();
+    expect(screen.getByText("Распознавание речи приостановлено.")).toBeTruthy();
+    expect(asrMocks.engines[0]!.dispose).toHaveBeenCalledTimes(1);
+    expect(asrMocks.microphones[0]!.stop).toHaveBeenCalledTimes(1);
+
+    isPaused = false;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+    expect(screen.queryByTestId("voice-clips-overlay-paused")).toBeNull();
+    expect(screen.getByText("Слушаю фразы…")).toBeTruthy();
+    expect(asrMocks.engines).toHaveLength(2);
     unmount();
   });
 });

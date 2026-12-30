@@ -51,6 +51,11 @@
       "name": "Редактирование медиа"
     },
     {
+      "path": "/media-info/voice",
+      "type": "site",
+      "name": "Голосовая активация медиа"
+    },
+    {
       "path": "/random-meme",
       "type": "site",
       "name": "Random Meme Manager"
@@ -206,9 +211,9 @@
       "name": "Предсказания"
     },
     {
-      "path": "/voice-clips-overlay",
+      "path": "/speech-recognition",
       "type": "obs",
-      "name": "Голосовые клипы (OBS)"
+      "name": "Распознавание речи (OBS)"
     },
     {
       "path": "/root-state",
@@ -304,6 +309,11 @@
       "path": "/adhd-admin",
       "type": "special",
       "name": "Админ панель ADHD"
+    },
+    {
+      "path": "/voice-clips-overlay",
+      "type": "special",
+      "name": "Голосовые клипы (OBS)"
     }
   ]
 }

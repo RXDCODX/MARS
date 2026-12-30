@@ -39,6 +39,14 @@ const VoiceClipsDebugPanel: React.FC<{
       <header className={styles.header}>
         <h2 className={styles.title}>Голосовые клипы</h2>
         <span className={styles.badge}>OBS · debug</span>
+        {overlay.isPaused ? (
+          <span
+            className={styles.badge}
+            data-testid="voice-clips-overlay-paused"
+          >
+            Пауза
+          </span>
+        ) : undefined}
       </header>
 
       <section className={styles.section}>

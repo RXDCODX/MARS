@@ -4,6 +4,7 @@ import { OBSLazyLoader } from "@/components/LazyLoader";
 import { Spinner } from "@/components/ui";
 
 import { registerPrefetchComponents } from "../utils/prefetchRoutes";
+import { LegacyVoiceClipsOverlayRedirect } from "./legacy-voice-clips-overlay-redirect";
 import { RouteConfig } from "./RouteConfig";
 
 const telegramClipboardCopyPageLoader = () =>
@@ -61,5 +62,11 @@ export const specialRoutes: RouteConfig[] = [
         <ADHDAdminPanel />
       </Suspense>
     ),
+  },
+  {
+    path: "/voice-clips-overlay",
+    name: "Голосовые клипы (OBS)",
+    type: "special",
+    element: <LegacyVoiceClipsOverlayRedirect />,
   },
 ];

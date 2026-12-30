@@ -85,7 +85,8 @@
   }
 
   &[data-kind="retry"],
-  &[data-kind="waiting-phrases"] {
+  &[data-kind="waiting-phrases"],
+  &[data-kind="paused"] {
     color: var(--site-text-warning);
     border-color: var(--site-border-warning);
   }

@@ -130,6 +130,7 @@ export function createDefaultMediaInfo(
       twitchPointsCost: 0,
       vip: false,
       volume: 100,
+      isVoiceActivationEnabled: true,
     },
     stylesInfo: {
       isBorder: false,

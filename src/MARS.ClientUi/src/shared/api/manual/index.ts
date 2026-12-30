@@ -395,4 +395,5 @@ export enum TelegramusMakeScreenParticlesCreateParamsParticlesEnum {
 
 export * from "./discord";
 export * from "./linkRules";
+export * from "./voiceActivation";
 export * from "./youtubeCookies";

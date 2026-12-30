@@ -1030,6 +1030,7 @@ export interface MediaMetaInfo {
   /** @format int32 */
   volume: number;
   isEnabled: boolean;
+  isVoiceActivationEnabled?: boolean;
 }
 
 export interface MediaPositionInfo {

@@ -50,7 +50,18 @@ export const MediaInfoEditPage: React.FC = () => {
       return;
     }
 
-    setAlert(loadedAlert);
+    setAlert(
+      loadedAlert
+        ? {
+            ...loadedAlert,
+            metaInfo: {
+              ...loadedAlert.metaInfo,
+              isVoiceActivationEnabled:
+                loadedAlert.metaInfo.isVoiceActivationEnabled ?? true,
+            },
+          }
+        : null
+    );
     setSelectedFile(null);
     setPreviewUrl(previous => {
       if (previous) {

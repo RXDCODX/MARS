@@ -68,6 +68,11 @@ const apiMocks = vi.hoisted(() => ({
   trigger: vi.fn(),
 }));
 
+const activationMocks = vi.hoisted(() => ({
+  getSettings: vi.fn(),
+  postSpeechCommit: vi.fn(),
+}));
+
 vi.mock("@/shared/api/manual/voiceClips", async importOriginal => {
   const actual =
     await importOriginal<typeof import("@/shared/api/manual/voiceClips")>();
@@ -78,6 +83,20 @@ vi.mock("@/shared/api/manual/voiceClips", async importOriginal => {
   }
 
   return { ...actual, VoiceClipsApi };
+});
+
+vi.mock("@/shared/api/manual/voiceActivation", async importOriginal => {
+  const actual =
+    await importOriginal<
+      typeof import("@/shared/api/manual/voiceActivation")
+    >();
+
+  class VoiceActivationApi {
+    getSettings = activationMocks.getSettings;
+    postSpeechCommit = activationMocks.postSpeechCommit;
+  }
+
+  return { ...actual, VoiceActivationApi };
 });
 
 import { useVoiceClipsOverlay } from "./useVoiceClipsOverlay";
@@ -199,6 +218,13 @@ describe("useVoiceClipsOverlay", () => {
     );
     apiMocks.getSettings.mockResolvedValue(settings());
     apiMocks.trigger.mockResolvedValue(triggerResponse());
+    activationMocks.getSettings.mockResolvedValue({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: false,
+    });
+    activationMocks.postSpeechCommit.mockResolvedValue(undefined);
     installMediaDevices();
   });
 
@@ -241,7 +267,7 @@ describe("useVoiceClipsOverlay", () => {
     expect(result.current.settingsError).toBeUndefined();
     expect(result.current.cooldownDeadline).toBeUndefined();
     expect(asrMocks.listMicrophones).not.toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(2);
 
     const microphone = asrMocks.microphones[0]!;
     const chunk = new Float32Array([1, 2]);
@@ -1148,6 +1174,154 @@ describe("useVoiceClipsOverlay", () => {
       await flush();
     });
     expect(asrMocks.engines[0]!.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("отправляет commit-текст с общим sessionId и новым sessionId после перезапуска", async () => {
+    const { unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+    const engine = asrMocks.engines[0]!;
+
+    act(() => {
+      commitWords(engine, ["привет", "мир"]);
+      commitWords(engine, ["вторая", "фраза"]);
+    });
+    await settle();
+
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledTimes(2);
+    const first = activationMocks.postSpeechCommit.mock.calls[0]![0] as {
+      sessionId: string;
+      text: string;
+    };
+    const second = activationMocks.postSpeechCommit.mock.calls[1]![0] as {
+      sessionId: string;
+      text: string;
+    };
+    expect(first.text).toBe("привет мир");
+    expect(second.text).toBe("вторая фраза");
+    expect(first.sessionId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    );
+    expect(second.sessionId).toBe(first.sessionId);
+
+    apiMocks.getSettings.mockResolvedValueOnce(settings({ language: "en" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30_000);
+      await flush();
+    });
+    expect(asrMocks.engines).toHaveLength(2);
+    act(() => commitWords(asrMocks.engines[1]!, ["english"]));
+    await settle();
+    const third = activationMocks.postSpeechCommit.mock.calls[2]![0] as {
+      sessionId: string;
+      text: string;
+    };
+    expect(third.text).toBe("english");
+    expect(third.sessionId).not.toBe(first.sessionId);
+    unmount();
+  });
+
+  it("ошибка отправки commit не останавливает распознавание", async () => {
+    activationMocks.postSpeechCommit.mockRejectedValueOnce(
+      new Error("нет сети")
+    );
+    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+    const engine = asrMocks.engines[0]!;
+
+    act(() => commitWords(engine, ["привет", "мир"]));
+    await settle();
+
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledTimes(1);
+    expect(result.current.status.kind).toBe("listening");
+    expect(asrMocks.engines).toHaveLength(1);
+    unmount();
+  });
+
+  it("на паузе останавливает сессию и не шлёт commit, после снятия — перезапускает", async () => {
+    let isActivationPaused = false;
+    activationMocks.getSettings.mockImplementation(async () => ({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: isActivationPaused,
+    }));
+    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+    const firstEngine = asrMocks.engines[0]!;
+
+    act(() => commitWords(firstEngine, ["привет", "мир"]));
+    await settle();
+    const firstSession = (
+      activationMocks.postSpeechCommit.mock.calls[0]![0] as {
+        sessionId: string;
+      }
+    ).sessionId;
+    activationMocks.postSpeechCommit.mockClear();
+
+    isActivationPaused = true;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+    expect(result.current.isPaused).toBe(true);
+    expect(result.current.status).toEqual({
+      kind: "paused",
+      text: "Распознавание речи приостановлено.",
+    });
+    expect(firstEngine.dispose).toHaveBeenCalledTimes(1);
+    expect(asrMocks.microphones[0]!.stop).toHaveBeenCalledTimes(1);
+
+    act(() => commitWords(firstEngine, ["привет", "мир"]));
+    await settle();
+    expect(activationMocks.postSpeechCommit).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+      await flush();
+    });
+    expect(asrMocks.engines).toHaveLength(1);
+    expect(result.current.status.kind).toBe("paused");
+    expect(activationMocks.postSpeechCommit).not.toHaveBeenCalled();
+
+    isActivationPaused = false;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+    expect(result.current.isPaused).toBe(false);
+    expect(result.current.status.kind).toBe("listening");
+    expect(asrMocks.engines).toHaveLength(2);
+    expect(asrMocks.openMicrophone).toHaveBeenCalledTimes(2);
+
+    const secondEngine = asrMocks.engines[1]!;
+    act(() => commitWords(secondEngine, ["после", "паузы"]));
+    await settle();
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledTimes(1);
+    const secondCall = activationMocks.postSpeechCommit.mock.calls[0]![0] as {
+      sessionId: string;
+      text: string;
+    };
+    expect(secondCall.text).toBe("после паузы");
+    expect(secondCall.sessionId).not.toBe(firstSession);
+    unmount();
+  });
+
+  it("ошибка опроса паузы не останавливает распознавание", async () => {
+    activationMocks.getSettings.mockRejectedValueOnce(new Error("нет связи"));
+    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+
+    expect(result.current.isPaused).toBe(false);
+    expect(result.current.status.kind).toBe("listening");
+    expect(asrMocks.engines).toHaveLength(1);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+    expect(result.current.status.kind).toBe("listening");
+    expect(asrMocks.engines).toHaveLength(1);
+    unmount();
   });
 
   it("прерывает запуск при смене микрофона, пока открывается старый", async () => {

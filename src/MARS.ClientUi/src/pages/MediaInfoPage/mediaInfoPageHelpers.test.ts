@@ -49,6 +49,12 @@ describe("mediaInfoPageHelpers buildMediaInfoFormData", () => {
     expect(updated.metaInfo.displayName).toBe("Имя");
   });
 
+  it("createDefaultMediaInfo включает голосовую активацию", () => {
+    expect(createDefaultMediaInfo().metaInfo.isVoiceActivationEnabled).toBe(
+      true
+    );
+  });
+
   it("format helpers", () => {
     expect(formatMediaDuration(30)).toContain("30");
     expect(formatMediaDuration(125)).toContain("2");

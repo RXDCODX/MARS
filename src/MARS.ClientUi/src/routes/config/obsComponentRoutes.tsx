@@ -484,8 +484,8 @@ export const obsComponentRoutes: RouteConfig[] = [
     ),
   },
   {
-    path: "/voice-clips-overlay",
-    name: "Голосовые клипы (OBS)",
+    path: "/speech-recognition",
+    name: "Распознавание речи (OBS)",
     type: "obs",
     element: (
       <OBSComponentWrapperNoHub>
