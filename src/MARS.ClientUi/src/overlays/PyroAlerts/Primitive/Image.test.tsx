@@ -57,6 +57,7 @@ const createMockMediaDto = (overrides: Partial<MediaDto> = {}): MediaDto => ({
       vip: false,
       isFreezeRequired: false,
       isEnabled: true,
+      isVoiceActivationEnabled: true,
     },
     positionInfo: {
       xCoordinate: 100,

@@ -70,6 +70,7 @@ const createMockMediaDto = (overrides: Partial<MediaDto> = {}): MediaDto => ({
       vip: false,
       isFreezeRequired: false,
       isEnabled: true,
+      isVoiceActivationEnabled: true,
     },
     positionInfo: {
       xCoordinate: 50,
@@ -221,6 +222,7 @@ describe("Audio/Voice Type Data Structure", () => {
         vip: false,
         isFreezeRequired: false,
         isEnabled: true,
+        isVoiceActivationEnabled: true,
       },
       positionInfo: {
         xCoordinate: 0,
@@ -338,6 +340,7 @@ describe("Video Type Data Structure", () => {
         vip: false,
         isFreezeRequired: false,
         isEnabled: true,
+        isVoiceActivationEnabled: true,
       },
       positionInfo: {
         xCoordinate: 100,
