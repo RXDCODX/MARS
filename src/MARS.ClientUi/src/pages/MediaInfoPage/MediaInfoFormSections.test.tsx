@@ -121,9 +121,13 @@ describe("MediaInfoFormSections", () => {
 
   it("отсутствующее поле голосовой активации считается включённым", () => {
     const formData = createDefaultMediaInfo();
-    const metaInfo = { ...formData.metaInfo };
+    const metaInfo: Partial<typeof formData.metaInfo> = {
+      ...formData.metaInfo,
+    };
     delete metaInfo.isVoiceActivationEnabled;
-    renderSections({ formData: { ...formData, metaInfo } });
+    renderSections({
+      formData: { ...formData, metaInfo: metaInfo as typeof formData.metaInfo },
+    });
 
     expect(
       screen.getByTestId("switch-voice-activation-enabled")
