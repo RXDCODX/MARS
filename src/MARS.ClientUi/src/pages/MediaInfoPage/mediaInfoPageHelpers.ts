@@ -1,4 +1,4 @@
-import { ApiMediaInfo, MediaType, MediaAlertPriority } from "@/shared/api";
+import { ApiMediaInfo, MediaAlertPriority, MediaType } from "@/shared/api";
 
 export const mediaInfoFileTypes: MediaType[] = [
   MediaType.Image,
@@ -220,6 +220,32 @@ export function formatMediaRewardId(rewardId?: string): string {
   }
 
   return `${rewardId.slice(0, 8)}…${rewardId.slice(-6)}`;
+}
+
+export function getMediaFileBaseName(item: ApiMediaInfo): string {
+  for (const value of [item.fileInfo.fileName, item.fileInfo.filePath]) {
+    const trimmed = value?.trim() ?? "";
+    if (!trimmed) {
+      continue;
+    }
+
+    const segments = trimmed.split(/[/\\]/).filter(Boolean);
+    const baseName = segments.at(-1)?.trim();
+    if (baseName) {
+      return baseName;
+    }
+  }
+
+  return "";
+}
+
+export function resolveMediaDisplayName(item: ApiMediaInfo): string {
+  const displayName = item.metaInfo.displayName?.trim();
+  if (displayName) {
+    return displayName;
+  }
+
+  return getMediaFileBaseName(item) || "Без названия";
 }
 
 /**

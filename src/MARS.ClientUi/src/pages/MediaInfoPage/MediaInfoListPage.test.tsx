@@ -1,8 +1,14 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import {
   afterAll,
   afterEach,
@@ -36,6 +42,10 @@ const mediaData = vi.hoisted(() => ({
 const activationApi = vi.hoisted(() => ({
   getSettings: vi.fn(),
   setPaused: vi.fn(),
+}));
+
+const mediaAlertsApi = vi.hoisted(() => ({
+  sendMediaAlert: vi.fn(),
 }));
 
 const server = setupServer(
@@ -110,6 +120,12 @@ vi.mock("@/shared/api/manual/voiceActivation", async importOriginal => {
   return { ...actual, VoiceActivationApi };
 });
 
+vi.mock("@/shared/api/manual/mediaAlerts", () => ({
+  MediaAlertsApi: class {
+    sendMediaAlert = mediaAlertsApi.sendMediaAlert;
+  },
+}));
+
 import { MediaInfoListPage } from "./MediaInfoListPage";
 
 const renderPage = () =>
@@ -130,6 +146,8 @@ beforeEach(() => {
     isPaused: false,
   });
   activationApi.setPaused.mockReset();
+  mediaAlertsApi.sendMediaAlert.mockReset();
+  mediaAlertsApi.sendMediaAlert.mockResolvedValue(undefined);
   mediaData.listCalls = 0;
   mediaData.failList = false;
   mediaData.failListPayload = false;
@@ -205,6 +223,7 @@ describe("MediaInfoListPage", () => {
     expect(await screen.findByText("Тестовое медиа")).toBeTruthy();
     expect(screen.getByText("test.png")).toBeTruthy();
     expect(screen.getByTestId("cell-title-media-1")).toBeTruthy();
+    expect(document.querySelector(".table-scroll")).toBeNull();
   });
 });
 
@@ -540,7 +559,9 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
         makeItem("m-2", { displayName: "Второй" }),
       ];
       renderPage();
-      await screen.findByText("Без названия");
+      expect(await screen.findByTestId("cell-title-m-1")).toHaveTextContent(
+        "test.png"
+      );
 
       fireEvent.click(screen.getByTestId("button-delete-m-1"));
       expect(confirmMock).toHaveBeenCalledWith(
@@ -618,6 +639,99 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
       expect(await screen.findByRole("option", { name: option })).toBeTruthy();
       fireEvent.mouseDown(wrapper);
     }
+  });
+
+  it("название берётся из файла, если displayName пустой, без дубля второй строки", async () => {
+    mediaData.items = [
+      makeItem("m-fallback", {
+        displayName: "   ",
+        fileName: "clip.mp4",
+        filePath: "/media/clip.mp4",
+      }),
+      makeItem("m-nested", {
+        displayName: "  Имя  ",
+        fileName: "",
+        filePath: "Alerts\\dante\\dante.webm",
+      }),
+      makeItem("m-name-only", {
+        displayName: "Имя",
+        fileName: "",
+        filePath: "",
+      }),
+    ];
+    renderPage();
+    await screen.findByText("clip.mp4");
+
+    const fallbackCell = screen.getByTestId("cell-title-m-fallback");
+    expect(within(fallbackCell).getAllByText("clip.mp4")).toHaveLength(1);
+    expect(fallbackCell).not.toHaveTextContent("Без названия");
+
+    const nestedCell = screen.getByTestId("cell-title-m-nested");
+    expect(nestedCell).toHaveTextContent("Имя");
+    expect(nestedCell).toHaveTextContent("dante.webm");
+    expect(nestedCell).not.toHaveTextContent("Без файла");
+
+    const nameOnlyCell = screen.getByTestId("cell-title-m-name-only");
+    expect(nameOnlyCell).toHaveTextContent("Имя");
+    expect(nameOnlyCell).toHaveTextContent("Без файла");
+  });
+
+  it("колонка «Превью» показывает миниатюру по типу файла", async () => {
+    mediaData.items = [
+      makeItem("m-img", { type: "Image" }),
+      makeItem("m-gif", {
+        type: "Gif",
+        fileName: "anim.gif",
+        filePath: "/media/anim.gif",
+      }),
+      makeItem("m-video", {
+        type: "Video",
+        fileName: "clip.mp4",
+        filePath: "/media/clip.mp4",
+      }),
+      makeItem("m-audio", {
+        type: "Audio",
+        fileName: "sound.mp3",
+        filePath: "/media/sound.mp3",
+      }),
+      makeItem("m-voice", {
+        type: "Voice",
+        fileName: "voice.ogg",
+        filePath: "/media/voice.ogg",
+      }),
+      makeItem("m-other", {
+        type: "TelegramSticker",
+        fileName: "sticker.tgs",
+        filePath: "/media/sticker.tgs",
+      }),
+    ];
+    renderPage();
+    expect(await screen.findByText("Превью")).toBeTruthy();
+
+    expect(
+      screen.getByTestId("cell-thumbnail-m-img").querySelector("img")
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId("cell-thumbnail-m-gif").querySelector("img")
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId("cell-thumbnail-m-video").querySelector("video")
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByTestId("cell-thumbnail-m-audio")
+        .querySelector(".anticon-sound")
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByTestId("cell-thumbnail-m-voice")
+        .querySelector(".anticon-sound")
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByTestId("cell-thumbnail-m-other")
+        .querySelector(".anticon-file")
+    ).toBeTruthy();
   });
 });
 
@@ -872,5 +986,147 @@ describe("MediaInfoListPage (голосовая активация)", () => {
 
     pending.resolve();
     await waitFor(() => expect(toggle).not.toBeDisabled());
+  });
+});
+
+describe("MediaInfoListPage (запуск алерта)", () => {
+  const secondItem = {
+    ...mediaItem,
+    id: "media-2",
+    metaInfo: { ...mediaItem.metaInfo, displayName: "Другое медиа" },
+    fileInfo: {
+      ...mediaItem.fileInfo,
+      fileName: "other.png",
+      filePath: "/media/other.png",
+    },
+  };
+
+  beforeEach(() => {
+    mediaData.items = [mediaItem, secondItem];
+  });
+
+  it("кнопка «Запустить» в строке отправляет эту запись и показывает успех", async () => {
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    expect(screen.getByTestId("button-launch-media-1")).toBeTruthy();
+    fireEvent.click(screen.getByTestId("button-launch-media-2"));
+
+    await waitFor(() => {
+      expect(mediaAlertsApi.sendMediaAlert).toHaveBeenCalledTimes(1);
+    });
+    expect(mediaAlertsApi.sendMediaAlert.mock.calls[0]![0]).toMatchObject({
+      id: "media-2",
+      fileInfo: { filePath: "/media/other.png" },
+    });
+    expect(
+      await screen.findByText("Алерт отправлен в /pyroalerts")
+    ).toBeTruthy();
+  });
+
+  it("пустой путь к файлу блокирует отправку и показывает inline-ошибку", async () => {
+    mediaData.items = [
+      {
+        ...mediaItem,
+        id: "media-nopath",
+        fileInfo: { ...mediaItem.fileInfo, filePath: " ".repeat(3) },
+      },
+    ];
+    renderPage();
+    await screen.findByText("Тестовое медиа");
+
+    fireEvent.click(screen.getByTestId("button-launch-media-nopath"));
+
+    expect(
+      await screen.findByText("Ошибка: У медиа не указан путь к файлу")
+    ).toBeTruthy();
+    expect(mediaAlertsApi.sendMediaAlert).not.toHaveBeenCalled();
+    expect(screen.queryByText("Алерт отправлен в /pyroalerts")).toBeNull();
+  });
+
+  it("ошибка отправки показывается в inline alert", async () => {
+    mediaAlertsApi.sendMediaAlert.mockRejectedValueOnce(
+      new Error("Сервис недоступен")
+    );
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    fireEvent.click(screen.getByTestId("button-launch-media-1"));
+
+    expect(await screen.findByText("Ошибка: Сервис недоступен")).toBeTruthy();
+    expect(screen.queryByText("Алерт отправлен в /pyroalerts")).toBeNull();
+  });
+
+  it("во время отправки кнопка строки заблокирована", async () => {
+    const pending = Promise.withResolvers<void>();
+    mediaAlertsApi.sendMediaAlert.mockReturnValueOnce(pending.promise);
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    const button = screen.getByTestId("button-launch-media-1");
+    fireEvent.click(button);
+
+    await waitFor(() => expect(button).toBeDisabled());
+    pending.resolve();
+    await waitFor(() => expect(button).not.toBeDisabled());
+  });
+});
+
+const EditRouteStub = () => {
+  const { id } = useParams<{ id: string }>();
+  return <div data-testid="edit-route-stub">Редактирование {id}</div>;
+};
+
+describe("MediaInfoListPage (двойной клик по строке)", () => {
+  const renderListWithRoutes = () =>
+    render(
+      <Providers>
+        <MemoryRouter initialEntries={["/media-info"]}>
+          <Routes>
+            <Route path="/media-info" element={<MediaInfoListPage />} />
+            <Route path="/media-info/edit/:id" element={<EditRouteStub />} />
+          </Routes>
+        </MemoryRouter>
+      </Providers>
+    );
+
+  beforeEach(() => {
+    mediaData.items = [mediaItem];
+  });
+
+  it("двойной клик по ячейке названия открывает страницу редактирования", async () => {
+    renderListWithRoutes();
+    await screen.findAllByText("Тестовое медиа");
+
+    fireEvent.doubleClick(screen.getByTestId("cell-title-media-1"));
+
+    expect(await screen.findByTestId("edit-route-stub")).toHaveTextContent(
+      "media-1"
+    );
+  });
+
+  it("двойной клик по кнопкам и switch внутри строки не открывает редактирование", async () => {
+    const confirmMock = vi.fn(() => false);
+    vi.stubGlobal("confirm", confirmMock);
+    try {
+      renderListWithRoutes();
+      await screen.findAllByText("Тестовое медиа");
+
+      const editButton = screen
+        .getByTestId("cell-actions-media-1")
+        .querySelector(":scope a button") as HTMLElement;
+      fireEvent.doubleClick(editButton);
+      fireEvent.doubleClick(screen.getByTestId("button-delete-media-1"));
+      fireEvent.doubleClick(
+        screen.getByTestId("switch-voice-activation-media-1")
+      );
+
+      expect(screen.queryByTestId("edit-route-stub")).toBeNull();
+      expect(screen.getByTestId("media-info-list-page")).toBeTruthy();
+      expect(confirmMock).not.toHaveBeenCalled();
+      expect(mediaData.updateCalls).toHaveLength(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
