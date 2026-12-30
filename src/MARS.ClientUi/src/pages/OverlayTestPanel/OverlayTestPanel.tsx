@@ -12,7 +12,7 @@ import { memo, useCallback, useMemo, useState } from "react";
 
 import { obsComponentRoutes } from "@/routes/config/obsComponentRoutes";
 import { defaultApiConfig } from "@/shared/api/api-config";
-import { OverlayTest } from "@/shared/api/http-clients/OverlayTest";
+import { OverlayTestEvent } from "@/shared/api/http-clients/OverlayTestEvent";
 
 import { OVERLAY_TEMPLATES, type OverlayTemplate } from "./templates";
 
@@ -155,14 +155,17 @@ const CoverageTag = memo(({ entry }: { entry: OverlayCoverageEntry }) => (
 CoverageTag.displayName = "CoverageTag";
 
 export default function OverlayTestPanel() {
-  const client = useMemo(() => new OverlayTest(defaultApiConfig), []);
+  const client = useMemo(() => new OverlayTestEvent(defaultApiConfig), []);
   const [globalError, setGlobalError] = useState<string | null>(null);
 
   const onSend = useCallback(
     async (event: string, payloadJson: string | null) => {
       setGlobalError(null);
       try {
-        await client.overlayTestEventCreate({ eventName: event, payloadJson });
+        await client.overlayTestEventCreate({
+          eventName: event,
+          payloadJson: payloadJson ?? undefined,
+        });
       } catch (error) {
         setGlobalError(error instanceof Error ? error.message : String(error));
         throw error;

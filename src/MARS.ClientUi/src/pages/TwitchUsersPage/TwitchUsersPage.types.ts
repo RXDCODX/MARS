@@ -43,8 +43,8 @@ export const createTwitchUserViewModel = (
   isInBlockList: dto.isInBlockList,
   aliasNickname: dto.aliasNickname ?? null,
   followedAt: dto.followedAt ?? null,
-  lastUpdated: dto.lastUpdated,
-  createdAt: dto.createdAt,
+  lastUpdated: dto.lastUpdated ?? "",
+  createdAt: dto.createdAt ?? "",
 });
 
 export const defaultFormValues: TwitchUserFormValues = {

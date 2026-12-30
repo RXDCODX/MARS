@@ -10,7 +10,10 @@
  * ---------------------------------------------------------------
  */
 
-import type { OperationResult } from "../types/data-contracts";
+import type {
+  OperationResult,
+  ServerStatsResponse,
+} from "../types/data-contracts";
 import { HttpClient, RequestParams } from "./http-client";
 
 export class ServerStats<

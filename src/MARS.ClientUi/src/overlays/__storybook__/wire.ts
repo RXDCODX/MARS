@@ -10,11 +10,18 @@ import {
   type MikuModule,
   type MikuMondayDto,
   type MikuTrackDto,
-  type TwitchUser,
+  type TwitchUser as ContractTwitchUser,
   type Waifu,
 } from "@/shared/api";
 
 import { prizeImages, storyMedia } from "./media";
+
+// Хаб-схема TwitchUser из MARS.Shared.Kernel не содержит флагов роли,
+// которые нужны стори-фикстурам для оверлеев; остальные поля совпадают.
+type TwitchUser = ContractTwitchUser & {
+  isBroadcaster?: boolean;
+  isSimpleUser?: boolean;
+};
 
 /**
  * Сборщики фикстур для стори оверлеев.

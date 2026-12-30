@@ -12,6 +12,9 @@
 
 import type {
   CreateCustomRewardsRequest,
+  CustomReward,
+  GetCustomRewardRedemptionResponse,
+  GetCustomRewardsResponse,
   OperationResult,
   UpdateCustomRewardRedemptionStatusRequest,
   UpdateCustomRewardRequest,

@@ -192,6 +192,54 @@ jobs:
       - name: Собрать решение
         run: dotnet build MARS.slnx -c Release
 
+  # Офлайн-дрейф контрактов: сервисы экспортируют OpenAPI по --generate-api
+  # без Kestrel, БД, RabbitMQ и Docker, харнесс перегенерирует merged-схемы,
+  # снимки Alerts и src/shared/api во временный каталог и сверяет с репозиторием.
+  api-contracts:
+    name: api-contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            **/*.csproj
+            Directory.Packages.props
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Включить corepack
+        run: corepack enable
+
+      - name: Кэш зависимостей
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: ${{ runner.os }}-yarn-${{ hashFiles('src/MARS.ClientUi/yarn.lock') }}
+          restore-keys: ${{ runner.os }}-yarn-
+
+      # swagger-typescript-api и prettier из зависимостей MARS.ClientUi нужны
+      # build-api.js для регенерации src/shared/api во время проверки.
+      - name: Установить зависимости
+        working-directory: src/MARS.ClientUi
+        run: yarn install --immutable
+
+      - name: Тест офлайн-харнесса контрактов
+        working-directory: src/MARS.ClientUi
+        run: yarn test:contracts
+
+      - name: Проверить контракты и сгенерированный API
+        run: bash scripts/unix/check-contracts.sh
+
   tests:
     name: tests / ${{ matrix.project }}
     runs-on: ubuntu-latest
@@ -416,6 +464,7 @@ jobs:
     needs:
       - repository-validation
       - build
+      - api-contracts
       - tests
       - mutation
       - frontend-build
@@ -476,6 +525,7 @@ jobs:
         env:
           REPOSITORY_VALIDATION_RESULT: ${{ needs.repository-validation.result }}
           BUILD_RESULT: ${{ needs.build.result }}
+          API_CONTRACTS_RESULT: ${{ needs.api-contracts.result }}
           TESTS_RESULT: ${{ needs.tests.result }}
           MUTATION_RESULT: ${{ needs.mutation.result }}
           FRONTEND_BUILD_RESULT: ${{ needs['frontend-build'].result }}
@@ -495,6 +545,7 @@ jobs:
             --step-summary "$GITHUB_STEP_SUMMARY" \
             --repository-validation-result "$REPOSITORY_VALIDATION_RESULT" \
             --build-result "$BUILD_RESULT" \
+            --api-contracts-result "$API_CONTRACTS_RESULT" \
             --tests-result "$TESTS_RESULT" \
             --mutation-result "$MUTATION_RESULT" \
             --frontend-build-result "$FRONTEND_BUILD_RESULT" \

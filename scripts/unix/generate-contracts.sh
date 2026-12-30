@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 #
-# Генерация офлайн-снимков контрактов MARS.Alerts (OpenAPI REST + SignalR hubs)
-# для фронтенда MARS.ClientUi.
+# Генерация офлайн-снимков контрактов всех сервисов MARS для MARS.ClientUi:
+# экспортирует OpenAPI через --generate-api, сливает swagger_api.json и
+# swagger_hubs.json, обновляет снимки Alerts и перегенерирует src/shared/api.
 #
 # Примеры:
 #   ./scripts/unix/generate-contracts.sh
 #   ./scripts/unix/generate-contracts.sh --output /tmp/contracts
 #
 # Опции:
-#   --output КАТАЛОГ   каталог для снимков (по умолчанию src/MARS.ClientUi/api)
+#   --output КАТАЛОГ   каталог для api-снимков (по умолчанию src/MARS.ClientUi/api)
 #   --help             эта справка
 
 set -euo pipefail
@@ -27,13 +28,10 @@ while [ $# -gt 0 ]; do
             shift 2
             ;;
         --help)
-            sed -n '1,40p' "$0"
+            mars_help "$0"
             exit 0
             ;;
-        *)
-            echo "Неизвестный аргумент: $1" >&2
-            exit 2
-            ;;
+        *) fail "Неизвестный аргумент: $1" ;;
     esac
 done
 
@@ -49,10 +47,13 @@ if [ -z "$output" ]; then
     output="$mars_root/src/MARS.ClientUi/api"
 fi
 
-specs_project="$mars_root/src/MARS.Alerts/MARS.Alerts.Api.Specs/MARS.Alerts.Api.Specs.csproj"
+need_cmd node "Нужен Node.js для MARS.ClientUi."
+need_cmd dotnet "Нужен .NET SDK, указанный в global.json."
 
-echo "Генерация контрактов MARS.Alerts..."
+contracts_script="$mars_root/src/MARS.ClientUi/scripts/contracts.js"
 
-dotnet run --project "$specs_project" --configuration Release -- --output "$output"
+step "Генерация контрактов MARS (все сервисы)"
 
-echo "Снимки контрактов обновлены в $output"
+node "$contracts_script" generate --output "$output"
+
+ok "Контракты MARS обновлены в $output"

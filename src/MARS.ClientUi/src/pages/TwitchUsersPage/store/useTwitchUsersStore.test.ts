@@ -26,6 +26,7 @@ const makeDto = (overrides: Partial<TwitchUserDto> = {}): TwitchUserDto => ({
   isModerator: false,
   isVip: false,
   isBroadcaster: false,
+  isSimpleUser: false,
   isInBlockList: false,
   lastUpdated: "2020-01-01T00:00:00Z",
   createdAt: "2020-01-01T00:00:00Z",

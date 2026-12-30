@@ -26,10 +26,10 @@ export class RootState<
    * @tags RootState
    * @name RootStateList
    * @request GET:/api/RootState
-   * @response `200` `RootStateListOperationResult` OK
+   * @response `200` `OperationResult<RootState[]>` OK
    */
   rootStateList = (params: RequestParams = {}) =>
-    this.request<RootStateListOperationResult, any>({
+    this.request<OperationResult<RootState[]>, any>({
       path: `/api/RootState`,
       method: "GET",
       format: "json",
@@ -41,10 +41,10 @@ export class RootState<
    * @tags RootState
    * @name RootStateCreate
    * @request POST:/api/RootState
-   * @response `200` `RootStateOperationResult` OK
+   * @response `200` `OperationResult<RootState>` OK
    */
   rootStateCreate = (data: RootState, params: RequestParams = {}) =>
-    this.request<RootStateOperationResult, any>({
+    this.request<OperationResult<RootState>, any>({
       path: `/api/RootState`,
       method: "POST",
       body: data,
@@ -58,10 +58,10 @@ export class RootState<
    * @tags RootState
    * @name RootStateDetail
    * @request GET:/api/RootState/{name}
-   * @response `200` `RootStateOperationResult` OK
+   * @response `200` `OperationResult<RootState>` OK
    */
   rootStateDetail = (name: string, params: RequestParams = {}) =>
-    this.request<RootStateOperationResult, any>({
+    this.request<OperationResult<RootState>, any>({
       path: `/api/RootState/${name}`,
       method: "GET",
       format: "json",
@@ -88,14 +88,14 @@ export class RootState<
    * @tags RootState
    * @name RootStateValuePartialUpdate
    * @request PATCH:/api/RootState/{name}/value
-   * @response `200` `RootStateOperationResult` OK
+   * @response `200` `OperationResult<RootState>` OK
    */
   rootStateValuePartialUpdate = (
     name: string,
     data: UpdateValueRequest,
     params: RequestParams = {}
   ) =>
-    this.request<RootStateOperationResult, any>({
+    this.request<OperationResult<RootState>, any>({
       path: `/api/RootState/${name}/value`,
       method: "PATCH",
       body: data,

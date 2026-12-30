@@ -11,6 +11,7 @@
  */
 
 import type {
+  AutoMessageDto,
   CreateAutoMessageRequest,
   OperationResult,
   UpdateAutoMessageRequest,

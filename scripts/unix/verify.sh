@@ -226,7 +226,7 @@ run_step "Сборка Release" "$MARS_SCRIPT_DIR/build.sh" --action build || bu
 
 if [ "$build_exit" -eq 0 ]; then
     contracts_exit=0
-    run_step "Контракты Alerts (ClientUi)" "$MARS_SCRIPT_DIR/check-contracts.sh" ||
+    run_step "Контракты (ClientUi)" "$MARS_SCRIPT_DIR/check-contracts.sh" ||
         contracts_exit=$?
     if [ "$contracts_exit" -ne 0 ]; then
         exit "$contracts_exit"

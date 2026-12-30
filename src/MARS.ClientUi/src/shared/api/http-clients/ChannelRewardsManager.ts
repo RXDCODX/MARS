@@ -12,7 +12,9 @@
 
 import type {
   ChannelRewardDefinition,
+  ChannelRewardRecord,
   OperationResult,
+  RewardSyncResult,
   UpdateCustomRewardDto,
 } from "../types/data-contracts";
 import { ContentType, HttpClient, RequestParams } from "./http-client";
@@ -151,11 +153,36 @@ export class ChannelRewardsManager<
    * @tags ChannelRewardsManager
    * @name ChannelRewardsManagerSyncCreate
    * @request POST:/api/ChannelRewardsManager/sync
-   * @response `200` `OperationResult` OK
+   * @response `200` `OperationResult<RewardSyncResult>` OK
    */
-  channelRewardsManagerSyncCreate = (params: RequestParams = {}) =>
-    this.request<OperationResult, any>({
+  channelRewardsManagerSyncCreate = (
+    query?: {
+      /** @default false */
+      forceDelete: boolean;
+    },
+    params: RequestParams = {}
+  ) =>
+    this.request<OperationResult<RewardSyncResult>, any>({
       path: `/api/ChannelRewardsManager/sync`,
+      method: "POST",
+      query: query,
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags ChannelRewardsManager
+   * @name ChannelRewardsManagerLocalSyncCreate
+   * @request POST:/api/ChannelRewardsManager/local/{localId}/sync
+   * @response `200` `OperationResult<RewardSyncResult>` OK
+   */
+  channelRewardsManagerLocalSyncCreate = (
+    localId: string,
+    params: RequestParams = {}
+  ) =>
+    this.request<OperationResult<RewardSyncResult>, any>({
+      path: `/api/ChannelRewardsManager/local/${localId}/sync`,
       method: "POST",
       format: "json",
       ...params,

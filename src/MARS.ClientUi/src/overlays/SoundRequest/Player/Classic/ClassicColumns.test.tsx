@@ -45,6 +45,7 @@ const makeTrack = (id: string, trackName: string) => ({
   duration: "00:03:00",
   url: `https://example.test/${id}`,
   lastTimePlays: "2026-01-01T00:00:00.000Z",
+  cacheStatus: "none",
   isDeleted: false,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
@@ -57,6 +58,7 @@ const makeItem = (id: string, trackId: string, trackName: string) => ({
   track: makeTrack(trackId, trackName),
   queueOrder: 1,
   requestedByTwitchId: `user-${trackId}`,
+  requestedByDisplayName: `user-${trackId}`,
   requestedAt: "2026-01-01T00:00:00.000Z",
 });
 

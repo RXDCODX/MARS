@@ -1,16 +1,17 @@
 <#
 .SYNOPSIS
-    Проверяет актуальность снимков контрактов MARS.Alerts в MARS.ClientUi.
+    Проверяет актуальность контрактов всех сервисов MARS и MARS.ClientUi.
 
 .DESCRIPTION
-    Регенерирует снимки во временный каталог и сравнивает с коммиченными
-    файлами src/MARS.ClientUi/api/swagger_alerts_v1.json и
-    swagger_alerts_hubs.json. При расхождении печатает список файлов и
-    подсказку запустить generate-contracts. Работает офлайн.
+    Офлайн-харнесс (src/MARS.ClientUi/scripts/contracts.js) экспортирует
+    OpenAPI всех сервисов, сливает swagger_api.json/swagger_hubs.json,
+    перегенерирует src/shared/api во временный каталог и сравнивает с
+    репозиторием (CRLF/LF не считаются расхождением). При расхождении печатает
+    список файлов и подсказку запустить generate-contracts. Работает офлайн.
 
 .EXAMPLE
     .\scripts\windows\check-contracts.ps1
-    Проверить актуальность контрактов Alerts.
+    Проверить актуальность контрактов и сгенерированного API-слоя.
 #>
 [CmdletBinding()]
 param()
@@ -20,57 +21,18 @@ Set-StrictMode -Version Latest
 
 . (Join-Path $PSScriptRoot "common.ps1")
 
-$tempDir = Join-Path $env:TEMP ("mars-contracts-check-" + [Guid]::NewGuid().ToString("N"))
-$committedDir = Join-Path $script:MarsRoot "src\MARS.ClientUi\api"
+Assert-MarsCommand -Name "node" -Hint "Нужен Node.js для MARS.ClientUi."
+Assert-MarsCommand -Name "dotnet" -Hint "Нужен .NET SDK, указанный в global.json."
 
-$files = @("swagger_alerts_v1.json", "swagger_alerts_hubs.json")
+$contractsScript = Join-Path $script:MarsRoot "src\MARS.ClientUi\scripts\contracts.js"
 
-try {
-    New-Item -ItemType Directory -Path $tempDir -Force | Out-Null
+Write-Step "Проверка контрактов MARS (все сервисы)"
 
-    $generateScript = Join-Path $PSScriptRoot "generate-contracts.ps1"
-    & $generateScript -Output $tempDir
+$exit = Invoke-MarsTool -FilePath "node" -Arguments @($contractsScript, "check")
 
-    if ($LASTEXITCODE -ne 0) {
-        throw "Генерация контрактов завершилась с кодом $LASTEXITCODE"
-    }
-
-    $failed = $false
-
-    foreach ($file in $files) {
-        $committed = Join-Path $committedDir $file
-        $generated = Join-Path $tempDir $file
-
-        if (-not (Test-Path -LiteralPath $committed)) {
-            Write-Note "Коммиченный снимок отсутствует: $committed"
-            $failed = $true
-            continue
-        }
-
-        if (-not (Test-Path -LiteralPath $generated)) {
-            Write-Note "Сгенерированный файл отсутствует: $generated"
-            $failed = $true
-            continue
-        }
-
-        $committedHash = (Get-FileHash -LiteralPath $committed -Algorithm SHA256).Hash
-        $generatedHash = (Get-FileHash -LiteralPath $generated -Algorithm SHA256).Hash
-
-        if ($committedHash -ne $generatedHash) {
-            Write-Note "Расхождение контракта: $file"
-            $failed = $true
-        }
-    }
-
-    if ($failed) {
-        Write-Failure "Контракты Alerts устарели. Запусти .\scripts\windows\generate-contracts.ps1 и закоммить результат."
-        exit 1
-    }
-
-    Write-Success "Контракты Alerts актуальны"
+if ($exit -ne 0) {
+    Write-Failure "Контракты MARS устарели."
+    exit $exit
 }
-finally {
-    if (Test-Path -LiteralPath $tempDir) {
-        Remove-Item -LiteralPath $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
-}
+
+Write-Success "Контракты MARS актуальны"

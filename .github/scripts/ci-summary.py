@@ -267,6 +267,7 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
     jobs = {
         "Repository validation": args.repository_validation_result,
         "Build": args.build_result,
+        "API contracts": args.api_contracts_result,
         "Backend test matrix": args.tests_result,
         "Mutation testing": args.mutation_result,
         "Frontend build": args.frontend_build_result,
@@ -436,6 +437,7 @@ def main() -> int:
     parser.add_argument("--step-summary", type=Path, required=True)
     parser.add_argument("--repository-validation-result", default="unknown")
     parser.add_argument("--build-result", default="unknown")
+    parser.add_argument("--api-contracts-result", default="unknown")
     parser.add_argument("--tests-result", default="unknown")
     parser.add_argument("--mutation-result", default="unknown")
     parser.add_argument("--frontend-build-result", default="unknown")

@@ -10,7 +10,11 @@
  * ---------------------------------------------------------------
  */
 
-import type { OperationResult } from "../types/data-contracts";
+import type {
+  FollowerInfo,
+  OperationResult,
+  RxdcodxAvatarsDebugDto,
+} from "../types/data-contracts";
 import { HttpClient, RequestParams } from "./http-client";
 
 export class RxdcodxViewers<

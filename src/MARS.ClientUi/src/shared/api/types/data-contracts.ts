@@ -31,46 +31,6 @@ export interface OperationResult<TData = any> {
   result?: TData;
 }
 
-/**
- * Состояние медиакеша трека.
- *
- * `ready` — файл скачан и доступен по `mediaUrl`; остальные значения означают,
- * что клиенту ещё нечего воспроизводить напрямую.
- */
-export type CacheStatus =
-  | "none"
-  | "queued"
-  | "downloading"
-  | "ready"
-  | "failed"
-  | "evicted";
-
-/** Вид медиа, который подготовил медиакеш. */
-export type MediaKind = "video" | "audio";
-
-/** Результат поиска видео для добавления трека. */
-export interface YouTubeSearchResult {
-  videoId: string;
-  title: string;
-  author: string;
-  /** @format int32 */
-  durationSeconds: number;
-  /** @format uri */
-  thumbnailUrl?: string;
-  /** @format uri */
-  url: string;
-}
-
-/** Состояние медиакеша конкретного видео. */
-export interface CacheStatusResult {
-  videoId: string;
-  status: CacheStatus;
-  /** @format uri */
-  mediaUrl?: string;
-  mediaKind?: MediaKind;
-  failureReason?: string;
-}
-
 export enum StreamArchiveVideoFormats {
   None = "None",
   Mp4 = "Mp4",
@@ -144,6 +104,28 @@ export enum CommandAttachmentKind {
   Video = "Video",
   Audio = "Audio",
   File = "File",
+}
+
+export enum DiscordHealthProbeState {
+  Disabled = "Disabled",
+  ConfigError = "ConfigError",
+  Idle = "Idle",
+  Checking = "Checking",
+  Succeeded = "Succeeded",
+  Failed = "Failed",
+}
+
+export enum DiscordGatewayConnectionState {
+  Disconnected = "Disconnected",
+  Connecting = "Connecting",
+  Connected = "Connected",
+  Reconnecting = "Reconnecting",
+  Faulted = "Faulted",
+}
+
+export enum TwitchAccountKind {
+  Owner = "Owner",
+  Bot = "Bot",
 }
 
 export enum HttpStatusCode {
@@ -230,16 +212,17 @@ export interface ChannelRewardDefinition {
   prompt?: string;
   backgroundColor?: string;
   isUserInputRequired: boolean;
-  isMaxPerStreamEnabled: boolean;
+  rewardCode?: string;
+  isMaxPerStreamEnabled?: boolean;
   /** @format int32 */
   maxPerStream?: number;
-  isMaxPerUserPerStreamEnabled: boolean;
+  isMaxPerUserPerStreamEnabled?: boolean;
   /** @format int32 */
   maxPerUserPerStream?: number;
-  isGlobalCooldownEnabled: boolean;
+  isGlobalCooldownEnabled?: boolean;
   /** @format int32 */
   globalCooldownSeconds?: number;
-  shouldRedemptionsSkipRequestQueue: boolean;
+  shouldRedemptionsSkipRequestQueue?: boolean;
 }
 
 export interface ChannelRewardRecord {
@@ -265,6 +248,9 @@ export interface ChannelRewardRecord {
   shouldRedemptionsSkipRequestQueue: boolean;
   isDeleted: boolean;
   twitchRewardId?: string;
+  rewardCode?: string;
+  normalizedEmoji?: string;
+  bindingStatus: string;
   /** @format uuid */
   mediaInfoId?: string;
 }
@@ -336,10 +322,26 @@ export interface DefaultImage {
   url4x?: string;
 }
 
+export interface EmoteDto {
+  provider: string;
+  scope: string;
+  emoteId: string;
+  name: string;
+  /** @format int32 */
+  flags: number;
+  animated: boolean;
+  zeroWidth: boolean;
+  /** @format int32 */
+  width?: number;
+  /** @format int32 */
+  height?: number;
+  imageUrl: string;
+}
+
 export interface FollowerInfo {
   /** @minLength 1 */
   userId: string;
-  twitchUser: TwitchUser;
+  twitchUser: TwitchUserEntity;
 }
 
 export interface GetCustomRewardRedemptionResponse {
@@ -355,6 +357,47 @@ export interface GlobalCooldownSetting {
   isEnabled: boolean;
   /** @format int32 */
   globalCooldownSeconds: number;
+}
+
+export interface HelloVideoCreateRequest {
+  twitchId: string;
+  /** @format uuid */
+  mediaInfoId: string;
+  isEnabled: boolean;
+}
+
+export interface HelloVideoTestResult {
+  /** @format uuid */
+  attemptId: string;
+}
+
+export interface HelloVideoUpdateRequest {
+  /** @format uuid */
+  mediaInfoId: string;
+  isEnabled: boolean;
+}
+
+export interface HelloVideoUserDto {
+  /** @format uuid */
+  id: string;
+  twitchId: string;
+  userLogin?: string;
+  displayName?: string;
+  profileImageUrl?: string;
+  chatColor?: string;
+  /** @format uuid */
+  mediaInfoId: string;
+  isEnabled: boolean;
+  /** @format date-time */
+  lastTimeNotif: string;
+  /** @format date-time */
+  lastAttemptAt?: string;
+  lastAttemptStatus?: string;
+  lastAttemptError?: string;
+  /** @format int32 */
+  consecutiveFailures: number;
+  /** @format date-time */
+  cooldownUntil?: string;
 }
 
 export interface Image {
@@ -400,6 +443,29 @@ export interface Pagination {
   cursor?: string;
 }
 
+export interface PredictionOutcomeDto {
+  id: string;
+  title: string;
+  color: string;
+  /** @format int32 */
+  channelPoints: number;
+}
+
+export interface PredictionSnapshotDto {
+  id: string;
+  title: string;
+  phase: string;
+  startedAt?: string;
+  locksAt?: string;
+  endedAt?: string;
+  winningOutcomeId?: string;
+  outcomes: PredictionOutcomeDto[];
+}
+
+export interface PredictionSnapshotResponse {
+  prediction: PredictionSnapshotDto;
+}
+
 export interface Reward {
   id?: string;
   title?: string;
@@ -421,6 +487,22 @@ export interface RewardRedemption {
   /** @format date-time */
   redeemedAt: string;
   reward: Reward;
+}
+
+export interface RewardSyncResult {
+  dryRun: boolean;
+  /** @format int32 */
+  created: number;
+  /** @format int32 */
+  updated: number;
+  /** @format int32 */
+  deleted: number;
+  /** @format int32 */
+  skipped: number;
+  /** @format int32 */
+  ambiguities: number;
+  errors: string[];
+  hasErrors: boolean;
 }
 
 export interface RxdcodxAvatarMissingUserDto {
@@ -455,19 +537,172 @@ export interface ServerStatsResponse {
   threadCount: number;
   osVersion: string;
   runtimeVersion: string;
+  version: string;
   machineName: string;
   /** @format int32 */
   processorCount: number;
   isEventSubConnected: boolean;
   isTwitchChatConnected: boolean;
+  isOwnerTokenValid: boolean;
+  isBotTokenValid: boolean;
+  activeChatAccount?: string;
+  isChatFallback: boolean;
+  /** @format date-time */
+  twitchChatLastProbeAtUtc?: string;
+  twitchChatLastProbeSucceeded?: boolean;
+  twitchChatLastProbeError?: string;
+  /** @format int32 */
+  twitchChatLastProbeLatencyMs?: number;
+  /** @format date-time */
+  twitchChatLastPingAtUtc?: string;
+  isAudioControllerConnected: boolean;
+  isTtsServiceAvailable: boolean;
+  isTtsConnected: boolean;
   isPuntoSwitcherEnabled: boolean;
+  isTtsFilterEnabled: boolean;
+  isDiscordTtsRelayEnabled: boolean;
+  discordGatewayConnected: boolean;
+  discordGatewayState?: string;
+  /** @format date-time */
+  discordGatewayLastConnectedAtUtc?: string;
+  /** @format date-time */
+  discordGatewayLastDisconnectedAtUtc?: string;
+  discordGatewayDisconnectReason?: string;
+  discordGatewayLastError?: string;
+  /** @format date-time */
+  discordGatewayLastHeartbeatAtUtc?: string;
+  /** @format int32 */
+  discordGatewayLastHeartbeatLatencyMs?: number;
+  /** @format int32 */
+  discordGatewayReconnectAttempts: number;
+  /** @format date-time */
+  discordGatewayNextReconnectAtUtc?: string;
+  discordHealthCheckConfigured: boolean;
+  discordHealthCheckState?: string;
+  discordHealthCheckLastError?: string;
+  /** @format int32 */
+  discordHealthCheckLastLatencyMs?: number;
+  lavalinkConnected: boolean;
+  ttsHubConnected: boolean;
+  discordRelayState?: string;
+  /** @format date-time */
+  generatedAtUtc: string;
   nearestWeddingAnniversaryName?: string;
   /** @format date-time */
   nearestWeddingAnniversaryDate?: string;
   nearestWeddingAnniversaryUser?: string;
 }
 
-export interface TwitchUser {
+export interface TestVoiceClipNotificationRequest {
+  notifyTwitchChat: boolean;
+  notifyTelegram: boolean;
+  twitchNotificationTemplate?: string;
+  telegramNotificationTemplate?: string;
+}
+
+export interface TriggerVoiceClipRequest {
+  phrase?: string;
+  source?: string;
+}
+
+export interface TwitchAccountStatus {
+  accountKind: TwitchAccountKind;
+  accountId?: string;
+  login?: string;
+  displayName?: string;
+  hasToken: boolean;
+  isTokenValid: boolean;
+  needsReauth: boolean;
+  /** @format date-time */
+  createdAt?: string;
+  /** @format date-time */
+  expiresAt?: string;
+}
+
+export interface TwitchAuthStatusResponse {
+  isChatConnected: boolean;
+  isEventSubConnected: boolean;
+  joinedChannels: string;
+  /** @format date-time */
+  lastConnectedAt?: string;
+  /** @format date-time */
+  lastDisconnectedAt?: string;
+  lastDisconnectReason?: string;
+  /** @format int32 */
+  reconnectAttempts: number;
+  isReconnecting: boolean;
+  hasToken: boolean;
+  /** @format date-time */
+  tokenWhenCreated?: string;
+  /** @format date-span */
+  tokenExpiresIn?: string;
+  isTokenExpired: boolean;
+  owner: TwitchAccountStatus;
+  bot: TwitchAccountStatus;
+  activeChatAccount?: string;
+  isChatFallback: boolean;
+  /** @format date-time */
+  lastChatProbeAtUtc?: string;
+  lastChatProbeSucceeded?: boolean;
+  lastChatProbeError?: string;
+  /** @format int32 */
+  lastChatProbeLatencyMs?: number;
+  /** @format date-time */
+  lastChatPingAtUtc?: string;
+}
+
+export interface TwitchConsoleChannelRequest {
+  channel: string;
+}
+
+export interface TwitchConsoleIdentity {
+  userId: string;
+  login: string;
+  displayName?: string;
+  profileImageUrl?: string;
+}
+
+export interface TwitchConsoleSendRequest {
+  channel: string;
+  text: string;
+}
+
+export interface TwitchInboxEntry {
+  /** @format date-time */
+  receivedAtUtc: string;
+  channel: string;
+  userId: string;
+  username: string;
+  displayName: string;
+  message: string;
+  botUsername: string;
+  isModerator: boolean;
+  isVip: boolean;
+  isSubscriber: boolean;
+  isBroadcaster: boolean;
+}
+
+export interface TwitchUserDto {
+  twitchId: string;
+  userLogin: string;
+  displayName: string;
+  profileImageUrl?: string;
+  chatColor?: string;
+  isModerator: boolean;
+  isVip: boolean;
+  isBroadcaster: boolean;
+  isSimpleUser: boolean;
+  aliasNickname?: string;
+  isInBlockList: boolean;
+  /** @format date-time */
+  followedAt?: string;
+  /** @format date-time */
+  lastUpdated?: string;
+  /** @format date-time */
+  createdAt?: string;
+}
+
+export interface TwitchUserEntity {
   /**
    * @minLength 1
    * @maxLength 50
@@ -500,25 +735,6 @@ export interface TwitchUser {
   aliasNickname?: string;
   isInBlockList: boolean;
   isSimpleUser: boolean;
-}
-
-export interface TwitchUserDto {
-  twitchId: string;
-  userLogin: string;
-  displayName: string;
-  profileImageUrl?: string;
-  chatColor?: string;
-  isModerator: boolean;
-  isVip: boolean;
-  isBroadcaster: boolean;
-  isInBlockList: boolean;
-  aliasNickname?: string;
-  /** @format date-time */
-  followedAt?: string;
-  /** @format date-time */
-  lastUpdated: string;
-  /** @format date-time */
-  createdAt: string;
 }
 
 export interface UpdateAutoMessageRequest {
@@ -581,22 +797,62 @@ export interface UpdateTwitchUserRequest {
   aliasNickname?: string;
 }
 
-export interface AutoHelloRequest {
-  displayName: string;
+export interface UpdateVoiceClipSettingsRequest {
+  phrases?: string[];
+  language?: string;
+  /** @format int32 */
+  cooldownSeconds?: number;
+  /** @format int32 */
+  sensitivity?: number;
+  notifyTwitchChat?: boolean;
+  notifyTelegram?: boolean;
+  twitchNotificationTemplate?: string;
+  telegramNotificationTemplate?: string;
 }
 
-export interface CollectionInventory {
-  /** @format int32 */
-  collected: number;
-  /** @format int32 */
-  total: number;
-  items: CollectionItem[];
+export interface VoiceClipHistoryEntryDto {
+  /** @format uuid */
+  id: string;
+  createdAtUtc: string;
+  phrase: string;
+  source: string;
+  status: string;
+  twitchClipId?: string;
+  editUrl?: string;
+  clipUrl?: string;
+  error?: string;
 }
 
-export interface CollectionItem {
-  name: string;
+export interface VoiceClipNotificationTestResponse {
+  results: VoiceClipNotificationTestResult[];
+}
+
+export interface VoiceClipNotificationTestResult {
+  channel: string;
+  success: boolean;
+  message: string;
+}
+
+export interface VoiceClipSettingsDto {
+  phrases: string[];
+  language: string;
   /** @format int32 */
-  count: number;
+  cooldownSeconds: number;
+  /** @format int32 */
+  sensitivity: number;
+  lastAutoTriggeredAtUtc?: string;
+  /** @format int32 */
+  cooldownRemainingSeconds: number;
+  notifyTwitchChat: boolean;
+  notifyTelegram: boolean;
+  twitchNotificationTemplate: string;
+  telegramNotificationTemplate: string;
+}
+
+export interface VoiceClipTriggerResponse {
+  entry: VoiceClipHistoryEntryDto;
+  /** @format int32 */
+  cooldownRemainingSeconds: number;
 }
 
 export interface CreateWaifuRequest {
@@ -626,14 +882,10 @@ export interface HusbandDto {
   lastWeddingCongratulatedMonths?: number;
 }
 
-export interface ShikimoriTitleRef {
-  /** @format int64 */
-  id: number;
-  name?: string;
-  russianName?: string;
-  /** @format int32 */
-  year?: number;
-  url: string;
+export interface RoulettePrizeDto {
+  id: string;
+  image: string;
+  text: string;
 }
 
 export interface UpdateHusbandRequest {
@@ -710,14 +962,140 @@ export interface ShikimoriRateLimiterInfo {
   secondsToResetMinuteWindow: number;
 }
 
-export interface TelegramAdminMessageRequest {
-  service: string;
-  message: string;
+export interface ShikimoriTitleRef {
+  /** @format int64 */
+  id: number;
+  name?: string;
+  russianName?: string;
+  /** @format int32 */
+  year?: number;
+  url: string;
 }
 
-export interface TelegramAdminMessageResult {
+export interface LinkRuleChatRefDto {
+  platform: string;
+  externalId: string;
+  title: string;
+}
+
+export interface LinkRuleDto {
+  /** @format uuid */
+  id: string;
+  name: string;
+  /** @format int32 */
+  order: number;
+  isEnabled: boolean;
+  pattern: string;
+  replacement: string;
+  action: string;
+  platforms: string[];
+  chatScope: string;
+  ignoreBots: boolean;
+  chats: LinkRuleChatRefDto[];
+}
+
+export interface LinkRuleSaveRequest {
+  name?: string;
+  /** @format int32 */
+  order: number;
+  isEnabled: boolean;
+  pattern?: string;
+  replacement?: string;
+  action?: string;
+  platforms?: string[];
+  chatScope?: string;
+  ignoreBots: boolean;
+  chats?: LinkRuleChatRefDto[];
+}
+
+export interface LinkRulesSnapshotDto {
+  masterEnabled: boolean;
+  rules: LinkRuleDto[];
+}
+
+export interface SetMasterEnabledRequest {
+  enabled: boolean;
+}
+
+export interface ValidateRuleRequest {
+  pattern?: string;
+  replacement?: string;
+}
+
+export interface ValidateRuleResult {
+  isValid: boolean;
+  errors: string[];
+}
+
+export interface TelegramAlertResult {
   /** @format int32 */
   recipients: number;
+}
+
+export interface TelegramAlertWebhookItem {
+  status: string;
+  labels: Record<string, string>;
+  annotations: Record<string, string>;
+  /** @format date-time */
+  startsAt?: string;
+  /** @format date-time */
+  endsAt?: string;
+}
+
+export interface TelegramAlertWebhookRequest {
+  status: string;
+  receiver: string;
+  groupLabels: Record<string, string>;
+  commonLabels: Record<string, string>;
+  alerts: TelegramAlertWebhookItem[];
+}
+
+export interface TelegramBotStatus {
+  isConnected: boolean;
+  /** @format int64 */
+  botUserId?: number;
+  botUsername?: string;
+  errorMessage?: string;
+  /** @format date-time */
+  checkedAtUtc: string;
+}
+
+export interface TelegramConsoleSendRequest {
+  text: string;
+}
+
+export interface TelegramInboxEntry {
+  /** @format date-time */
+  receivedAtUtc: string;
+  /** @format int64 */
+  chatId: number;
+  /** @format int32 */
+  messageId: number;
+  text: string;
+  isChannelPost: boolean;
+  hasMedia: boolean;
+}
+
+export interface TelegramLinkRuleChatOptionDto {
+  id: string;
+  title: string;
+}
+
+export interface TelegramLinkRulePreviewDto {
+  links: string[];
+  changed: boolean;
+}
+
+export interface TelegramLinkRulePreviewRequest {
+  pattern?: string;
+  replacement?: string;
+  text?: string;
+}
+
+export interface TelegramLinkRuleVariableDto {
+  name: string;
+  description: string;
+  example: string;
 }
 
 export interface VerificationCodeRequest {
@@ -734,6 +1112,108 @@ export interface WTelegramClientStatus {
   isAwaitingCode: boolean;
 }
 
+export interface WTelegramOperationResult {
+  success: boolean;
+  message: string;
+  errorDetails?: string;
+  clientStatus: WTelegramClientStatus;
+}
+
+export interface DiscordHealthCheckChannelRequest {
+  channelId: any;
+}
+
+export interface DiscordHealthCheckRunResponse {
+  success: boolean;
+  /** @format int32 */
+  latencyMs?: number;
+  error?: string;
+  status: DiscordHealthCheckStatusDto;
+}
+
+export interface DiscordHealthCheckStatusDto {
+  configured: boolean;
+  channelId?: string;
+  state: DiscordHealthProbeState;
+  /** @format date-time */
+  lastRunAtUtc?: string;
+  /** @format date-time */
+  lastSuccessAtUtc?: string;
+  /** @format int32 */
+  lastLatencyMs?: number;
+  /** @format date-time */
+  nextRunAtUtc?: string;
+  /** @format int32 */
+  consecutiveFailures: number;
+  lastError?: string;
+}
+
+export interface DiscordLinkRuleChatOptionDto {
+  id: string;
+  title: string;
+}
+
+export interface DiscordLinkRulePreviewDto {
+  links: string[];
+  changed: boolean;
+}
+
+export interface DiscordLinkRulePreviewRequest {
+  pattern: string;
+  replacement: string;
+  text: string;
+}
+
+export interface DiscordLinkRuleVariableDto {
+  name: string;
+  description: string;
+  example: string;
+}
+
+export interface DiscordStatusResponse {
+  isConnected: boolean;
+  ttsRelay: TtsRelayStatus;
+  state: DiscordGatewayConnectionState;
+  /** @format date-time */
+  lastConnectedAtUtc?: string;
+  /** @format date-time */
+  lastDisconnectedAtUtc?: string;
+  disconnectReason?: string;
+  lastError?: string;
+  /** @format date-time */
+  lastHeartbeatAtUtc?: string;
+  /** @format int32 */
+  lastHeartbeatLatencyMs?: number;
+  /** @format int32 */
+  reconnectAttempts: number;
+  /** @format date-time */
+  nextReconnectAtUtc?: string;
+  healthCheckConfigured: boolean;
+  healthCheckChannelId?: string;
+  healthCheckState: DiscordHealthProbeState;
+  /** @format date-time */
+  healthCheckLastRunAtUtc?: string;
+  /** @format date-time */
+  healthCheckLastSuccessAtUtc?: string;
+  /** @format int32 */
+  healthCheckLastLatencyMs?: number;
+  /** @format date-time */
+  healthCheckNextRunAtUtc?: string;
+  /** @format int32 */
+  healthCheckConsecutiveFailures: number;
+  healthCheckLastError?: string;
+}
+
+export interface TtsRelayStatus {
+  isVoiceRoutingEnabled: boolean;
+  gatewayConnected: boolean;
+  lavalinkConnected: boolean;
+  ttsHubConnected: boolean;
+  targetUserInChannel: boolean;
+  botInChannel: boolean;
+  lastError?: string;
+}
+
 export interface BaseCommand {
   commandName: string;
   description: string;
@@ -744,6 +1224,7 @@ export interface BaseCommand {
   visibility: CommandVisibility;
   supportsInline: boolean;
   supportsMediaInline: boolean;
+  isDurable: boolean;
   inlinePreviewUrl?: string;
   inlineTitle: string;
   inlineDescription: string;
@@ -753,6 +1234,14 @@ export interface CommandAttachment {
   kind: CommandAttachmentKind;
   url: string;
   caption?: string;
+  fileName?: string;
+  mimeType?: string;
+  /** @format double */
+  durationSeconds?: number;
+  /** @format int32 */
+  width?: number;
+  /** @format int32 */
+  height?: number;
 }
 
 export interface CommandParameterInfo {
@@ -771,6 +1260,103 @@ export interface CommandResult {
   attachments: CommandAttachment[];
 }
 
+export interface DownloadJobStatusDto {
+  jobId: string;
+  shortJobId: string;
+  /** @format int32 */
+  status: number;
+  sourceKind: string;
+  title: string;
+  stage: string;
+  profile: string;
+  failureCategory: string;
+  failureReason: string;
+  artifactUrl: string;
+  artifactFileName: string;
+  /** @format int64 */
+  artifactSizeBytes: number;
+  /** @format double */
+  artifactDurationSeconds: number;
+  /** @format int32 */
+  artifactWidth: number;
+  /** @format int32 */
+  artifactHeight: number;
+  trimmed: boolean;
+  caption: string;
+  /** @format int32 */
+  attemptCount: number;
+  /** @format int64 */
+  processingTimeMs: number;
+  createdAtUtc: string;
+  completedAtUtc: string;
+}
+
+export interface TekkenAliasRequest {
+  alias: string;
+}
+
+export interface TekkenCharacterDetailDto {
+  slug: string;
+  name: string;
+  aliases: string[];
+  hasImage: boolean;
+  imageUrl: string;
+  moves: TekkenMoveDto[];
+}
+
+export interface TekkenCharacterSummaryDto {
+  slug: string;
+  name: string;
+  aliases: string[];
+  /** @format int32 */
+  moveCount: number;
+  hasImage: boolean;
+  imageUrl: string;
+}
+
+export interface TekkenMoveDto {
+  command: string;
+  name?: string;
+  hitLevel?: string;
+  damage?: string;
+  startUpFrame?: string;
+  blockFrame?: string;
+  hitFrame?: string;
+  counterHitFrame?: string;
+  recovery?: string;
+  videoUrl?: string;
+  notes?: string[];
+  stanceCode?: string;
+  stanceName?: string;
+  heatEngage: boolean;
+  heatSmash: boolean;
+  powerCrush: boolean;
+  throw: boolean;
+  homing: boolean;
+  tornado: boolean;
+  heatBurst: boolean;
+  requiresHeat: boolean;
+}
+
+export interface TekkenSearchItemDto {
+  characterSlug: string;
+  characterName: string;
+  move: TekkenMoveDto;
+}
+
+export interface TekkenSearchResponseDto {
+  query: string;
+  characterSlug?: string;
+  characterName?: string;
+  /** @format int32 */
+  total: number;
+  /** @format int32 */
+  limit: number;
+  /** @format int32 */
+  offset: number;
+  items: TekkenSearchItemDto[];
+}
+
 export interface BaseTrackInfo {
   /** @format uuid */
   id: string;
@@ -786,16 +1372,18 @@ export interface BaseTrackInfo {
   /** @format uri */
   artworkUrl?: string;
   videoId?: string;
+  /** @maxLength 512 */
+  mediaUrl?: string;
+  /** @maxLength 16 */
+  mediaKind?: string;
+  /** @maxLength 16 */
+  cacheStatus: string;
   isDeleted: boolean;
   /** @format date-time */
   createdAt: string;
   /** @format date-time */
   updatedAt: string;
   title: string;
-  /** Прямая ссылка на медиафайл в медиакеше. */
-  mediaUrl?: string;
-  mediaKind?: MediaKind;
-  cacheStatus?: CacheStatus;
 }
 
 export interface PlayerState {
@@ -833,13 +1421,10 @@ export interface QueueItem {
    * @maxLength 50
    */
   requestedByTwitchId: string;
-  requestedByDisplayName?: string;
+  /** @maxLength 256 */
+  requestedByDisplayName: string;
   /** @format date-time */
   requestedAt: string;
-  /** Дублируются на уровне элемента для клиентов, которые не читают track. */
-  mediaUrl?: string;
-  mediaKind?: MediaKind;
-  cacheStatus?: CacheStatus;
 }
 
 export interface QueueReorderRequest {
@@ -849,15 +1434,27 @@ export interface QueueReorderRequest {
   newPosition: number;
 }
 
-export interface TtsMuteStateRequest {
-  isMuted: boolean;
-  /** @format double */
-  volume: number;
+export interface YouTubeCacheStatusDto {
+  videoId: string;
+  status: string;
+  mediaUrl: string;
+  mediaKind: string;
+  failureReason?: string;
 }
 
-export interface OverlayFireResult {
-  /** @format int32 */
-  subscribers: number;
+export interface YouTubeSearchResultDto {
+  videoId: string;
+  title: string;
+  author: string;
+  /** @format double */
+  durationSeconds: number;
+  thumbnailUrl: string;
+  url: string;
+}
+
+export interface OverlayTestEventRequest {
+  eventName: string;
+  payloadJson?: string;
 }
 
 export interface ScoreboardColorsDto {
@@ -873,7 +1470,7 @@ export interface ScoreboardColorsDto {
 export interface ScoreboardDto {
   player1: ScoreboardPlayerDto;
   player2: ScoreboardPlayerDto;
-  meta: ScoreboardMetaDto;
+  meta: ScoreboardMeta;
   colors: ScoreboardColorsDto;
   isVisible: boolean;
   /** @format int32 */
@@ -914,7 +1511,7 @@ export interface ScoreboardLayoutDto {
   showTags: boolean;
 }
 
-export interface ScoreboardMetaDto {
+export interface ScoreboardMeta {
   title: string;
   fightRule: string;
 }
@@ -1013,6 +1610,16 @@ export interface MediaGitSyncResultDto {
   /** @format int32 */
   filesSelected: number;
   committed: boolean;
+}
+
+export interface MediaInfo {
+  /** @format uuid */
+  id: string;
+  textInfo: MediaTextInfo;
+  fileInfo: MediaFileInfo;
+  positionInfo: MediaPositionInfo;
+  metaInfo: MediaMetaInfo;
+  stylesInfo: MediaStylesInfo;
 }
 
 export interface MediaMetaInfo {
@@ -1190,6 +1797,112 @@ export interface UpdateMemeTypeDto {
   folderPath: string;
 }
 
+export interface DashboardActivityActor {
+  actorDisplayName: string;
+  /** @format int32 */
+  count: number;
+}
+
+export interface DashboardActivityDto {
+  /** @format date-time */
+  occurredAtUtc: string;
+  level: string;
+  service: string;
+  activityType?: string;
+  category?: string;
+  platform?: string;
+  outcome?: string;
+  actorDisplayName?: string;
+  message: string;
+  rawMessage?: string;
+}
+
+export interface DashboardActivityStatsResponse {
+  /** @format int32 */
+  total: number;
+  /** @format int32 */
+  warnings: number;
+  /** @format int32 */
+  errors: number;
+  byAction: Record<string, number>;
+  byService: Record<string, number>;
+  byPlatform: Record<string, number>;
+  timeline: DashboardActivityTimelinePoint[];
+  topActors: DashboardActivityActor[];
+}
+
+export interface DashboardActivityTimelinePoint {
+  /** @format date-time */
+  timestampUtc: string;
+  /** @format int32 */
+  count: number;
+}
+
+export interface DashboardEventDto {
+  /** @format uuid */
+  id: string;
+  type: string;
+  sourceService: string;
+  /** @format date-time */
+  occurredAtUtc: string;
+  actorDisplayName?: string;
+  payloadJson: string;
+}
+
+export interface DashboardEventStatsResponse {
+  /** @format int32 */
+  total: number;
+  byType: Record<string, number>;
+  topActors: ValueTuple2[];
+}
+
+export interface DashboardInfraEntry {
+  name: string;
+  status: string;
+}
+
+export interface DashboardMetricsHistoryResponse {
+  points: DashboardMetricsPoint[];
+}
+
+export interface DashboardMetricsPoint {
+  /** @format date-time */
+  timestampUtc: string;
+  /** @format double */
+  cpuPercent?: number;
+  /** @format int64 */
+  memoryBytes?: number;
+  /** @format int64 */
+  gcHeapBytes?: number;
+}
+
+export interface DashboardOverviewResponse {
+  services: DashboardServiceEntry[];
+  infrastructure: DashboardInfraEntry[];
+  /** @format int32 */
+  activeAlerts: number;
+  metricsAvailable: boolean;
+  connections: Record<string, boolean>;
+  /** @format date-time */
+  generatedAtUtc: string;
+}
+
+export interface DashboardServiceEntry {
+  name: string;
+  displayName: string;
+  status: string;
+  /** @format double */
+  cpuPercent?: number;
+  /** @format int64 */
+  memoryBytes?: number;
+  /** @format int64 */
+  gcHeapBytes?: number;
+  /** @format int64 */
+  threadsCount?: number;
+  /** @format double */
+  uptimeSeconds?: number;
+}
+
 export interface EnvironmentVariable {
   key: string;
   value?: string;
@@ -1242,8 +1955,35 @@ export interface ValidateFolderResponse {
   sampleFiles: string[];
 }
 
-export type BaseTrackInfoListOperationResultStatusCodeEnum = HttpStatusCode;
-export const BaseTrackInfoListOperationResultStatusCodeEnum = HttpStatusCode;
+export type ValueTuple2 = object;
+
+export type SoundRequestYouTubeCacheStatusDtoOperationResultStatusCodeEnum =
+  HttpStatusCode;
+export const SoundRequestYouTubeCacheStatusDtoOperationResultStatusCodeEnum =
+  HttpStatusCode;
+
+export type SoundRequestYouTubeSearchResultDtoListOperationResultStatusCodeEnum =
+  HttpStatusCode;
+export const SoundRequestYouTubeSearchResultDtoListOperationResultStatusCodeEnum =
+  HttpStatusCode;
+
+export type SoundRequestBaseTrackInfoListOperationResultStatusCodeEnum =
+  HttpStatusCode;
+export const SoundRequestBaseTrackInfoListOperationResultStatusCodeEnum =
+  HttpStatusCode;
+
+export type SoundRequestQueueItemListOperationResultStatusCodeEnum =
+  HttpStatusCode;
+export const SoundRequestQueueItemListOperationResultStatusCodeEnum =
+  HttpStatusCode;
+
+export type SoundRequestStringOperationResultStatusCodeEnum = HttpStatusCode;
+export const SoundRequestStringOperationResultStatusCodeEnum = HttpStatusCode;
+
+export type SoundRequestPlayerStateOperationResultStatusCodeEnum =
+  HttpStatusCode;
+export const SoundRequestPlayerStateOperationResultStatusCodeEnum =
+  HttpStatusCode;
 
 export enum PlayerStateStateEnum {
   Stopped = "Stopped",
@@ -1259,32 +1999,41 @@ export enum PlayerStateVideoStateEnum {
   AudioOnly = "AudioOnly",
 }
 
-export type PlayerStateOperationResultStatusCodeEnum = HttpStatusCode;
-export const PlayerStateOperationResultStatusCodeEnum = HttpStatusCode;
+export type AlertsStringOperationResultStatusCodeEnum = HttpStatusCode;
+export const AlertsStringOperationResultStatusCodeEnum = HttpStatusCode;
 
-export type QueueItemListOperationResultStatusCodeEnum = HttpStatusCode;
-export const QueueItemListOperationResultStatusCodeEnum = HttpStatusCode;
-
-export type OverlayFireResultOperationResultStatusCodeEnum = HttpStatusCode;
-export const OverlayFireResultOperationResultStatusCodeEnum = HttpStatusCode;
-
-export type ScoreboardDtoOperationResultStatusCodeEnum = HttpStatusCode;
-export const ScoreboardDtoOperationResultStatusCodeEnum = HttpStatusCode;
+export type ScoreboardScoreboardDtoOperationResultStatusCodeEnum =
+  HttpStatusCode;
+export const ScoreboardScoreboardDtoOperationResultStatusCodeEnum =
+  HttpStatusCode;
 // ========================================
 // SignalR-специфичные типы
 // ========================================
 
 export interface AddNewWaifuEvent {
-  color?: string;
-  displayName?: string;
-  waifu?: WaifuInfo;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  color: string;
+  /** @format uuid */
+  correlationId?: string;
+  displayName: string;
+  user?: TwitchUserDto;
+  waifu?: WaifuDto;
 }
 
 export interface AdhdConfigEvent {
-  configJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  config?: AdhdLayoutConfigDto;
+  /** @format uuid */
+  correlationId?: string;
 }
 
 export interface AdhdEvent {
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
   /** @format int32 */
   seconds: number;
 }
@@ -1310,168 +2059,285 @@ export interface AdhdLayoutConfigDto {
 }
 
 export interface AlertEvent {
-  media?: MediaPayload;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  media?: MediaDto;
 }
 
 export interface AlertsEvent {
-  media?: MediaPayload[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  media: MediaDto[];
 }
 
 export interface AllRefundEvent {
-  userJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  user?: TwitchUserDto;
 }
 
-export interface AutoMessageEvent {
-  message?: string;
+export interface CancellationToken {
+  canBeCanceled: boolean;
+  isCancellationRequested: boolean;
+  waitHandle: WaitHandle;
+}
+
+export interface ChatEventMessageEvent {
+  /** @format int32 */
+  bits: number;
+  /** @format double */
+  bitsInDollars: number;
+  botUsername: string;
+  channel: string;
+  chatColor?: string;
+  customRewardId?: string;
+  displayName: string;
+  emoteReplacedMessage?: string;
+  id: string;
+  isBroadcaster: boolean;
+  isFirstMessage: boolean;
+  isHighlighted: boolean;
+  isModerator: boolean;
+  isSkippingSubMode: boolean;
+  isVip: boolean;
+  message: string;
+  roomId: string;
+  /** @format date-time */
+  timestamp: string;
+  /** @format date-time */
+  tmiSent: string;
+  user?: TwitchUser;
+  userId: string;
+  userName: string;
 }
 
 export interface DeleteMessageEvent {
-  id?: string;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  id: string;
+}
+
+export interface EmojiRouletteEvent {
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  outcome: EmojiRouletteEventOutcomeEnum;
+  /** @format int32 */
+  refundedPoints: number;
+  /** @format int32 */
+  refundedRedemptions: number;
+  slots: EmojiRouletteSlot[];
+  user?: TwitchUserDto;
+}
+
+export interface EmojiRouletteSlot {
+  emoteId: string;
+  name: string;
+  provider: string;
+  scope: string;
+}
+
+export interface FrogDto {
+  category?: string;
+  commonName: string;
+  family?: string;
+  habits?: string;
+  /** @format date-time */
+  lastOrder: string;
+  /** @format int32 */
+  orderCount: number;
+  /** @format int32 */
+  pid: number;
+  russianName?: string;
+  scientificName: string;
+  size?: string;
+  status?: string;
+  thumbnailUrl: string;
+  /** @format date-time */
+  whenAdded: string;
 }
 
 export interface FrogRollEvent {
-  color?: string;
-  frogJson?: number[];
-  twitchUserJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  frog?: FrogDto;
+  user?: TwitchUserDto;
+}
+
+export interface FumoDto {
+  character: string;
+  characterTranslit?: string;
+  /** @format date-time */
+  lastOrder: string;
+  /** @format int32 */
+  mfcId: number;
+  name: string;
+  /** @format int32 */
+  orderCount: number;
+  origin?: string;
+  /** @format double */
+  rating: number;
+  /** @format int32 */
+  ratingCount: number;
+  thumbnailUrl: string;
+  /** @format date-time */
+  whenAdded: string;
 }
 
 export interface FumoFridayEvent {
-  color?: string;
-  displayName?: string;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  user?: TwitchUserDto;
 }
 
 export interface FumoRollEvent {
   /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format int32 */
   collectedCount: number;
-  color?: string;
-  fumoJson?: number[];
+  /** @format uuid */
+  correlationId?: string;
+  fumo?: FumoDto;
   /** @format int32 */
   totalCount: number;
-  twitchUserJson?: number[];
+  user?: TwitchUserDto;
 }
 
 export interface GaoAlertEvent {
-  gaoAlertJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  /** @format uuid */
+  id: string;
+  isJustText: boolean;
+  justText?: string;
+  twitchUser?: TwitchUserDto;
 }
 
 export interface HighliteEvent {
-  color?: string;
-  id?: string;
-  message?: Record<string, any>;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  color: string;
+  /** @format uuid */
+  correlationId?: string;
+  id: string;
+  message?: ChatEventMessageEvent;
 }
 
-export interface HusbandInfo {
-  avatarUrl?: string;
-  displayName?: string;
-  id?: string;
+export interface HusbandAutoHelloDto {
+  /** @format uuid */
+  guid: string;
+  husbandId: string;
+  /** @format date-time */
+  time: string;
 }
 
-export interface MediaFilePayload {
-  extension?: string;
-  fileName?: string;
-  filePath?: string;
-  isFileNotConvertable: boolean;
-  isLocalFile: boolean;
-  type: MediaFilePayloadTypeEnum;
+export interface HusbandCoolDownDto {
+  /** @format uuid */
+  guid: string;
+  husbandId: string;
+  /** @format date-time */
+  time: string;
 }
 
-export interface MediaInfoPayload {
-  fileInfo?: MediaFilePayload;
-  id?: string;
-  metaInfo?: MediaMetaPayload;
-  positionInfo?: MediaPositionPayload;
-  stylesInfo?: MediaStylesPayload;
-  textInfo?: MediaTextPayload;
-}
-
-export interface MediaMetaPayload {
-  displayName?: string;
-  /** @format int32 */
-  duration: number;
-  isEnabled: boolean;
-  isFreezeRequired: boolean;
-  isLooped: boolean;
-  priority: MediaMetaPayloadPriorityEnum;
-  twitchGuid?: string;
-  /** @format int32 */
-  twitchPointsCost: number;
-  vip: boolean;
-  /** @format int32 */
-  volume: number;
-}
-
-export interface MediaPayload {
-  mediaInfo?: MediaInfoPayload;
-  uploadStartTime?: string;
-}
-
-export interface MediaPositionPayload {
-  /** @format int32 */
-  height: number;
-  isHorizontalCenter: boolean;
-  isProportion: boolean;
-  isResizeRequires: boolean;
-  isRotated: boolean;
-  isUseOriginalWidthAndHeight: boolean;
-  isVerticallCenter: boolean;
-  randomCoordinates: boolean;
-  /** @format int32 */
-  rotation: number;
-  /** @format int32 */
-  width: number;
-  /** @format int32 */
-  xCoordinate: number;
-  /** @format int32 */
-  yCoordinate: number;
-}
-
-export interface MediaStylesPayload {
-  isBorder: boolean;
-  isShowLetterbox: boolean;
-}
-
-export interface MediaTextPayload {
-  hasKeywordSymbolDelimiter: boolean;
-  /** @format int32 */
-  keywordSymbolDelimiter: number;
-  keywordsColor?: string;
-  text?: string;
-  textColor?: string;
-  triggerWord?: string;
+export interface MediaDto {
+  mediaInfo: MediaInfo;
+  /** @format date-time */
+  uploadStartTime: string;
 }
 
 export interface MergeWaifuEvent {
-  avatar?: string;
-  color?: string;
-  husband?: HusbandInfo;
-  waifu?: WaifuInfo;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  husband?: HusbandDto;
+  waifu?: WaifuDto;
 }
 
 export interface MikuMikuBeamEvent {
-  /** @format uuid */
-  correlationId?: string;
   /** @format int32 */
   ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
   users: TwitchUserDto[];
 }
 
+export interface MikuModuleDto {
+  description?: string;
+  designer?: string;
+  japaneseName?: string;
+  /** @format date-time */
+  lastOrder: string;
+  /** @format int32 */
+  orderCount: number;
+  /** @format int32 */
+  pageId: number;
+  songs?: string;
+  thumbnailUrl: string;
+  title: string;
+  /** @format date-time */
+  whenAdded: string;
+}
+
 export interface MikuMondayEvent {
-  mikuMondayJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  availableTracks?: MikuTrackDto[];
+  /** @format uuid */
+  correlationId?: string;
+  /** @format uuid */
+  id: string;
+  selectedTrack?: MikuTrackDto;
+  skipAvailableTracksUpdate: boolean;
+  twitchUser?: TwitchUserDto;
 }
 
 export interface MikuRollEvent {
   /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format int32 */
   collectedCount: number;
-  color?: string;
-  mikuModuleJson?: number[];
+  /** @format uuid */
+  correlationId?: string;
+  module?: MikuModuleDto;
   /** @format int32 */
   totalCount: number;
-  twitchUserJson?: number[];
+  user?: TwitchUserDto;
+}
+
+export interface MikuTrackDto {
+  artist: string;
+  /** @format uuid */
+  id: string;
+  /** @format int32 */
+  number: number;
+  thumbnailUrl?: string;
+  title: string;
+  url: string;
 }
 
 export interface NewMessageEvent {
-  id?: string;
-  messageJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  id: string;
+  message?: ChatEventMessageEvent;
 }
 
 export interface PlayerStateHubDto {
@@ -1483,77 +2349,103 @@ export interface PlayerStateHubDto {
   pausedByMute: boolean;
   /** @format int64 */
   seekRevision: number;
-  /** @format int64 */
-  volumeRevision: number;
   state: PlayerStateHubDtoStateEnum;
   videoState: PlayerStateHubDtoVideoStateEnum;
   /** @format float */
   volume: number;
+  /** @format int64 */
+  volumeRevision: number;
 }
 
 export interface PlayerStateSnapshot {
   currentQueueItem?: QueueItemSnapshot;
-  currentQueueItemId?: string;
+  currentQueueItemId: string;
   /** @format int64 */
   currentTrackProgressMilliseconds: number;
   /** @format int64 */
   currentTrackProgressSeconds: number;
   hasCurrentTrackProgress: boolean;
-  id?: string;
+  id: string;
   isMuted: boolean;
   pausedByMute: boolean;
   /** @format int64 */
   seekRevision: number;
-  /** @format int64 */
-  volumeRevision: number;
   state: PlayerStateSnapshotStateEnum;
   videoState: PlayerStateSnapshotVideoStateEnum;
   /** @format float */
   volume: number;
-}
-
-export interface VolumeUpdateResult {
-  /** @format float */
-  volume: number;
   /** @format int64 */
   volumeRevision: number;
 }
 
-export interface PrizesEvent {
-  prizesJson?: number[];
+export interface PredictionEvent {
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  /** @format date-time */
+  endedAt?: string;
+  id: string;
+  /** @format date-time */
+  locksAt?: string;
+  outcomes: PredictionOutcomeEvent[];
+  phase: string;
+  /** @format date-time */
+  startedAt?: string;
+  title: string;
+  winningOutcomeId?: string;
+}
+
+export interface PredictionOutcomeEvent {
+  /** @format int64 */
+  channelPoints: number;
+  color: string;
+  id: string;
+  title: string;
 }
 
 export interface QueueItemHubDto {
   id: string;
+  requestedAt: string;
+  requestedByDisplayName: string;
+  requestedByTwitchId: string;
   track?: TrackInfoHubDto;
-  requestedByTwitchId?: string;
-  requestedByDisplayName?: string;
-  requestedAt?: string;
 }
 
 export interface QueueItemSnapshot {
-  id?: string;
+  id: string;
   /** @format int32 */
   queueOrder: number;
-  requestedAt?: string;
-  requestedByTwitchId?: string;
-  requestedByDisplayName?: string;
+  requestedAt: string;
+  requestedByDisplayName: string;
+  requestedByTwitchId: string;
   track?: TrackInfo;
-  trackId?: string;
+  trackId: string;
 }
 
 export interface QueueState {
-  queue?: QueueItemSnapshot[];
+  queue: QueueItemSnapshot[];
+}
+
+export interface RootStateChangedSnapshot {
+  changeKind: string;
+  name: string;
+  value: string;
+}
+
+export interface SafeWaitHandle {
+  isClosed: boolean;
+  isInvalid: boolean;
 }
 
 export interface ScoreboardColors {
-  backgroundColor?: string;
-  borderColor?: string;
-  fightModeColor?: string;
-  mainColor?: string;
-  playerNamesColor?: string;
-  scoreColor?: string;
-  tournamentTitleColor?: string;
+  backgroundColor: string;
+  borderColor: string;
+  fightModeColor: string;
+  mainColor: string;
+  playerNamesColor: string;
+  scoreColor: string;
+  tournamentTitleColor: string;
 }
 
 export interface ScoreboardLayoutSnapshot {
@@ -1589,19 +2481,14 @@ export interface ScoreboardLayoutSnapshot {
   spacing: number;
 }
 
-export interface ScoreboardMeta {
-  fightRule?: string;
-  title?: string;
-}
-
 export interface ScoreboardPlayer {
-  final?: string;
-  flag?: string;
-  name?: string;
+  final: string;
+  flag: string;
+  name: string;
   /** @format int32 */
   score: number;
-  sponsor?: string;
-  tag?: string;
+  sponsor: string;
+  tag: string;
 }
 
 export interface ScoreboardSnapshot {
@@ -1616,75 +2503,129 @@ export interface ScoreboardSnapshot {
 }
 
 export interface ScreenEmojisParticlesEvent {
-  messageJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  message: string;
 }
 
 export interface ScreenParticlesEvent {
-  particlesJson?: number[];
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  particles: string;
 }
 
 export interface ShowCurrentWifeEvent {
-  avatar?: string;
-  color?: string;
-  husband?: HusbandInfo;
-  waifu?: WaifuInfo;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  husband?: HusbandDto;
+  waifu?: WaifuDto;
 }
 
 export interface TikTokEditEvent {
-  guid?: string;
-  text?: string;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  guid: string;
+  text: string;
 }
 
 export interface TrackInfo {
-  artworkUrl?: string;
-  authors?: string[];
-  createdAt?: string;
+  artworkUrl: string;
+  authors: string[];
+  cacheStatus: string;
+  createdAt: string;
   /** @format int64 */
   durationSeconds: number;
-  id?: string;
+  id: string;
   isDeleted: boolean;
-  lastTimePlays?: string;
-  trackName?: string;
-  updatedAt?: string;
-  url?: string;
-  videoId?: string;
-  /** Прямая ссылка на медиафайл в медиакеше. */
-  mediaUrl?: string;
-  mediaKind?: MediaKind;
-  cacheStatus?: CacheStatus;
+  lastTimePlays: string;
+  mediaKind: string;
+  mediaUrl: string;
+  trackName: string;
+  updatedAt: string;
+  url: string;
+  videoId: string;
 }
 
 export interface TrackInfoHubDto {
   artworkUrl?: string;
   authors?: string[];
+  cacheStatus: string;
   duration?: string;
   id: string;
+  mediaKind?: string;
+  mediaUrl?: string;
   trackName: string;
   url?: string;
   videoId?: string;
-  mediaUrl?: string;
-  mediaKind?: MediaKind;
-  cacheStatus?: CacheStatus;
 }
 
-export interface WaifuInfo {
-  id?: string;
-  imageUrl?: string;
-  name?: string;
-  source?: string;
+export interface TwitchUser {
+  aliasNickname?: string;
+  chatColor?: string;
+  /** @format date-time */
+  createdAt: string;
+  displayName: string;
+  /** @format date-time */
+  followedAt?: string;
+  isInBlockList: boolean;
+  isModerator: boolean;
+  isVip: boolean;
+  /** @format date-time */
+  lastUpdated: string;
+  profileImageUrl?: string;
+  twitchId: string;
+  userLogin: string;
+}
+
+export interface VipAlertEvent {
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  displayName: string;
+}
+
+export interface VolumeUpdateResult {
+  /** @format float */
+  volume: number;
+  /** @format int64 */
+  volumeRevision: number;
 }
 
 export interface WaifuRollEvent {
-  color?: string;
-  displayName?: string;
-  waifu?: WaifuInfo;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  /** @format uuid */
+  correlationId?: string;
+  husband?: HusbandDto;
+  waifu?: WaifuDto;
 }
 
-export type MediaFilePayloadTypeEnum = MediaType;
-export const MediaFilePayloadTypeEnum = MediaType;
+export interface WaitHandle {
+  /** @deprecated */
+  handle: any;
+  safeWaitHandle: SafeWaitHandle;
+}
 
-export type MediaMetaPayloadPriorityEnum = MediaAlertPriority;
-export const MediaMetaPayloadPriorityEnum = MediaAlertPriority;
+export enum EmojiRouletteEventOutcomeEnum {
+  Miss = "Miss",
+  SameEmoji = "SameEmoji",
+  Jackpot = "Jackpot",
+}
+
+export type MediaFileInfoTypeEnum = MediaType;
+export const MediaFileInfoTypeEnum = MediaType;
+
+export type MediaMetaInfoPriorityEnum = MediaAlertPriority;
+export const MediaMetaInfoPriorityEnum = MediaAlertPriority;
 
 export type PlayerStateHubDtoStateEnum = PlayerStateStateEnum;
 export const PlayerStateHubDtoStateEnum = PlayerStateStateEnum;
