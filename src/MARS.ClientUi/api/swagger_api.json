@@ -5757,6 +5757,196 @@
         }
       }
     },
+    "/api/Alerts/speech/commits": {
+      "post": {
+        "tags": [
+          "SpeechCommits"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SpeechTranscriptCommitRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SpeechTranscriptCommitRequest"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/SpeechTranscriptCommitRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/Alerts/voice-activation/settings": {
+      "get": {
+        "tags": [
+          "VoiceActivation"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "VoiceActivation"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VoiceActivationSettingsUpdateRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VoiceActivationSettingsUpdateRequest"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VoiceActivationSettingsUpdateRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/Alerts/voice-activation/pause": {
+      "post": {
+        "tags": [
+          "VoiceActivation"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VoiceActivationPauseRequest"
+                  }
+                ]
+              }
+            },
+            "text/json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VoiceActivationPauseRequest"
+                  }
+                ]
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/VoiceActivationPauseRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceActivationSettingsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/Scoreboard": {
       "get": {
         "tags": [
@@ -15474,6 +15664,82 @@
         },
         "additionalProperties": false
       },
+      "SpeechTranscriptCommitRequest": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "text": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "VoiceActivationPauseRequest": {
+        "required": [
+          "paused"
+        ],
+        "type": "object",
+        "properties": {
+          "paused": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VoiceActivationSettingsDto": {
+        "required": [
+          "globalCooldownSeconds",
+          "isPaused",
+          "perAlertCooldownSeconds",
+          "transcriptWindowWords"
+        ],
+        "type": "object",
+        "properties": {
+          "globalCooldownSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "perAlertCooldownSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "transcriptWindowWords": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isPaused": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VoiceActivationSettingsUpdateRequest": {
+        "required": [
+          "globalCooldownSeconds",
+          "perAlertCooldownSeconds",
+          "transcriptWindowWords"
+        ],
+        "type": "object",
+        "properties": {
+          "globalCooldownSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "perAlertCooldownSeconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "transcriptWindowWords": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
       "Scoreboard_ScoreboardDtoOperationResult": {
         "required": [
           "statusCode",
@@ -16478,6 +16744,7 @@
           "isEnabled",
           "isFreezeRequired",
           "isLooped",
+          "isVoiceActivationEnabled",
           "priority",
           "twitchPointsCost",
           "vip",
@@ -16518,6 +16785,9 @@
             "format": "int32"
           },
           "isEnabled": {
+            "type": "boolean"
+          },
+          "isVoiceActivationEnabled": {
             "type": "boolean"
           }
         },

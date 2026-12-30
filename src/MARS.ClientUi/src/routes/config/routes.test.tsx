@@ -36,6 +36,15 @@ describe("routes config", () => {
     expect(allRoutes.length).toBeGreaterThan(40);
   });
 
+  it("все маршруты имеют уникальные непустые названия", () => {
+    const names = allRoutes.map(route => route.name ?? "");
+
+    expect(names.filter(name => name.trim().length === 0)).toEqual([]);
+    expect(new Set(names).size).toBe(names.length);
+    expect(names).not.toContain("PYRO REACT");
+    expect(names).not.toContain("MARS");
+  });
+
   it("содержит страницу Discord в панели управления", () => {
     expect(allRoutes).toContainEqual(
       expect.objectContaining({

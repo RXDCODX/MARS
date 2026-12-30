@@ -122,7 +122,7 @@ describe("MediaInfoFormSections", () => {
   it("отсутствующее поле голосовой активации считается включённым", () => {
     const formData = createDefaultMediaInfo();
     const metaInfo = { ...formData.metaInfo };
-    delete metaInfo.isVoiceActivationEnabled;
+    delete (metaInfo as Partial<typeof metaInfo>).isVoiceActivationEnabled;
     renderSections({ formData: { ...formData, metaInfo } });
 
     expect(

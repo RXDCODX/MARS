@@ -104,6 +104,7 @@ export function mediaInfo(
       priority,
       volume: 100,
       isEnabled: true,
+      isVoiceActivationEnabled: true,
     },
     stylesInfo: { isBorder: false, isShowLetterbox: false },
     ...rest,

@@ -1457,6 +1457,34 @@ export interface OverlayTestEventRequest {
   payloadJson?: string;
 }
 
+export interface SpeechTranscriptCommitRequest {
+  sessionId?: string;
+  text?: string;
+}
+
+export interface VoiceActivationPauseRequest {
+  paused: boolean;
+}
+
+export interface VoiceActivationSettingsDto {
+  /** @format int32 */
+  globalCooldownSeconds: number;
+  /** @format int32 */
+  perAlertCooldownSeconds: number;
+  /** @format int32 */
+  transcriptWindowWords: number;
+  isPaused: boolean;
+}
+
+export interface VoiceActivationSettingsUpdateRequest {
+  /** @format int32 */
+  globalCooldownSeconds: number;
+  /** @format int32 */
+  perAlertCooldownSeconds: number;
+  /** @format int32 */
+  transcriptWindowWords: number;
+}
+
 export interface ScoreboardColorsDto {
   mainColor: string;
   playerNamesColor: string;
@@ -1637,7 +1665,7 @@ export interface MediaMetaInfo {
   /** @format int32 */
   volume: number;
   isEnabled: boolean;
-  isVoiceActivationEnabled?: boolean;
+  isVoiceActivationEnabled: boolean;
 }
 
 export interface MediaPositionInfo {
