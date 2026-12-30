@@ -17,6 +17,8 @@ namespace MARS.Steam.Tests;
 public sealed class SteamSessionTests
 {
     private const ulong SteamId = 76561197960287930;
+    private const uint GameDataFlags =
+        (uint)EClientPersonaStateFlag.Presence | (uint)EClientPersonaStateFlag.GameDataBlob;
 
     [Fact]
     public void FreshSessionIsDisconnectedAndHasNoFriends()
@@ -74,7 +76,7 @@ public sealed class SteamSessionTests
     public async Task PersonaStateFillsPresenceCache()
     {
         var session = new SteamSession(NullLogger<SteamSession>.Instance);
-        var state = new CMsgClientPersonaState();
+        var state = new CMsgClientPersonaState { status_flags = GameDataFlags };
         state.friends.Add(
             new CMsgClientPersonaState.Friend
             {
@@ -96,6 +98,53 @@ public sealed class SteamSessionTests
         Assert.Equal(730, presences[0].AppId);
         Assert.Equal("55", presences[0].LobbyId);
         Assert.Null(presences[1].LobbyId);
+    }
+
+    [Fact]
+    public async Task PartialPersonaStateDoesNotOverwriteGameData()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var full = new CMsgClientPersonaState { status_flags = GameDataFlags };
+        full.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                game_played_app_id = 730,
+                game_lobby_id = 55,
+            }
+        );
+        session.OnPersonaState(full);
+
+        // Ответ Steam на RequestFriendData: флаги без GameDataBlob, поля игры пустые.
+        var partial = new CMsgClientPersonaState
+        {
+            status_flags = (uint)(
+                EClientPersonaStateFlag.Presence | EClientPersonaStateFlag.GameExtraInfo
+            ),
+        };
+        partial.friends.Add(new CMsgClientPersonaState.Friend { friendid = SteamId });
+        session.OnPersonaState(partial);
+
+        var presences = await session.RequestPresenceAsync(
+            ["76561197960287930"],
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(730, Assert.Single(presences).AppId);
+        Assert.Equal("55", presences[0].LobbyId);
+
+        // Полное обновление с пустыми полями игры (выход из лобби) снимок очищает.
+        var cleared = new CMsgClientPersonaState { status_flags = GameDataFlags };
+        cleared.friends.Add(new CMsgClientPersonaState.Friend { friendid = SteamId });
+        session.OnPersonaState(cleared);
+
+        presences = await session.RequestPresenceAsync(
+            ["76561197960287930"],
+            TestContext.Current.CancellationToken
+        );
+
+        Assert.Equal(0, Assert.Single(presences).AppId);
+        Assert.Null(presences[0].LobbyId);
     }
 
     [Fact]
