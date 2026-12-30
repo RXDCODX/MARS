@@ -190,6 +190,10 @@ public sealed class SteamSession
                     .ToString(CultureInfo.InvariantCulture);
                 AccountName = details.Username;
 
+                // Без явного Online Steam считает сессию офлайн и не присылает
+                // presence друзей: игру и game_lobby_id.
+                client.GetHandler<SteamFriends>()?.SetPersonaState(EPersonaState.Online);
+
                 // Список друзей уже мог прийти событием, но полагаться на
                 // порядок колбэков при входе нельзя.
                 RefreshFriends();
