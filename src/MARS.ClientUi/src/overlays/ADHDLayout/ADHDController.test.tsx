@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const captured = vi.hoisted(() => ({
-  handler: null as ((payload: unknown) => void) | null,
+  handler: undefined as ((payload: unknown) => void) | undefined,
 }));
 
 vi.mock("@/shared/api/realtime/useOverlayEvent", () => ({
@@ -28,7 +28,7 @@ import { ADHDController } from "./ADHDController";
 describe("ADHDController", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    captured.handler = null;
+    captured.handler = undefined;
   });
 
   afterEach(() => {
@@ -58,11 +58,48 @@ describe("ADHDController", () => {
     });
     // время вышло, но скрытие — через 2с после взрыва
     expect(screen.getByTestId("obs-adhd")).toBeTruthy();
+    const explosion = screen.getByTestId("adhd-explosion");
+    expect(explosion.tagName).toBe("VIDEO");
+    expect(explosion.getAttribute("src")).toMatch(/\.webm$/);
 
     act(() => {
       vi.advanceTimersByTime(2000);
     });
     expect(screen.queryByTestId("obs-adhd")).toBeNull();
+    // взрыв доигрывает после скрытия раскладки
+    expect(screen.getByTestId("adhd-explosion")).toBeTruthy();
+
+    fireEvent.ended(screen.getByTestId("adhd-explosion"));
+    expect(screen.queryByTestId("adhd-explosion")).toBeNull();
+  });
+
+  it("взрыв не сбрасывается новым событием Adhd и не перезапускается повторным концом таймера", () => {
+    render(<ADHDController />);
+    act(() => captured.handler?.({ seconds: 5 }));
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+
+    const explosion = screen.getByTestId("adhd-explosion");
+
+    // новый сеанс ADHD не прерывает идущий взрыв
+    act(() => captured.handler?.({ seconds: 5 }));
+    expect(screen.getByTestId("adhd-explosion")).toBe(explosion);
+
+    // повторный конец таймера во время ролика не перезапускает видео
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(screen.getByTestId("adhd-explosion")).toBe(explosion);
+  });
+
+  it("permanent-режим не запускает взрыв", () => {
+    render(<ADHDController />);
+    act(() => captured.handler?.({}));
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.queryByTestId("adhd-explosion")).toBeNull();
   });
 
   it("permanent-режим: секундомер вверх и повторное событие выключает", () => {

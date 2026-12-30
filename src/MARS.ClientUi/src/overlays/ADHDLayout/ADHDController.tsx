@@ -6,6 +6,7 @@ import Announce from "@/shared/utils/Announce/Announce";
 
 import styles from "./ADHDLayout.module.scss";
 import { ADHDPage } from "./ADHDPage";
+import { ExplosionVideo } from "./components/ExplosionVideo";
 import { useAdhdConfig } from "./store/adhdLayoutStore";
 
 interface ADHDState {
@@ -13,13 +14,15 @@ interface ADHDState {
   duration: number;
   elapsedTime: number;
   isPermanent: boolean;
+  explosionTrigger: number;
 }
 
 type ADHDAction =
   | { type: "SHOW"; payload: { duration: number } }
   | { type: "SHOW_PERMANENT" }
   | { type: "HIDE" }
-  | { type: "TICK" };
+  | { type: "TICK" }
+  | { type: "EXPLODE" };
 
 const adhdReducer = (state: ADHDState, action: ADHDAction): ADHDState => {
   switch (action.type) {
@@ -29,12 +32,16 @@ const adhdReducer = (state: ADHDState, action: ADHDAction): ADHDState => {
         duration: action.payload.duration,
         elapsedTime: 0,
         isPermanent: false,
+        explosionTrigger: state.explosionTrigger,
       };
     }
     case "SHOW_PERMANENT": {
       // Повторный вызов без параметра — выключение перманентного режима
       if (state.isVisible && state.isPermanent) {
-        return initialState;
+        return {
+          ...initialState,
+          explosionTrigger: state.explosionTrigger,
+        };
       }
 
       return {
@@ -42,10 +49,15 @@ const adhdReducer = (state: ADHDState, action: ADHDAction): ADHDState => {
         duration: 0,
         elapsedTime: 0,
         isPermanent: true,
+        explosionTrigger: state.explosionTrigger,
       };
     }
     case "HIDE": {
-      return initialState;
+      // Взрыв переживает скрытие раскладки и новый сеанс ADHD
+      return {
+        ...initialState,
+        explosionTrigger: state.explosionTrigger,
+      };
     }
     case "TICK": {
       const nextElapsed = state.elapsedTime + 1;
@@ -55,6 +67,12 @@ const adhdReducer = (state: ADHDState, action: ADHDAction): ADHDState => {
         elapsedTime: state.isPermanent
           ? nextElapsed
           : Math.min(nextElapsed, state.duration),
+      };
+    }
+    case "EXPLODE": {
+      return {
+        ...state,
+        explosionTrigger: state.explosionTrigger + 1,
       };
     }
     default: {
@@ -68,6 +86,7 @@ const initialState: ADHDState = {
   duration: 0,
   elapsedTime: 0,
   isPermanent: false,
+  explosionTrigger: 0,
 };
 
 // Функция форматирования времени в формат MM:SS
@@ -142,6 +161,8 @@ export function ADHDController() {
     // `ExplosionGo` у хаба нет, вызов уходил в пустоту. Само событие
     // `Explosion` (сервер → клиент) приходит отдельно, если продюсер
     // появится (см. план, п. 3.4).
+    dispatch({ type: "EXPLODE" });
+
     // Не скрываем сразу, ждем 2 секунды
     const hideTimer = setTimeout(() => {
       dispatch({ type: "HIDE" });
@@ -150,18 +171,14 @@ export function ADHDController() {
     return () => {
       clearTimeout(hideTimer);
     };
-  }, [
-    state.isVisible,
-    state.isPermanent,
-    state.elapsedTime,
-    state.duration,
-  ]);
+  }, [state.isVisible, state.isPermanent, state.elapsedTime, state.duration]);
 
   return (
     <>
       {!announced && (
         <Announce title={"ADHD"} callback={() => setAnnounced(true)} />
       )}
+      <ExplosionVideo trigger={state.explosionTrigger} />
       {state.isVisible && (
         <div className={styles.adhdControllerContainer} data-testid="obs-adhd">
           <ADHDPage />
