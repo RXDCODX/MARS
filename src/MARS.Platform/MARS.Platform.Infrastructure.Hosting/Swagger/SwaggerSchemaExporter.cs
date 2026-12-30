@@ -12,9 +12,9 @@ namespace MARS.Platform.Infrastructure.Hosting.Swagger;
 /// </summary>
 public static class SwaggerSchemaExporter
 {
-    public const string GenerateApiFlag = "--generate-api";
-    public const string ApiDocumentName = "v1";
-    public const string HubsDocumentName = "hubs";
+    private const string GenerateApiFlag = "--generate-api";
+    private const string ApiDocumentName = "v1";
+    private const string HubsDocumentName = "hubs";
 
     /// <summary>
     /// Выполняет офлайн-экспорт, если флаг присутствует в аргументах.

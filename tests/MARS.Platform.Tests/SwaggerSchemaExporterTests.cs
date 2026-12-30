@@ -52,7 +52,7 @@ public class SwaggerSchemaExporterTests
 
         Assert.False(parsed);
         Assert.Null(outputDirectory);
-        Assert.Contains(SwaggerSchemaExporter.GenerateApiFlag, error);
+        Assert.Contains("--generate-api", error);
     }
 
     [Fact]
