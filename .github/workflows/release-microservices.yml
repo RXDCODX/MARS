@@ -23,6 +23,11 @@ on:
         description: 'Тег для публикации. Пусто — берётся имя текущего ref.'
         required: false
         type: string
+      force_build:
+        description: 'Пересобрать все образы, даже если прошлый образ совпадает по хэшу входов.'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -417,8 +422,41 @@ jobs:
             org.opencontainers.image.revision=${{ steps.meta.outputs.sha_full }}
             org.opencontainers.image.version=${{ steps.meta.outputs.tag }}
 
+      # Переиспользование неизменённого образа прошлого релизного тега:
+      # решение и перетегирование в общем scripts/release_images.py, чтобы
+      # локальные release-скрипты и CI сравнивали одинаковый хэш и метку.
+      # Если перетегирование невозможно и ни один тег не изменён, helper
+      # возвращает action=build — дальше идёт обычная сборка.
+      - name: Переиспользовать образ прошлого релиза
+        id: reuse
+        env:
+          SERVICE: ${{ matrix.service }}
+          IMAGE: ${{ steps.names.outputs.image }}
+          RELEASE_TAG: ${{ needs.guard.outputs.tag }}
+          SHORT_SHA: ${{ steps.meta.outputs.sha }}
+          FORCE_BUILD: ${{ inputs.force_build == true }}
+        run: |
+          previous_tag="$(git describe --tags --abbrev=0 "${RELEASE_TAG}^" 2>/dev/null || true)"
+          args=(
+            prepare
+            --root .
+            --service "$SERVICE"
+            --image "$IMAGE"
+            --tag "$RELEASE_TAG"
+            --short-sha "$SHORT_SHA"
+            --mode remote
+            --previous-tag "$previous_tag"
+            --format kv
+            --github-output "$GITHUB_OUTPUT"
+          )
+          if [ "$FORCE_BUILD" = "true" ]; then
+            args+=(--force-build)
+          fi
+          python3 scripts/release_images.py "${args[@]}"
+
       - name: Собрать и запушить образ
         id: push
+        if: steps.reuse.outputs.action != 'reuse'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -441,13 +479,44 @@ jobs:
           build-args: |
             VERSION=${{ steps.meta.outputs.tag_nov }}
             SHA=${{ steps.meta.outputs.sha }}
+            MARS_BUILD_INPUTS_HASH=${{ steps.reuse.outputs.hash }}
 
       - name: Сохранить digest
+        env:
+          SERVICE: ${{ matrix.service }}
+          IMAGE: ${{ steps.names.outputs.image }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          REUSED: ${{ steps.reuse.outputs.reused }}
+          REUSED_DIGEST: ${{ steps.reuse.outputs.digest }}
+          PUSHED_DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           mkdir -p "$RUNNER_TEMP/release"
-          cat > "$RUNNER_TEMP/release/${{ matrix.service }}.json" <<EOF
-          {"service":"${{ matrix.service }}","image":"${{ steps.names.outputs.image }}","digest":"${{ steps.push.outputs.digest }}","tag":"${{ steps.meta.outputs.tag }}"}
-          EOF
+          if [ "$REUSED" = "true" ]; then
+            digest="$REUSED_DIGEST"
+            reused=true
+          else
+            digest="$PUSHED_DIGEST"
+            reused=false
+          fi
+          python3 - "$RUNNER_TEMP/release/$SERVICE.json" "$SERVICE" "$IMAGE" "$digest" "$TAG" "$reused" <<'PY'
+          import json
+          import sys
+
+          path, service, image, digest, tag, reused = sys.argv[1:]
+          with open(path, "w", encoding="utf-8") as stream:
+              json.dump(
+                  {
+                      "service": service,
+                      "image": image,
+                      "digest": digest,
+                      "tag": tag,
+                      "reused": reused == "true",
+                  },
+                  stream,
+                  ensure_ascii=False,
+              )
+              stream.write("\n")
+          PY
 
       - name: Выгрузить digest
         uses: actions/upload-artifact@v4
@@ -458,13 +527,30 @@ jobs:
           if-no-files-found: error
 
       - name: Итог по сервису
+        env:
+          SERVICE: ${{ matrix.service }}
+          IMAGE: ${{ steps.names.outputs.image }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          SHORT_SHA: ${{ steps.meta.outputs.sha }}
+          REUSED: ${{ steps.reuse.outputs.reused }}
+          REUSED_DIGEST: ${{ steps.reuse.outputs.digest }}
+          PUSHED_DIGEST: ${{ steps.push.outputs.digest }}
+          PREVIOUS_TAG: ${{ steps.reuse.outputs.previous_tag }}
         run: |
+          if [ "$REUSED" = "true" ]; then
+            digest="$REUSED_DIGEST"
+            origin="переиспользован из $IMAGE:$PREVIOUS_TAG"
+          else
+            digest="$PUSHED_DIGEST"
+            origin="собран заново"
+          fi
           {
-            echo "### ${{ matrix.service }}"
+            echo "### $SERVICE"
             echo ""
-            echo "- образ: \`${{ steps.names.outputs.image }}\`"
-            echo "- теги: \`${{ steps.meta.outputs.tag }}\`, \`sha-${{ steps.meta.outputs.sha }}\`"
-            echo "- digest: \`${{ steps.push.outputs.digest }}\`"
+            echo "- образ: \`$IMAGE\`"
+            echo "- теги: \`$TAG\`, \`sha-$SHORT_SHA\`"
+            echo "- digest: \`$digest\`"
+            echo "- источник: $origin"
             echo ""
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -545,13 +631,14 @@ jobs:
             fi
             echo "## Образы"
             echo ""
-            echo "| Сервис | Образ | Digest |"
-            echo "|---|---|---|"
+            echo "| Сервис | Образ | Digest | Примечание |"
+            echo "|---|---|---|---|"
             for f in digests/*.json; do
               svc="$(python3 -c "import json,sys;print(json.load(open('$f'))['service'])")"
               img="$(python3 -c "import json,sys;print(json.load(open('$f'))['image'])")"
               dig="$(python3 -c "import json,sys;print(json.load(open('$f'))['digest'])")"
-              echo "| $svc | \`$img\` | \`$dig\` |"
+              note="$(python3 -c "import json,sys;print('переиспользован' if json.load(open('$f')).get('reused') else '')")"
+              echo "| $svc | \`$img\` | \`$dig\` | $note |"
             done
             echo ""
             echo "Полный список образов: \`ghcr.io/rxdcodx/mars-<service>:$tag\`."

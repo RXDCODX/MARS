@@ -28,6 +28,14 @@
 # latest — только для семантической версии (^v[0-9]+(\.[0-9]+)*$). Иначе
 # v1.0.0-rc1 стал бы прод-образом под именем latest.
 #
+# Неизменённые образы переиспользуются: scripts/release_images.py сравнивает
+# хэш входов с меткой mars.build.inputs образа прошлого релизного тега. При
+# совпадении теги переводятся на существующий digest (с --push — в registry
+# через imagetools без перезагрузки слоёв, локально — docker tag только если
+# прошлый тег уже есть локально; pull ради этого не делается). Без прошлого
+# тега, при недоступном образе или другом хэше идёт обычная сборка с
+# MARS_BUILD_INPUTS_HASH. Флаг --force-build собирает всё принудительно.
+#
 # Финальный stage Dockerfile — final: он содержит curl, который нужен
 # compose-healthcheck'ам (в mcr.microsoft.com/dotnet/aspnet его нет, иначе
 # healthcheck даёт exit code 127 → unhealthy).
@@ -46,6 +54,7 @@
 #   --owner ВЛАДЕЛЕЦ           владелец образа; по умолчанию из origin
 #   --version vX.Y.Z           версия для действия tag
 #   --push                     запушить образы или тег
+#   --force-build              собрать образы даже при совпадающем хэше входов
 #   --help                     эта справка
 
 set -euo pipefail
@@ -65,6 +74,7 @@ action_set="no"
 service_set="no"
 version_set="no"
 push_set="no"
+force_build="no"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -75,12 +85,14 @@ while [ $# -gt 0 ]; do
         --owner) owner="$2"; shift 2 ;;
         --version) version="$2"; version_set="yes"; shift 2 ;;
         --push) push="yes"; push_set="yes"; shift ;;
+        --force-build) force_build="yes"; shift ;;
         --help) mars_help "$0"; exit 0 ;;
         *) fail "Неизвестная опция: $1" ;;
     esac
 done
 
 cd "$(mars_root_or_die "$MARS_SCRIPT_DIR")"
+repo_root="$(pwd)"
 
 # Не заданные явно параметры спрашиваются только при живом терминале:
 # аргументы командной строки, конвейер и MARS_NONINTERACTIVE работают как раньше.
@@ -221,10 +233,20 @@ fi
 
 step "Сборка образов, тег $tag"
 
+python_bin="$(python_cmd)"
+release_helper="$repo_root/scripts/release_images.py"
+plan_file="$(mktemp "${TMPDIR:-/tmp}/mars-release-plan.XXXXXX")"
+trap 'rm -f "$plan_file"' EXIT
+"$python_bin" "$release_helper" plan --root "$repo_root" --output "$plan_file" 2>/dev/null || true
+
 if [ "$push" = "yes" ]; then
     info "Registry: $registry/$owner"
     info "Публикация идёт от вашей docker-сессии: docker login $registry обязателен заранее."
 fi
+
+decision_field() {
+    printf '%s\n' "$decision" | awk -F '\t' -v key="$1" '$1 == key { print $2; exit }'
+}
 
 failed=""
 count=0
@@ -236,11 +258,47 @@ while IFS=$'\t' read -r service project dockerfile; do
 
     if [ "$push" = "yes" ]; then
         name="$registry/$owner/mars-$service"
+        mode="remote"
     else
         name="mars-$service"
+        mode="local"
     fi
 
     info "$service: src/$project/$dockerfile"
+
+    prepare_args=(prepare --root "$repo_root" --service "$service" --image "$name"
+        --tag "$tag" --short-sha "$short_sha" --mode "$mode"
+        --plan "$plan_file" --format kv)
+
+    if [ "$force_build" = "yes" ]; then
+        prepare_args+=(--force-build)
+    fi
+
+    set +e
+    decision="$("$python_bin" "$release_helper" "${prepare_args[@]}" 2>&1)"
+    prepare_exit=$?
+    set -e
+
+    if [ "$prepare_exit" -ne 0 ]; then
+        printf '    x %s: переиспользование/перетегирование не удалось (код %s)\n' "$service" "$prepare_exit" >&2
+        if [ -n "$decision" ]; then
+            printf '%s\n' "$decision" >&2
+        fi
+        failed="$failed $service"
+        continue
+    fi
+
+    action="$(decision_field action)"
+    hash="$(decision_field hash)"
+    reason="$(decision_field reason)"
+
+    if [ "$action" = "reuse" ]; then
+        source_tag="$(decision_field source_tag)"
+        ok "$service — переиспользован из $source_tag"
+        continue
+    fi
+
+    info "$service: сборка ($reason)"
 
     arguments=(build --file "src/$project/$dockerfile" --target final
         --tag "$name:$tag" --tag "$name:sha-$short_sha")
@@ -251,6 +309,10 @@ while IFS=$'\t' read -r service project dockerfile; do
 
     if [ "$push" = "yes" ]; then
         arguments+=(--push)
+    fi
+
+    if [ -n "$hash" ]; then
+        arguments+=(--build-arg "MARS_BUILD_INPUTS_HASH=$hash")
     fi
 
     arguments+=(".")

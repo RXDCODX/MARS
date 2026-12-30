@@ -30,12 +30,24 @@
     и `latest` — только для семантической версии (`^v[0-9]+(\.[0-9]+)*$`).
     Иначе `v1.0.0-rc1` стал бы прод-образом под именем `latest`.
 
+    Неизменённые образы переиспользуются: `scripts/release_images.py` сравнивает
+    хэш входов с меткой `mars.build.inputs` образа прошлого релизного тега. При
+    совпадении теги переводятся на существующий digest (с `-Push` — в registry
+    через imagetools без перезагрузки слоёв, локально — `docker tag`, только если
+    прошлый тег уже есть локально; pull ради этого не делается). Без прошлого
+    тега, при недоступном образе или другом хэше идёт обычная сборка с
+    `MARS_BUILD_INPUTS_HASH`. Флаг `-ForceBuild` собирает всё принудительно.
+
     Финальный stage Dockerfile — `final`: он содержит curl, который нужен
     compose-healthcheck'ам (в `mcr.microsoft.com/dotnet/aspnet` его нет, иначе
     healthcheck даёт exit code 127 → unhealthy).
 
 .PARAMETER Service
     Имена сервисов из матрицы публикации. Не заданы — все.
+
+.PARAMETER ForceBuild
+    Собрать выбранные образы принудительно, даже если прошлый образ совпадает
+    по хэшу входов.
 
 .EXAMPLE
     .\scripts\windows\release.ps1 -Action List
@@ -67,6 +79,8 @@ param(
     [string]$Owner,
 
     [switch]$Push,
+
+    [switch]$ForceBuild,
 
     [string]$Version,
 
@@ -159,6 +173,8 @@ function Invoke-MarsReleaseTag {
         Pop-Location
     }
 }
+
+$planFile = $null
 
 Push-Location $script:MarsRoot
 try {
@@ -271,6 +287,19 @@ try {
 
     Write-Step "Сборка образов: $($targets.Count), тег $Tag"
 
+    $python = Get-MarsPythonCommand
+    $releaseHelper = Join-Path $script:MarsRoot "scripts\release_images.py"
+    $planFile = [System.IO.Path]::GetTempFileName()
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+
+    try {
+        $null = & $python $releaseHelper plan --root $script:MarsRoot --output $planFile 2>$null
+    }
+    finally {
+        $ErrorActionPreference = $previous
+    }
+
     if ($Push) {
         Write-Info "Registry: $Registry/$repositoryOwner"
         Write-Info "Публикация идёт от вашей docker-сессии: docker login $Registry обязателен заранее."
@@ -286,6 +315,55 @@ try {
             $tags += "$name`:latest"
         }
 
+        Write-Info "$($item.Service): $($item.DockerfilePath)"
+
+        $mode = if ($Push) { "remote" } else { "local" }
+        $prepareArguments = @(
+            $releaseHelper,
+            "prepare",
+            "--root", $script:MarsRoot,
+            "--service", $item.Service,
+            "--image", $name,
+            "--tag", $Tag,
+            "--short-sha", $shortSha,
+            "--mode", $mode,
+            "--plan", $planFile,
+            "--format", "json"
+        )
+
+        if ($ForceBuild) {
+            $prepareArguments += "--force-build"
+        }
+
+        $previous = $ErrorActionPreference
+        $ErrorActionPreference = "Continue"
+
+        try {
+            $prepareOutput = @(& $python @prepareArguments 2>&1 | ForEach-Object { "$_" })
+            $prepareExit = $LASTEXITCODE
+        }
+        finally {
+            $ErrorActionPreference = $previous
+        }
+
+        if ($prepareExit -ne 0) {
+            Write-Failure "$($item.Service): переиспользование/перетегирование не удалось (код $prepareExit)"
+            if ($prepareOutput.Count -gt 0) {
+                Write-Failure ($prepareOutput -join " ")
+            }
+            $failed += $item.Service
+            continue
+        }
+
+        $decision = ($prepareOutput -join "`n") | ConvertFrom-Json
+
+        if ($decision.action -eq "reuse") {
+            Write-Success "$($item.Service) — переиспользован из $($decision.source_tag)"
+            continue
+        }
+
+        Write-Info "$($item.Service): сборка ($($decision.reason))"
+
         $arguments = @(
             "build",
             "--file", $item.DockerfilePath,
@@ -300,9 +378,11 @@ try {
             $arguments += "--push"
         }
 
-        $arguments += $item.Context
+        if (-not [string]::IsNullOrWhiteSpace([string]$decision.hash)) {
+            $arguments += @("--build-arg", "MARS_BUILD_INPUTS_HASH=$($decision.hash)")
+        }
 
-        Write-Info "$($item.Service): $($item.DockerfilePath)"
+        $arguments += $item.Context
 
         $exit = Invoke-MarsTool -FilePath "docker" -Arguments $arguments
 
@@ -338,5 +418,8 @@ catch {
     exit 1
 }
 finally {
+    if ($planFile) {
+        Remove-Item -LiteralPath $planFile -Force -ErrorAction SilentlyContinue
+    }
     Pop-Location
 }
