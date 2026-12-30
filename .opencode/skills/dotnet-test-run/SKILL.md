@@ -34,6 +34,23 @@ dotnet test tests/MARS.Shared.Tests/MARS.Shared.Tests.csproj -c Release -- --fil
 dotnet test tests/MARS.OBS.Tests/MARS.OBS.Tests.csproj -c Release -- --output Detailed
 ```
 
+## TDD: быстрый точечный запуск
+
+В цикле Red → Green → Refactor запускай только тесты затронутого участка; полный `verify` — перед PR.
+
+```powershell
+# Windows: проект и фильтр класса
+.\scripts\windows\test.ps1 -Project MARS.Shared.Tests -FilterClass "*HealthCheck*"
+
+# один метод (MTP-фильтр после --)
+dotnet test tests/MARS.Shared.Tests/MARS.Shared.Tests.csproj -c Release -- --filter-method "*Namespace.Class.Method"
+```
+
+```bash
+# Unix: проект и фильтр класса
+./scripts/unix/test.sh --project MARS.Shared.Tests --filter-class '*HealthCheck*'
+```
+
 Ошибки компиляции исправляй до анализа тестов. В корневом `Directory.Build.props` включён `TreatWarningsAsErrors`: предупреждения компилятора тоже могут ломать сборку.
 
 ## Разбор результата

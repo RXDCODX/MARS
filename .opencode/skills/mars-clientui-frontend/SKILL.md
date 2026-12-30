@@ -41,6 +41,7 @@ yarn lint                # eslint --fix
 yarn lint:noFix
 yarn stylelint           # stylelint --fix
 yarn test                # vitest
+yarn vitest run src/path/File.test.tsx   # один тест-файл (TDD: быстрый точечный прогон)
 yarn test:coverage
 yarn build               # vite build --mode production
 yarn storybook           # storybook dev -p 6006
