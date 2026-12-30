@@ -43,7 +43,7 @@ public class TwitchUserInfoService(
         }
     }
 
-    public async Task<User?> GetUserInfoAsync(string userId, CancellationToken ct = default)
+    public virtual async Task<User?> GetUserInfoAsync(string userId, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(userId))
         {
@@ -126,7 +126,10 @@ public class TwitchUserInfoService(
         return result;
     }
 
-    public async Task<string?> GetUserChatColorAsync(string userId, CancellationToken ct = default)
+    public virtual async Task<string?> GetUserChatColorAsync(
+        string userId,
+        CancellationToken ct = default
+    )
     {
         if (string.IsNullOrWhiteSpace(userId))
         {

@@ -87,6 +87,86 @@ public class VoiceActivationControllerTests
     }
 
     [Fact]
+    public async Task GetSettings_FailureDoesNotLeakInternalError()
+    {
+        _settings
+            .Setup(service => service.GetAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                OperationResult<VoiceActivationSettingsDto>.Fail(
+                    "Npgsql connection refused: secret"
+                )
+            );
+        var controller = new VoiceActivationController(_settings.Object);
+
+        var result = await controller.GetSettings(TestContext.Current.CancellationToken);
+
+        var status = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(500, status.StatusCode);
+        Assert.DoesNotContain(
+            "secret",
+            System.Text.Json.JsonSerializer.Serialize(status.Value),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task UpdateSettings_FailureDoesNotLeakInternalError()
+    {
+        _settings
+            .Setup(service => service.UpdateAsync(10, 40, 30, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                OperationResult<VoiceActivationSettingsDto>.Fail(
+                    "Npgsql connection refused: secret"
+                )
+            );
+        var controller = new VoiceActivationController(_settings.Object);
+
+        var result = await controller.UpdateSettings(
+            new VoiceActivationSettingsUpdateRequest
+            {
+                GlobalCooldownSeconds = 10,
+                PerAlertCooldownSeconds = 40,
+                TranscriptWindowWords = 30,
+            },
+            TestContext.Current.CancellationToken
+        );
+
+        var status = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(500, status.StatusCode);
+        Assert.DoesNotContain(
+            "secret",
+            System.Text.Json.JsonSerializer.Serialize(status.Value),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
+    public async Task SetPaused_FailureDoesNotLeakInternalError()
+    {
+        _settings
+            .Setup(service => service.SetPausedAsync(true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(
+                OperationResult<VoiceActivationSettingsDto>.Fail(
+                    "Npgsql connection refused: secret"
+                )
+            );
+        var controller = new VoiceActivationController(_settings.Object);
+
+        var result = await controller.SetPaused(
+            new VoiceActivationPauseRequest { Paused = true },
+            TestContext.Current.CancellationToken
+        );
+
+        var status = Assert.IsType<ObjectResult>(result.Result);
+        Assert.Equal(500, status.StatusCode);
+        Assert.DoesNotContain(
+            "secret",
+            System.Text.Json.JsonSerializer.Serialize(status.Value),
+            StringComparison.Ordinal
+        );
+    }
+
+    [Fact]
     public async Task SetPaused_ReturnsFullSettings()
     {
         var dto = Dto(paused: true);

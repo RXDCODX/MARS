@@ -135,10 +135,98 @@ public class TwitchControlGrpcServiceTests
         Assert.Equal("25", Assert.Single(cache.Catalog!).EmoteId);
     }
 
+    [Fact]
+    public async Task GetStoredUserByLoginReadsOnlyTwitchUsersTable()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new TwitchTestDbContextFactory();
+        await using (var db = await factory.CreateDbContextAsync(cancellationToken))
+        {
+            db.TwitchUsers.Add(
+                new TwitchUserEntity
+                {
+                    TwitchId = "9000000001",
+                    UserLogin = "stored-test-user",
+                    DisplayName = "Stored User",
+                    ProfileImageUrl = "https://example.org/stored.png",
+                    ChatColor = "#123456",
+                    LastUpdated = DateTime.UtcNow,
+                    CreatedAt = DateTime.UtcNow,
+                }
+            );
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        var api = new Mock<ITwitchAPI>(MockBehavior.Strict);
+        var service = CreateService(Mock.Of<ITwitchClient>(), factory, api: api.Object);
+
+        var response = await service.GetStoredUserByLogin(
+            new GetUserByLoginRequest { Login = " @STORED-TEST-USER " },
+            Mock.Of<ServerCallContext>()
+        );
+
+        Assert.Equal("9000000001", response.TwitchId);
+        Assert.Equal("stored-test-user", response.UserLogin);
+        Assert.Equal("Stored User", response.DisplayName);
+        Assert.Equal("#123456", response.ChatColor);
+        Assert.Equal("https://example.org/stored.png", response.ProfileImageUrl);
+        api.VerifyNoOtherCalls();
+        await using var check = await factory.CreateDbContextAsync(cancellationToken);
+        Assert.Equal(
+            1,
+            await check.TwitchUsers.CountAsync(
+                item => item.TwitchId == "9000000001",
+                cancellationToken
+            )
+        );
+    }
+
+    [Fact]
+    public async Task GetStoredUserByLoginReturnsNotFoundForMissingUser()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new TwitchTestDbContextFactory();
+        var api = new Mock<ITwitchAPI>(MockBehavior.Strict);
+        var service = CreateService(Mock.Of<ITwitchClient>(), factory, api: api.Object);
+
+        var exception = await Assert.ThrowsAsync<RpcException>(() =>
+            service.GetStoredUserByLogin(
+                new GetUserByLoginRequest { Login = "absent-stored-user" },
+                Mock.Of<ServerCallContext>()
+            )
+        );
+
+        Assert.Equal(StatusCode.NotFound, exception.StatusCode);
+        api.VerifyNoOtherCalls();
+        await using var check = await factory.CreateDbContextAsync(cancellationToken);
+        Assert.False(
+            await check.TwitchUsers.AnyAsync(
+                item => item.UserLogin == "absent-stored-user",
+                cancellationToken
+            )
+        );
+    }
+
+    [Fact]
+    public async Task GetStoredUserByLoginRejectsBlankLogin()
+    {
+        await using var factory = new TwitchTestDbContextFactory();
+        var service = CreateService(Mock.Of<ITwitchClient>(), factory);
+
+        var exception = await Assert.ThrowsAsync<RpcException>(() =>
+            service.GetStoredUserByLogin(
+                new GetUserByLoginRequest { Login = "  " },
+                Mock.Of<ServerCallContext>()
+            )
+        );
+
+        Assert.Equal(StatusCode.InvalidArgument, exception.StatusCode);
+    }
+
     private static TwitchControlGrpcService CreateService(
         ITwitchClient client,
         IDbContextFactory<TwitchDbContext>? twitchDbContextFactory = null,
-        IEmoteCatalogCache? emoteCatalogCache = null
+        IEmoteCatalogCache? emoteCatalogCache = null,
+        ITwitchAPI? api = null
     )
     {
         var eventSub = new Mock<EventSubService>(
@@ -151,7 +239,7 @@ public class TwitchControlGrpcServiceTests
         var connection = new Mock<ITwitchConnectionState>();
 
         return new TwitchControlGrpcService(
-            Mock.Of<ITwitchAPI>(),
+            api ?? Mock.Of<ITwitchAPI>(),
             client,
             TwitchTokenServiceStub.WithoutToken(),
             Mock.Of<ILeaderboardService>(),

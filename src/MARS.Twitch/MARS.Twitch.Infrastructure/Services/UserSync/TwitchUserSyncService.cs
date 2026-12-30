@@ -20,9 +20,11 @@ public class TwitchUserSyncService(
     TokenService tokenService,
     ILogger<TwitchUserSyncService> logger,
     IHostApplicationLifetime lifetime,
-    ITwitchEventValidationService validator
+    ITwitchEventValidationService validator,
+    TimeProvider? timeProvider = null
 ) : BackgroundService
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly Dictionary<string, DateTime> _lastUpdateTime = new();
     private readonly TimeSpan _updateCooldown = TimeSpan.FromMinutes(5);
@@ -53,7 +55,7 @@ public class TwitchUserSyncService(
 
             try
             {
-                await Task.Delay(OwnerSyncInterval, stoppingToken);
+                await Task.Delay(OwnerSyncInterval, _timeProvider, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

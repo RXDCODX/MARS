@@ -27,22 +27,13 @@ public sealed class VoiceActivationSettingsService(
     )
     {
         var result = OperationResult<VoiceActivationSettingsDto>.Fail(
-            "Стартовая ошибка чтения настроек голосовой активации"
+            "Не удалось прочитать настройки голосовой активации."
         );
 
         try
         {
             await using var context = await factory.CreateDbContextAsync(cancellationToken);
-            var stored = await context
-                .VoiceActivationSettings.AsNoTracking()
-                .SingleOrDefaultAsync(cancellationToken);
-
-            if (stored is null)
-            {
-                stored = CreateDefault();
-                context.VoiceActivationSettings.Add(stored);
-                await context.SaveChangesAsync(cancellationToken);
-            }
+            var stored = await EnsureRowAsync(context, cancellationToken);
 
             result = OperationResult<VoiceActivationSettingsDto>.Ok(ToDto(stored));
         }
@@ -54,7 +45,7 @@ public sealed class VoiceActivationSettingsService(
         {
             logger?.LogError(ex, "Failed to read voice activation settings");
             result = OperationResult<VoiceActivationSettingsDto>.Fail(
-                $"Не удалось прочитать настройки: {ex.Message}"
+                "Не удалось прочитать настройки голосовой активации."
             );
         }
 
@@ -79,7 +70,7 @@ public sealed class VoiceActivationSettingsService(
         }
 
         var result = OperationResult<VoiceActivationSettingsDto>.Fail(
-            "Стартовая ошибка записи настроек голосовой активации"
+            "Не удалось сохранить настройки голосовой активации."
         );
 
         try
@@ -103,7 +94,7 @@ public sealed class VoiceActivationSettingsService(
         {
             logger?.LogError(ex, "Failed to save voice activation settings");
             result = OperationResult<VoiceActivationSettingsDto>.Fail(
-                $"Не удалось сохранить настройки: {ex.Message}"
+                "Не удалось сохранить настройки голосовой активации."
             );
         }
 
@@ -116,7 +107,7 @@ public sealed class VoiceActivationSettingsService(
     )
     {
         var result = OperationResult<VoiceActivationSettingsDto>.Fail(
-            "Стартовая ошибка записи паузы голосовой активации"
+            "Не удалось сохранить паузу голосовой активации."
         );
 
         try
@@ -138,7 +129,7 @@ public sealed class VoiceActivationSettingsService(
         {
             logger?.LogError(ex, "Failed to save voice activation pause state");
             result = OperationResult<VoiceActivationSettingsDto>.Fail(
-                $"Не удалось сохранить паузу: {ex.Message}"
+                "Не удалось сохранить паузу голосовой активации."
             );
         }
 
@@ -151,13 +142,23 @@ public sealed class VoiceActivationSettingsService(
     )
     {
         var stored = await context.VoiceActivationSettings.SingleOrDefaultAsync(cancellationToken);
-        if (stored is null)
+        if (stored is not null)
         {
-            stored = CreateDefault();
-            context.VoiceActivationSettings.Add(stored);
+            return stored;
         }
 
-        return stored;
+        var defaults = CreateDefault();
+        await context.Database.ExecuteSqlAsync(
+            $"""
+            INSERT INTO alerts."VoiceActivationSettings"
+                ("Id", "IsPaused", "GlobalCooldownSeconds", "PerAlertCooldownSeconds", "TranscriptWindowWords", "UpdatedAtUtc")
+            VALUES ({defaults.Id}, {defaults.IsPaused}, {defaults.GlobalCooldownSeconds}, {defaults.PerAlertCooldownSeconds}, {defaults.TranscriptWindowWords}, {defaults.UpdatedAtUtc})
+            ON CONFLICT ("Id") DO NOTHING
+            """,
+            cancellationToken
+        );
+
+        return await context.VoiceActivationSettings.SingleAsync(cancellationToken);
     }
 
     private VoiceActivationSettings CreateDefault() =>

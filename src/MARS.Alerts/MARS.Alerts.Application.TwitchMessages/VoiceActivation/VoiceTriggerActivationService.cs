@@ -49,7 +49,7 @@ public sealed class VoiceTriggerActivationService(TimeProvider timeProvider)
         var now = timeProvider.GetUtcNow();
         PurgeStaleSessions(now);
 
-        var session = _sessions.GetOrAdd(sessionId, static _ => new SessionState());
+        var session = _sessions.GetOrAdd(sessionId, _ => new SessionState(now.UtcDateTime.Ticks));
 
         lock (session.Gate)
         {
@@ -130,18 +130,21 @@ public sealed class VoiceTriggerActivationService(TimeProvider timeProvider)
 
         foreach (var pair in _sessions)
         {
-            if (Volatile.Read(ref pair.Value.LastActivityUtcTicks) < threshold)
+            lock (pair.Value.Gate)
             {
-                _sessions.TryRemove(pair.Key, out _);
+                if (Volatile.Read(ref pair.Value.LastActivityUtcTicks) < threshold)
+                {
+                    _sessions.TryRemove(pair.Key, out _);
+                }
             }
         }
     }
 
-    private sealed class SessionState
+    private sealed class SessionState(long lastActivityUtcTicks)
     {
         public Lock Gate { get; } = new();
         public LinkedList<string> Words { get; } = new();
         public HashSet<Guid> PreviousMatched { get; set; } = [];
-        public long LastActivityUtcTicks;
+        public long LastActivityUtcTicks = lastActivityUtcTicks;
     }
 }

@@ -1,5 +1,8 @@
 using MARS.MediaStorage.Models;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 
 namespace MARS.MediaStorage.Tests.Services;
 
@@ -37,14 +40,48 @@ public sealed class VoiceActivationPersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateWithoutFilePersistsVoiceActivationFlag()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var alert = Alert("update-flag");
+        await using (var seed = await _factory.CreateDbContextAsync(ct))
+        {
+            seed.Alerts.Add(alert);
+            await seed.SaveChangesAsync(ct);
+        }
+
+        var updated = Alert("update-flag", alert.Id);
+        updated.MetaInfo.DisplayName = "Обновлённый алерт";
+        updated.MetaInfo.IsVoiceActivationEnabled = false;
+        var service = new AlertService(
+            _factory,
+            NullLogger<AlertService>.Instance,
+            Mock.Of<IMediaFileStorageService>(),
+            Mock.Of<IMediaStorageService>(),
+            Mock.Of<IMediaInspector>(),
+            Mock.Of<IMediaTranscoder>(),
+            Mock.Of<IWebHostEnvironment>()
+        );
+
+        var result = await service.UpdateAsync(alert.Id, updated, file: null, ct);
+
+        Assert.True(result.Succeeded, result.Error);
+        await using var check = await _factory.CreateDbContextAsync(ct);
+        var stored = await check.Alerts.SingleAsync(item => item.Id == alert.Id, ct);
+        Assert.False(stored.MetaInfo.IsVoiceActivationEnabled);
+        Assert.Equal("Обновлённый алерт", stored.MetaInfo.DisplayName);
+    }
+
+    [Fact]
     public void MediaMetaInfoDefaultsVoiceActivationToTrue()
     {
         Assert.True(new MediaMetaInfo { DisplayName = "Аяка" }.IsVoiceActivationEnabled);
     }
 
-    private static MediaInfo Alert(string name) =>
+    private static MediaInfo Alert(string name, Guid? id = null) =>
         new()
         {
+            Id = id ?? Guid.NewGuid(),
             TextInfo = new MediaTextInfo { Text = name, TriggerWord = name },
             FileInfo = new MediaFileInfo
             {
