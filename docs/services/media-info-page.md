@@ -1,6 +1,6 @@
 # Страница медиа-алертов /media-info
 
-Страницы списка и редактирования медиа-алертов `/media-info` и `/media-info/edit/:id`, включая превью в таблице, ручной запуск алерта в оверлей `/pyroalerts` и backend-эндпоинт `POST /api/Alerts/media-alerts`. Источник истины — `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoListPage.tsx`, `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoEditPage.tsx`, `src/MARS.ClientUi/src/pages/MediaInfoPage/components/MediaInfoThumbnail.tsx`, `src/MARS.ClientUi/src/pages/MediaInfoPage/mediaInfoPageHelpers.ts`, `src/MARS.ClientUi/src/shared/api/manual/mediaAlerts.ts`, `src/MARS.Alerts/MARS.Alerts.Api/Controllers/MediaAlertsController.cs`, `src/MARS.Gateway/appsettings.json` и тесты из раздела [Исходники и тесты](#исходники-и-тесты). Голосовая активация медиа-алертов (пауза, настройки и флаг записи) описана отдельно в [Голосовая активация медиа-алертов](media-voice-activation.md).
+Страницы списка и редактирования медиа-алертов `/media-info` и `/media-info/edit/:id`, включая превью в таблице, ручной запуск алерта в оверлей `/pyroalerts` и backend-эндпоинт `POST /api/Alerts/media-alerts`. Источник истины — `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoListPage.tsx`, `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoEditPage.tsx`, `src/MARS.ClientUi/src/pages/MediaInfoPage/components/MediaInfoThumbnail.tsx`, `src/MARS.ClientUi/src/pages/MediaInfoPage/mediaInfoPageHelpers.ts`, `src/MARS.ClientUi/src/shared/api/http-clients/MediaAlerts.ts`, `src/MARS.Alerts/MARS.Alerts.Api/Controllers/MediaAlertsController.cs`, `src/MARS.Gateway/appsettings.json`, `src/MARS.ClientUi/api/swagger_api.json`, `src/MARS.ClientUi/api/swagger_alerts_v1.json` и тесты из раздела [Исходники и тесты](#исходники-и-тесты). Голосовая активация медиа-алертов (пауза, настройки и флаг записи) описана отдельно в [Голосовая активация медиа-алертов](media-voice-activation.md).
 
 ## Страница `/media-info`
 
@@ -21,7 +21,7 @@ URL миниатюры: если `fileInfo.isLocalFile === false` и `filePath` 
 
 ### Запуск алерта из строки
 
-Кнопка «Запустить» в колонке действий (`data-testid="button-launch-{id}"`) вызывает `MediaAlertsApi.sendMediaAlert(record)` и отправляет `POST /api/Alerts/media-alerts` с полным `ApiMediaInfo` строки в JSON-теле. `MediaAlertsApi` — ручной клиент `src/MARS.ClientUi/src/shared/api/manual/mediaAlerts.ts`: маршрут отсутствует в OpenAPI-снимках и сгенерированном слое `src/shared/api` (см. [Дрейф OpenAPI-контрактов и API MARS.ClientUi](../development/contracts-drift.md)). Транспорт `HttpClient` разворачивает конверт `OperationResult` и превращает `success: false` в исключение с текстом сервера.
+Кнопка «Запустить» в колонке действий (`data-testid="button-launch-{id}"`) вызывает `new MediaAlerts().alertsMediaAlertsCreate(record)` и отправляет `POST /api/Alerts/media-alerts` с полным `ApiMediaInfo` строки в JSON-теле. `MediaAlerts` — сгенерированный клиент `src/MARS.ClientUi/src/shared/api/http-clients/MediaAlerts.ts`, экспортируемый из `@/shared/api`; маршрут есть в OpenAPI-снимках `src/MARS.ClientUi/api/swagger_api.json` и `src/MARS.ClientUi/api/swagger_alerts_v1.json`, генерация — `scripts/windows/generate-contracts.ps1` (подробнее — [Дрейф OpenAPI-контрактов и API MARS.ClientUi](../development/contracts-drift.md)). Транспорт `HttpClient` разворачивает конверт `OperationResult` и превращает `success: false` в исключение с текстом сервера.
 
 - Пустой или состоящий из пробелов `fileInfo.filePath` блокирует отправку: запрос не уходит, показывается inline `Alert` с ошибкой «У медиа не указан путь к файлу» (`data-testid="error-alert"`).
 - Пока запрос выполняется, кнопка этой строки находится в состоянии `loading` и `disabled`; параллельное повторное нажатие для той же строки игнорируется.
@@ -54,7 +54,7 @@ URL миниатюры: если `fileInfo.isLocalFile === false` и `filePath` 
 
 ## Страница `/media-info/edit/:id`
 
-Страница `MediaInfoEditPage` (`MediaInfoEditPage.tsx`). Кнопка «Запустить алерт» в шапке (`data-testid="button-launch-alert"`) отправляет через тот же `MediaAlertsApi.sendMediaAlert` текущее состояние формы `alert`, включая несохранённые правки полей; сохранение формы при этом не выполняется, `mediaInfoApiUpdate` не вызывается и состояние формы не меняется.
+Страница `MediaInfoEditPage` (`MediaInfoEditPage.tsx`). Кнопка «Запустить алерт» в шапке (`data-testid="button-launch-alert"`) отправляет через тот же сгенерированный `MediaAlerts` (`new MediaAlerts().alertsMediaAlertsCreate(alert)`) текущее состояние формы `alert`, включая несохранённые правки полей; сохранение формы при этом не выполняется, `mediaInfoApiUpdate` не вызывается и состояние формы не меняется.
 
 - Если выбран новый файл, который ещё не сохранён (`selectedFile != null`), запуск блокируется inline-ошибкой «Сначала сохраните изменения: новый файл ещё не загружен на сервер»; запрос не отправляется.
 - Если `fileInfo.filePath` пустой или пробельный, запуск блокируется ошибкой «У медиа не указан путь к файлу».
@@ -81,7 +81,8 @@ Gateway уже проксирует `/api/Alerts/{**remainder}` на класт�
 | Alerts: запуск медиа-алерта | `src/MARS.Alerts/MARS.Alerts.Api/Controllers/MediaAlertsController.cs` | `tests/MARS.Alerts.Tests/Controllers/MediaAlertsControllerTests.cs` |
 | ClientUi: список и миниатюры | `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoListPage.tsx`, `components/MediaInfoThumbnail.tsx`, `mediaInfoPageHelpers.ts`, `MediaInfoPage.scss` | `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoListPage.test.tsx`, `components/MediaInfoThumbnail.test.tsx`, `mediaInfoPageHelpers.test.ts` |
 | ClientUi: редактирование и запуск из формы | `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoEditPage.tsx`, `components/MediaInfoPreviewCard.tsx` | `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoEditPage.test.tsx` |
-| ClientUi: клиент запуска | `src/MARS.ClientUi/src/shared/api/manual/mediaAlerts.ts` | `src/MARS.ClientUi/src/shared/api/manual/mediaAlerts.test.ts` |
+| ClientUi: клиент запуска | `src/MARS.ClientUi/src/shared/api/http-clients/MediaAlerts.ts` | `src/MARS.ClientUi/src/pages/MediaInfoPage/MediaInfoListPage.test.tsx`, `MediaInfoEditPage.test.tsx`, `src/MARS.ClientUi/src/shared/api/http-clients/httpClients.test.ts` |
+| OpenAPI-контракты | `src/MARS.ClientUi/api/swagger_api.json`, `src/MARS.ClientUi/api/swagger_alerts_v1.json`, `scripts/windows/generate-contracts.ps1` | `node scripts/contracts.js check` |
 
 ## Проверка
 
@@ -96,7 +97,7 @@ Frontend (из `src/MARS.ClientUi`):
 ```bash
 cd src/MARS.ClientUi
 npx tsc -b --noEmit
-yarn test --run src/pages/MediaInfoPage src/shared/api/manual/mediaAlerts.test.ts
+corepack yarn vitest run src/pages/MediaInfoPage src/shared/api/http-clients/httpClients.test.ts
 node scripts/contracts.js check
 yarn build
 ```
@@ -111,9 +112,8 @@ yarn build
 ./scripts/unix/verify.sh
 ```
 
-Тесты `MediaAlertsControllerTests` проверяют отправку `AlertEvent` с переданным медиа, отказ при `null`-теле и отказ при пустом или пробельном `filePath` без отправки события. Тесты `MediaInfoListPage.test.tsx` покрывают колонку «Превью» по типам, запуск строки (успех, пустой путь, ошибка, блокировка кнопки), переход по двойному клику и игнорирование кликов по интерактивным элементам, а также fallback отображаемого имени; `MediaInfoThumbnail.test.tsx` — внешний URL, ленивое монтирование видео через `IntersectionObserver`, отсутствие `IntersectionObserver`, иконки и fallback при ошибке; `MediaInfoEditPage.test.tsx` — отправку несохранённых правок, блокировки при новом файле и пустом пути, ошибку и состояние загрузки. Сквозной показ алерта требует запущенного `MARS.Alerts`, Gateway и подключённого к `/hubs/overlay` оверлея `/pyroalerts`.
+Тесты `MediaAlertsControllerTests` проверяют отправку `AlertEvent` с переданным медиа, отказ при `null`-теле и отказ при пустом или пробельном `filePath` без отправки события. Тесты `MediaInfoListPage.test.tsx` покрывают колонку «Превью» по типам, запуск строки (успех, пустой путь, ошибка, блокировка кнопки), переход по двойному клику и игнорирование кликов по интерактивным элементам, а также fallback отображаемого имени; `MediaInfoThumbnail.test.tsx` — внешний URL, ленивое монтирование видео через `IntersectionObserver`, отсутствие `IntersectionObserver`, иконки и fallback при ошибке; `MediaInfoEditPage.test.tsx` — отправку несохранённых правок, блокировки при новом файле и пустом пути, ошибку и состояние загрузки; `httpClients.test.ts` — что сгенерированный `MediaAlerts` делегирует вызов `request` с маршрутом `POST /api/Alerts/media-alerts`. Сквозной показ алерта требует запущенного `MARS.Alerts`, Gateway и подключённого к `/hubs/overlay` оверлея `/pyroalerts`.
 
 ## Ограничения
 
 - Запуск алерта не сохраняет запись и не проверяет существование файла на диске или доступность URL: контроллер проверяет только непустой `fileInfo.filePath`, а показ зависит от подключённого к `/hubs/overlay` оверлея `/pyroalerts`.
-- Контракт `POST /api/Alerts/media-alerts` отсутствует в OpenAPI-снимках, поэтому клиент `MediaAlertsApi` поддерживается вручную в `src/shared/api/manual/mediaAlerts.ts`; при изменении DTO `MediaInfo` его нужно обновлять согласованно с backend.
