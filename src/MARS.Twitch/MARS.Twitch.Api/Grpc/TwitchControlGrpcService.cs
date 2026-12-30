@@ -164,6 +164,50 @@ public sealed class TwitchControlGrpcService(
         };
     }
 
+    public override async Task<ProtoTwitch.TwitchUser> GetStoredUserByLogin(
+        ProtoTwitch.GetUserByLoginRequest request,
+        ServerCallContext context
+    )
+    {
+        var normalized = (request.Login ?? string.Empty).Trim().TrimStart('@').ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(normalized))
+        {
+            throw new RpcException(new Status(StatusCode.InvalidArgument, "Логин не передан"));
+        }
+
+        if (twitchDbContextFactory is null)
+        {
+            throw new RpcException(
+                new Status(StatusCode.Unavailable, "База пользователей Twitch недоступна")
+            );
+        }
+
+        await using var db = await twitchDbContextFactory.CreateDbContextAsync(
+            context.CancellationToken
+        );
+        var user = await db
+            .TwitchUsers.AsNoTracking()
+            .FirstOrDefaultAsync(
+                item => item.UserLogin.ToLower() == normalized,
+                context.CancellationToken
+            );
+        if (user is null)
+        {
+            throw new RpcException(new Status(StatusCode.NotFound, "Пользователь не найден"));
+        }
+
+        return new ProtoTwitch.TwitchUser
+        {
+            TwitchId = user.TwitchId,
+            UserLogin = user.UserLogin,
+            DisplayName = user.DisplayName,
+            ProfileImageUrl = user.ProfileImageUrl ?? string.Empty,
+            ChatColor = user.ChatColor ?? string.Empty,
+            IsModerator = user.IsModerator,
+            IsVip = user.IsVip,
+        };
+    }
+
     public override async Task<ProtoTwitch.BoolResult> SendChatMessage(
         ProtoTwitch.TwitchChatSendRequest request,
         ServerCallContext context

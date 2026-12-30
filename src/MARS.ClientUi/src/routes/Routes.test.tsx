@@ -102,6 +102,8 @@ describe("Routes PrivateRoutes", () => {
     "/tekken-overlay",
     "/media-cookies",
     "/voice-clips",
+    "/speech-recognition",
+    "/media-info/voice",
     "/discord",
   ])("рендерит путь %s без падения", async path => {
     window.history.pushState({}, "", path);

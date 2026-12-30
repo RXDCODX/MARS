@@ -9,6 +9,7 @@ import {
   hasMediaDevices,
   type TranscriptState,
 } from "@/pages/VoiceClipsPage/voiceClipsUi";
+import { VoiceActivationApi } from "@/shared/api/manual/voiceActivation";
 import {
   isVoiceClipsCooldownError,
   VoiceClipsApi,
@@ -28,12 +29,14 @@ import { KeywordStreamMatcher } from "@/shared/voiceClips/keywordMatcher";
 
 import {
   activeOverlayPhrases,
+  commitWordsText,
   isSamePhraseList,
   type OverlayLastTrigger,
   overlayRetryDelay,
   overlayTriggerStatusFromEntry,
   readOverlayMicrophoneId,
   storeOverlayMicrophoneId,
+  VOICE_ACTIVATION_POLL_MS,
   VOICE_CLIPS_SETTINGS_POLL_MS,
   type VoiceClipsOverlayStatus,
 } from "./voiceClipsOverlayUi";
@@ -44,6 +47,7 @@ export interface UseVoiceClipsOverlayOptions {
 
 export interface UseVoiceClipsOverlayResult {
   status: VoiceClipsOverlayStatus;
+  isPaused: boolean;
   settings: VoiceClipSettingsDto | undefined;
   settingsError: string | undefined;
   transcript: TranscriptState;
@@ -54,14 +58,19 @@ export interface UseVoiceClipsOverlayResult {
   lastTrigger: OverlayLastTrigger | undefined;
 }
 
-const WAITING_STATUS: VoiceClipsOverlayStatus = {
-  kind: "waiting-phrases",
-  text: "Ожидание фраз: в настройках нет ключевых фраз.",
-};
-
 const LISTENING_STATUS: VoiceClipsOverlayStatus = {
   kind: "listening",
   text: "Слушаю фразы…",
+};
+
+const LISTENING_NO_PHRASES_STATUS: VoiceClipsOverlayStatus = {
+  kind: "listening",
+  text: "Слушаю речь: фразы голосовых клипов не заданы.",
+};
+
+const CHECKING_PAUSE_STATUS: VoiceClipsOverlayStatus = {
+  kind: "checking-pause",
+  text: "Проверка статуса паузы…",
 };
 
 const LOADING_MODEL_STATUS: VoiceClipsOverlayStatus = {
@@ -74,6 +83,11 @@ const LOADING_SETTINGS_STATUS: VoiceClipsOverlayStatus = {
   text: "Загрузка настроек…",
 };
 
+const PAUSED_STATUS: VoiceClipsOverlayStatus = {
+  kind: "paused",
+  text: "Распознавание речи приостановлено.",
+};
+
 const MEDIA_DEVICES_MESSAGE =
   "Микрофон недоступен: браузер не поддерживает getUserMedia или страница открыта не по HTTPS.";
 
@@ -81,9 +95,11 @@ export function useVoiceClipsOverlay({
   debug = false,
 }: UseVoiceClipsOverlayOptions = {}): UseVoiceClipsOverlayResult {
   const api = useMemo(() => new VoiceClipsApi(), []);
+  const activationApi = useMemo(() => new VoiceActivationApi(), []);
   const [status, setStatus] = useState<VoiceClipsOverlayStatus>(
     LOADING_SETTINGS_STATUS
   );
+  const [isPaused, setIsPaused] = useState(false);
   const [settings, setSettings] = useState<VoiceClipSettingsDto>();
   const [settingsError, setSettingsError] = useState<string>();
   const [transcript, setTranscript] =
@@ -96,10 +112,14 @@ export function useVoiceClipsOverlay({
   );
 
   const mountedReference = useRef(true);
+  const pauseKnownReference = useRef(false);
+  const pausedReference = useRef(false);
   const settingsReference = useRef<VoiceClipSettingsDto>();
+  const settingsLoadFailedReference = useRef(false);
   const selectedDeviceIdReference = useRef(selectedDeviceId);
   const cooldownDeadlineReference = useRef<number>();
   const sessionTokenReference = useRef(0);
+  const sessionIdReference = useRef<string | undefined>(undefined);
   const retryAttemptReference = useRef(0);
   const retryTimerReference = useRef<ReturnType<typeof setTimeout>>();
   const engineReference = useRef<AsrEngine>();
@@ -120,6 +140,7 @@ export function useVoiceClipsOverlay({
   }, []);
 
   const cleanupResources = useCallback(() => {
+    sessionIdReference.current = undefined;
     const microphone = microphoneReference.current;
     microphoneReference.current = undefined;
     if (microphone) {
@@ -250,6 +271,19 @@ export function useVoiceClipsOverlay({
       }
 
       if (event.type === "commit") {
+        const sessionId = sessionIdReference.current;
+        const text = commitWordsText(event.words);
+        if (
+          pauseKnownReference.current &&
+          !pausedReference.current &&
+          sessionId &&
+          text.length > 0
+        ) {
+          void activationApi
+            .postSpeechCommit({ sessionId, text })
+            .catch(() => {});
+        }
+
         const matcher = matcherReference.current;
         if (matcher) {
           for (const match of matcher.addCommit(event.words)) {
@@ -258,7 +292,7 @@ export function useVoiceClipsOverlay({
         }
       }
     },
-    [debug, handleAutoTrigger]
+    [activationApi, debug, handleAutoTrigger]
   );
 
   const failSession = useCallback(
@@ -289,7 +323,13 @@ export function useVoiceClipsOverlay({
   }, []);
 
   const startSession = useCallback(async () => {
-    if (!mountedReference.current) return;
+    if (
+      !mountedReference.current ||
+      !pauseKnownReference.current ||
+      pausedReference.current
+    ) {
+      return;
+    }
 
     clearRetryTimer();
     const token = ++sessionTokenReference.current;
@@ -299,25 +339,20 @@ export function useVoiceClipsOverlay({
     const current = settingsReference.current;
     if (!current) return;
 
-    const phrases = activeOverlayPhrases(current.phrases);
-    if (phrases.length === 0) {
-      setTranscript(EMPTY_TRANSCRIPT);
-      updateStatus(WAITING_STATUS);
-      return;
-    }
-
     if (!hasMediaDevices()) {
       scheduleRetry(MEDIA_DEVICES_MESSAGE);
       return;
     }
 
+    const phrases = activeOverlayPhrases(current.phrases);
     setTranscript(EMPTY_TRANSCRIPT);
     updateStatus(LOADING_MODEL_STATUS);
+    sessionIdReference.current = crypto.randomUUID();
     const language = current.language === "en" ? "en" : "ru";
-    matcherReference.current = new KeywordStreamMatcher(
-      phrases,
-      current.sensitivity
-    );
+    matcherReference.current =
+      phrases.length > 0
+        ? new KeywordStreamMatcher(phrases, current.sensitivity)
+        : undefined;
     if (debug) void refreshMicrophones();
 
     const isCurrent = (): boolean =>
@@ -349,7 +384,11 @@ export function useVoiceClipsOverlay({
 
       microphoneReference.current = microphone;
       retryAttemptReference.current = 0;
-      updateStatus(LISTENING_STATUS);
+      updateStatus(
+        matcherReference.current
+          ? LISTENING_STATUS
+          : LISTENING_NO_PHRASES_STATUS
+      );
     } catch (error) {
       if (!isCurrent()) return;
       failSession(
@@ -372,20 +411,19 @@ export function useVoiceClipsOverlay({
     (next: VoiceClipSettingsDto, shouldSyncCooldown = true) => {
       const previous = settingsReference.current;
       settingsReference.current = next;
+      settingsLoadFailedReference.current = false;
       setSettings(next);
       setSettingsError(undefined);
       if (shouldSyncCooldown) {
         updateCooldownDeadline(cooldownDeadlineFromSettings(next));
       }
-
-      const nextPhrases = activeOverlayPhrases(next.phrases);
+      if (!pauseKnownReference.current) {
+        updateStatus(CHECKING_PAUSE_STATUS);
+        return;
+      }
+      if (pausedReference.current) return;
 
       if (!previous) {
-        if (nextPhrases.length === 0) {
-          setTranscript(EMPTY_TRANSCRIPT);
-          updateStatus(WAITING_STATUS);
-          return;
-        }
         retryAttemptReference.current = 0;
         void startSession();
         return;
@@ -397,26 +435,40 @@ export function useVoiceClipsOverlay({
         return;
       }
 
-      if (nextPhrases.length === 0) {
-        sessionTokenReference.current += 1;
-        cleanupResources();
-        matcherReference.current = undefined;
-        clearRetryTimer();
-        setTranscript(EMPTY_TRANSCRIPT);
-        updateStatus(WAITING_STATUS);
-        return;
-      }
-
+      const nextPhrases = activeOverlayPhrases(next.phrases);
       const previousPhrases = activeOverlayPhrases(previous.phrases);
       const hasPhrasesChanged = !isSamePhraseList(previousPhrases, nextPhrases);
       const isSensitivityChanged = previous.sensitivity !== next.sensitivity;
       if (!hasPhrasesChanged && !isSensitivityChanged) return;
+
+      if (nextPhrases.length === 0) {
+        matcherReference.current = undefined;
+        if (microphoneReference.current) {
+          updateStatus(LISTENING_NO_PHRASES_STATUS);
+        }
+        return;
+      }
+
+      if (
+        matcherReference.current === undefined &&
+        sessionIdReference.current !== undefined
+      ) {
+        matcherReference.current = new KeywordStreamMatcher(
+          nextPhrases,
+          next.sensitivity
+        );
+        if (microphoneReference.current) updateStatus(LISTENING_STATUS);
+        return;
+      }
 
       if (matcherReference.current !== undefined) {
         matcherReference.current = new KeywordStreamMatcher(
           nextPhrases,
           next.sensitivity
         );
+        if (microphoneReference.current && previousPhrases.length === 0) {
+          updateStatus(LISTENING_STATUS);
+        }
         return;
       }
 
@@ -425,13 +477,42 @@ export function useVoiceClipsOverlay({
         void startSession();
       }
     },
-    [
-      clearRetryTimer,
-      cleanupResources,
-      startSession,
-      updateCooldownDeadline,
-      updateStatus,
-    ]
+    [startSession, updateCooldownDeadline, updateStatus]
+  );
+
+  const applyPaused = useCallback(
+    (shouldPause: boolean) => {
+      const wasKnown = pauseKnownReference.current;
+      const wasPaused = pausedReference.current;
+      pauseKnownReference.current = true;
+      pausedReference.current = shouldPause;
+      if (mountedReference.current) setIsPaused(shouldPause);
+
+      if (shouldPause) {
+        if (wasKnown && wasPaused) return;
+
+        sessionTokenReference.current += 1;
+        cleanupResources();
+        matcherReference.current = undefined;
+        clearRetryTimer();
+        setTranscript(EMPTY_TRANSCRIPT);
+        updateStatus(PAUSED_STATUS);
+        return;
+      }
+
+      if (wasKnown && !wasPaused) return;
+
+      retryAttemptReference.current = 0;
+      const current = settingsReference.current;
+      if (!current) {
+        if (!settingsLoadFailedReference.current) {
+          updateStatus(LOADING_SETTINGS_STATUS);
+        }
+        return;
+      }
+      void startSession();
+    },
+    [cleanupResources, clearRetryTimer, startSession, updateStatus]
   );
 
   const selectMicrophone = useCallback(
@@ -493,6 +574,7 @@ export function useVoiceClipsOverlay({
           error,
           "Не удалось загрузить настройки голосовых клипов."
         );
+        settingsLoadFailedReference.current = true;
         setSettingsError(message);
         if (!settingsReference.current) {
           updateStatus({
@@ -515,8 +597,42 @@ export function useVoiceClipsOverlay({
     };
   }, [api, applySettings, updateStatus]);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    let isActive = true;
+    let sequence = 0;
+
+    const load = async () => {
+      const requestId = ++sequence;
+      try {
+        const result = await activationApi.getSettings({
+          signal: controller.signal,
+        });
+        if (!isActive || controller.signal.aborted || requestId !== sequence) {
+          return;
+        }
+        applyPaused(result.isPaused);
+      } catch {
+        // Ошибка опроса паузы не меняет уже известное состояние; пока оно
+        // неизвестно, распознавание не стартует и опрос продолжается.
+      }
+    };
+
+    void load();
+    const interval = setInterval(() => {
+      void load();
+    }, VOICE_ACTIVATION_POLL_MS);
+
+    return () => {
+      isActive = false;
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [activationApi, applyPaused]);
+
   return {
     status,
+    isPaused,
     settings,
     settingsError,
     transcript,

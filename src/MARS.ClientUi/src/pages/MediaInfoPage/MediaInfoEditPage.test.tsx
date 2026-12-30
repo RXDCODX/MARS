@@ -78,6 +78,33 @@ describe("MediaInfoEditPage", () => {
     expect(api.detail).toHaveBeenCalledWith("media-1");
   });
 
+  it("при отсутствии поля голосовой активации в payload считает его включённым", async () => {
+    const storedWithoutField = {
+      ...stored,
+      metaInfo: { ...stored.metaInfo },
+    };
+    delete storedWithoutField.metaInfo.isVoiceActivationEnabled;
+    api.detail.mockResolvedValue({
+      data: { success: true, data: storedWithoutField },
+    });
+    const user = userEvent.setup();
+    renderPage();
+
+    await screen.findByTestId("input-display-name");
+    expect(
+      screen.getByTestId("switch-voice-activation-enabled")
+    ).toHaveAttribute("aria-checked", "true");
+
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(1);
+    });
+    const payload = api.update.mock.calls[0]![1] as { AlertJson: string };
+    expect(
+      JSON.parse(payload.AlertJson).metaInfo.isVoiceActivationEnabled
+    ).toBe(true);
+  });
+
   it("сохраняет изменения и показывает подтверждение", async () => {
     const user = userEvent.setup();
     renderPage();

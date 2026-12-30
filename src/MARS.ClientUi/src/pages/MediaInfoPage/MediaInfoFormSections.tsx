@@ -626,6 +626,17 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            checked={formData.metaInfo.isVoiceActivationEnabled ?? true}
+            onChange={checked =>
+              onChange("metaInfo.isVoiceActivationEnabled", checked)
+            }
+            data-testid="switch-voice-activation-enabled"
+          />
+          <span>Голосовая активация</span>
+        </label>
+
+        <label className="toggle-field">
+          <Switch
             checked={formData.metaInfo.isFreezeRequired}
             onChange={checked => onChange("metaInfo.isFreezeRequired", checked)}
             disabled={formData.metaInfo.priority !== MediaAlertPriority.High}

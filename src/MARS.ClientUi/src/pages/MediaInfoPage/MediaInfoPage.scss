@@ -388,6 +388,38 @@
   margin-bottom: 1rem;
 }
 
+.media-info-voice-status {
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.voice-activation-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.voice-activation-status {
+  margin: 0;
+  color: var(--site-text-success);
+  font-size: 0.875rem;
+  font-weight: 500;
+
+  &[data-paused="true"] {
+    color: var(--site-text-warning);
+  }
+}
+
+.voice-activation-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--media-muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
 @media (width <= 1280px) {
   .editor-layout {
     grid-template-columns: 1fr;

@@ -2,6 +2,7 @@
 
 export const OVERLAY_MICROPHONE_STORAGE_KEY = "voiceClipsOverlay.microphoneId";
 export const VOICE_CLIPS_SETTINGS_POLL_MS = 30_000;
+export const VOICE_ACTIVATION_POLL_MS = 2000;
 export const VOICE_CLIPS_RETRY_DELAYS_MS = [
   2000, 5000, 10_000, 30_000,
 ] as const;
@@ -10,7 +11,8 @@ export type VoiceClipsOverlayStatusKind =
   | "loading-settings"
   | "loading-model"
   | "listening"
-  | "waiting-phrases"
+  | "checking-pause"
+  | "paused"
   | "retry"
   | "error";
 
@@ -72,6 +74,13 @@ export function isSamePhraseList(
     left.length === right.length &&
     left.every((phrase, index) => phrase === right[index])
   );
+}
+
+export function commitWordsText(words: readonly { text: string }[]): string {
+  return words
+    .map(word => word.text)
+    .join(" ")
+    .trim();
 }
 
 export function overlayRetryDelay(attempt: number): number {

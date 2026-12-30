@@ -1,3 +1,4 @@
+using Google.Protobuf.WellKnownTypes;
 using Grpc.Core;
 using MARS.MediaStorage.Api.Rest.Grpc;
 using MARS.MediaStorage.Application.Alerts;
@@ -5,6 +6,7 @@ using MARS.MediaStorage.Application.Downloads;
 using MARS.MediaStorage.Application.RandomMemes;
 using MARS.Shared.Contracts.MediaStorage;
 using Moq;
+using MediaModel = MARS.MediaStorage.Models;
 
 namespace MARS.MediaStorage.Tests.Grpc;
 
@@ -35,6 +37,45 @@ public sealed class MediaStorageGrpcServiceTests
         );
         return request;
     }
+
+    [Fact]
+    public async Task GetAllAlerts_CarriesVoiceActivationFlag()
+    {
+        var (service, alerts) = CreateService();
+        alerts
+            .Setup(x => x.GetAllAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([
+                Alert("enabled", isVoiceActivationEnabled: true),
+                Alert("disabled", isVoiceActivationEnabled: false),
+            ]);
+
+        var response = await service.GetAllAlerts(new Empty(), Mock.Of<ServerCallContext>());
+
+        Assert.Equal(2, response.Alerts.Count);
+        Assert.True(response.Alerts[0].MetaInfo.IsVoiceActivationEnabled);
+        Assert.False(response.Alerts[1].MetaInfo.IsVoiceActivationEnabled);
+    }
+
+    private static MediaModel.MediaInfo Alert(string name, bool isVoiceActivationEnabled) =>
+        new()
+        {
+            TextInfo = new MediaModel.MediaTextInfo { Text = name, TriggerWord = name },
+            FileInfo = new MediaModel.MediaFileInfo
+            {
+                Type = MediaModel.MediaType.Image,
+                FilePath = $"/Alerts/{name}.png",
+                FileName = $"{name}.png",
+                Extension = ".png",
+            },
+            PositionInfo = new MediaModel.MediaPositionInfo(),
+            MetaInfo = new MediaModel.MediaMetaInfo
+            {
+                DisplayName = name,
+                IsEnabled = true,
+                IsVoiceActivationEnabled = isVoiceActivationEnabled,
+            },
+            StylesInfo = new MediaModel.MediaStylesInfo(),
+        };
 
     [Fact]
     public async Task SyncTwitchRewardBindings_Передаёт_Словарь_И_Возвращает_Число_Обновлённых()

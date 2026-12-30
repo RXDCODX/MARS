@@ -11,6 +11,7 @@ service TwitchControlService {
   rpc GetFullUserByLogin (GetUserByLoginRequest) returns (TwitchUser);
   rpc GetFullUserById (GetUserByIdRequest) returns (TwitchUser);
   rpc EnsureUserByLogin (GetUserByLoginRequest) returns (TwitchUser);
+  rpc GetStoredUserByLogin (GetUserByLoginRequest) returns (TwitchUser);
   rpc SendChatMessage (TwitchChatSendRequest) returns (BoolResult);
   rpc GrantVip (TwitchVipGrantRequest) returns (BoolResult);
   rpc RefundReward (RewardRefundRequest) returns (BoolResult);

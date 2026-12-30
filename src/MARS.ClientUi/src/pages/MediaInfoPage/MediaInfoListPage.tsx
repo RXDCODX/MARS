@@ -1,6 +1,6 @@
 import "./MediaInfoPage.scss";
 
-import { Alert, Button, Flex, Input, Select, Tag } from "antd";
+import { Alert, Button, Flex, Input, Select, Switch, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,12 +10,14 @@ import DataTable from "@/components/ui/DataTable/DataTable";
 import { ApiMediaInfo, MediaInfoApi } from "@/shared/api";
 import { useAsyncResource } from "@/shared/hooks";
 
+import { VoiceActivationControls } from "./components/VoiceActivationControls";
 import {
   formatMediaDuration,
   formatMediaRewardId,
   mediaInfoFileTypes,
   mediaInfoPriorities,
 } from "./mediaInfoPageHelpers";
+import { useVoiceActivationPause } from "./useVoiceActivationPause";
 
 type MediaInfoSortField =
   | "metaInfo.displayName"
@@ -58,6 +60,10 @@ const priorityTagColor: Record<string, string> = {
 
 export const MediaInfoListPage: React.FC = () => {
   const [deletedIds, setDeletedIds] = useState<Set<string>>(new Set());
+  const [itemOverrides, setItemOverrides] = useState<
+    Record<string, ApiMediaInfo>
+  >({});
+  const [savingVoiceIds, setSavingVoiceIds] = useState<Set<string>>(new Set());
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [filters, setFilters] = useState<MediaInfoFilters>(defaultFilters);
   const [sortField, setSortField] = useState<MediaInfoSortField>(
@@ -66,6 +72,7 @@ export const MediaInfoListPage: React.FC = () => {
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
+  const voiceActivation = useVoiceActivationPause();
 
   const {
     data: loadedItems,
@@ -86,8 +93,11 @@ export const MediaInfoListPage: React.FC = () => {
   const error = deleteError ?? loadError?.message ?? null;
 
   const items = useMemo(
-    () => (loadedItems ?? []).filter(item => !deletedIds.has(item.id)),
-    [loadedItems, deletedIds]
+    () =>
+      (loadedItems ?? [])
+        .filter(item => !deletedIds.has(item.id))
+        .map(item => itemOverrides[item.id] ?? item),
+    [loadedItems, deletedIds, itemOverrides]
   );
 
   const filteredItems = useMemo(() => {
@@ -181,13 +191,9 @@ export const MediaInfoListPage: React.FC = () => {
       }
 
       try {
-        const response = await mediaInfoApi.mediaInfoApiDelete(item.id);
-        if (response.data.success) {
-          setDeletedIds(previous => new Set(previous).add(item.id));
-          setDeleteError(null);
-        } else {
-          setDeleteError(response.data.message ?? "Не удалось удалить запись");
-        }
+        await mediaInfoApi.mediaInfoApiDelete(item.id);
+        setDeletedIds(previous => new Set(previous).add(item.id));
+        setDeleteError(null);
       } catch (deleteError) {
         setDeleteError(
           deleteError instanceof Error
@@ -197,6 +203,59 @@ export const MediaInfoListPage: React.FC = () => {
       }
     },
     [mediaInfoApi]
+  );
+
+  const handleVoiceActivationToggle = useCallback(
+    async (record: ApiMediaInfo, shouldEnable: boolean) => {
+      if (savingVoiceIds.has(record.id)) return;
+
+      const updated: ApiMediaInfo = {
+        ...record,
+        metaInfo: {
+          ...record.metaInfo,
+          isVoiceActivationEnabled: shouldEnable,
+        },
+      };
+
+      setSavingVoiceIds(previous => new Set(previous).add(record.id));
+      try {
+        // Транспорт generated-клиента сам разворачивает OperationResult и
+        // бросает Error с текстом сервиса при success=false.
+        const response = await mediaInfoApi.mediaInfoApiUpdate(record.id, {
+          AlertJson: JSON.stringify(updated),
+        } as { AlertJson: string; File: File });
+        const saved = response.data.data;
+        const resolved: ApiMediaInfo = saved
+          ? {
+              ...updated,
+              ...saved,
+              metaInfo: {
+                ...updated.metaInfo,
+                ...saved.metaInfo,
+                isVoiceActivationEnabled: shouldEnable,
+              },
+            }
+          : updated;
+        setItemOverrides(previous => ({
+          ...previous,
+          [record.id]: resolved,
+        }));
+        setDeleteError(null);
+      } catch (updateError) {
+        setDeleteError(
+          updateError instanceof Error
+            ? updateError.message
+            : "Не удалось обновить голосовую активацию"
+        );
+      } finally {
+        setSavingVoiceIds(previous => {
+          const next = new Set(previous);
+          next.delete(record.id);
+          return next;
+        });
+      }
+    },
+    [mediaInfoApi, savingVoiceIds]
   );
 
   const resetFilters = useCallback(() => {
@@ -375,6 +434,23 @@ export const MediaInfoListPage: React.FC = () => {
                 : "Награда не привязана"}
             </Tag>
             {record.metaInfo.isFreezeRequired && <Tag>Freeze</Tag>}
+            <label
+              className="voice-activation-toggle"
+              data-testid={`cell-voice-activation-${record.id}`}
+            >
+              <Switch
+                size="small"
+                checked={record.metaInfo.isVoiceActivationEnabled !== false}
+                loading={savingVoiceIds.has(record.id)}
+                disabled={savingVoiceIds.has(record.id)}
+                onChange={checked =>
+                  void handleVoiceActivationToggle(record, checked)
+                }
+                aria-label={`Голосовая активация: ${record.metaInfo.displayName || record.fileInfo.fileName}`}
+                data-testid={`switch-voice-activation-${record.id}`}
+              />
+              <span>Голосовая активация</span>
+            </label>
           </div>
         ),
       },
@@ -400,7 +476,14 @@ export const MediaInfoListPage: React.FC = () => {
         ),
       },
     ],
-    [sortField, sortDirection, handleSort, handleDelete]
+    [
+      sortField,
+      sortDirection,
+      handleSort,
+      handleDelete,
+      handleVoiceActivationToggle,
+      savingVoiceIds,
+    ]
   );
 
   return (
@@ -417,6 +500,11 @@ export const MediaInfoListPage: React.FC = () => {
         </div>
 
         <div className="header-actions">
+          <Link to="/media-info/voice">
+            <Button data-testid="button-voice-settings">
+              Настройки голоса
+            </Button>
+          </Link>
           <Link to="/media-info/create">
             <Button type="primary" data-testid="button-create">
               Создать запись
@@ -427,6 +515,10 @@ export const MediaInfoListPage: React.FC = () => {
           </Button>
         </div>
       </header>
+
+      <section className="card-shell media-info-voice-status">
+        <VoiceActivationControls status={voiceActivation} />
+      </section>
 
       <section className="media-info-toolbar card-shell">
         <Flex

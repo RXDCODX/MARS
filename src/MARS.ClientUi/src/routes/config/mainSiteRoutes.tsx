@@ -61,6 +61,12 @@ const mediaInfoEditPageLoader = () =>
   }));
 const MediaInfoEditPage = lazy(mediaInfoEditPageLoader);
 
+const mediaInfoVoicePageLoader = () =>
+  import("@/pages/MediaInfoPage/MediaInfoVoicePage").then(m => ({
+    default: m.MediaInfoVoicePage,
+  }));
+const MediaInfoVoicePage = lazy(mediaInfoVoicePageLoader);
+
 const environmentVariablesPageLoader = () =>
   import("@/pages/EnvironmentVariablesPage/EnvironmentVariablesPage").then(
     m => ({ default: m.default })
@@ -88,6 +94,7 @@ registerPrefetchComponents([
   mediaInfoListPageLoader,
   mediaInfoCreatePageLoader,
   mediaInfoEditPageLoader,
+  mediaInfoVoicePageLoader,
   environmentVariablesPageLoader,
   waifuRollPageLoader,
 ]);
@@ -204,6 +211,18 @@ export const mainSiteRoutes: RouteConfig[] = [
       <Layout>
         <Suspense fallback={<PageLoader />}>
           <MediaInfoEditPage />
+        </Suspense>
+      </Layout>
+    ),
+  },
+  {
+    path: "/media-info/voice",
+    name: "Голосовая активация медиа",
+    type: "site",
+    element: (
+      <Layout>
+        <Suspense fallback={<PageLoader />}>
+          <MediaInfoVoicePage />
         </Suspense>
       </Layout>
     ),

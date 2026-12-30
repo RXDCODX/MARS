@@ -14,6 +14,7 @@ using TwitchLib.Client.Enums;
 using TwitchLib.Client.Events;
 using TwitchLib.Client.Interfaces;
 using TwitchLib.Client.Models;
+using ApiUser = TwitchLib.Api.Helix.Models.Users.GetUsers.User;
 using ChatMessage = TwitchLib.Client.Models.ChatMessage;
 
 namespace MARS.Twitch.Tests.Services;
@@ -123,6 +124,160 @@ public class TwitchUserSyncServiceTests
         await _service.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// Владелец канала синхронизируется без сообщений чата: строка создаётся с
+    /// данными API, включая цвет чата и аватар.
+    /// </summary>
+    [Fact]
+    public async Task OwnerIsCreatedFromApiData()
+    {
+        await _service.ApplyOwnerAsync(
+            TwitchConstants.ChannelId,
+            TwitchConstants.Channel,
+            "RX",
+            "https://example.org/owner.png",
+            "#FF0000",
+            TestContext.Current.CancellationToken
+        );
+
+        var owner = await UserAsync(TwitchConstants.ChannelId);
+
+        Assert.NotNull(owner);
+        Assert.Equal(TwitchConstants.Channel, owner!.UserLogin);
+        Assert.Equal("RX", owner.DisplayName);
+        Assert.Equal("#FF0000", owner.ChatColor);
+        Assert.Equal("https://example.org/owner.png", owner.ProfileImageUrl);
+    }
+
+    [Fact]
+    public async Task OwnerIsUpdatedWhenApiDataChanges()
+    {
+        await _service.ApplyOwnerAsync(
+            TwitchConstants.ChannelId,
+            TwitchConstants.Channel,
+            "Старое имя",
+            "https://example.org/old.png",
+            "#111111",
+            TestContext.Current.CancellationToken
+        );
+
+        await _service.ApplyOwnerAsync(
+            TwitchConstants.ChannelId,
+            TwitchConstants.Channel,
+            "Новое имя",
+            "https://example.org/new.png",
+            "#222222",
+            TestContext.Current.CancellationToken
+        );
+
+        var owner = await UserAsync(TwitchConstants.ChannelId);
+
+        Assert.NotNull(owner);
+        Assert.Equal("Новое имя", owner!.DisplayName);
+        Assert.Equal("#222222", owner.ChatColor);
+        Assert.Equal("https://example.org/new.png", owner.ProfileImageUrl);
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsyncCreatesOwnerFromApiData()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using (var cleanup = await _factory.CreateDbContextAsync(ct))
+        {
+            await cleanup.Database.ExecuteSqlRawAsync(
+                "TRUNCATE twitch.\"TwitchUsers\" CASCADE;",
+                ct
+            );
+        }
+        var info = OwnerInfo(displayName: "RX", color: "#FF0000");
+
+        var service = Create(_factory, info.Object);
+
+        await service.SyncOwnerAsync(ct);
+
+        var owner = await UserAsync(TwitchConstants.ChannelId);
+        Assert.NotNull(owner);
+        Assert.Equal(TwitchConstants.Channel, owner!.UserLogin);
+        Assert.Equal("RX", owner.DisplayName);
+        Assert.Equal("#FF0000", owner.ChatColor);
+        Assert.Equal("https://example.org/owner.png", owner.ProfileImageUrl);
+    }
+
+    [Fact]
+    public async Task SyncOwnerAsyncSkipsWhenApiUserMissing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var before = await UserAsync(TwitchConstants.ChannelId);
+        var info = new Mock<TwitchUserInfoService>(
+            Mock.Of<ITwitchAPI>(),
+            TwitchTokenServiceStub.WithoutToken(),
+            NullLogger<TwitchUserInfoService>.Instance
+        );
+        info.Setup(service =>
+                service.GetUserInfoAsync(TwitchConstants.ChannelId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync((ApiUser?)null);
+        info.Setup(service =>
+                service.GetUserChatColorAsync(
+                    TwitchConstants.ChannelId,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync((string?)null);
+
+        var service = Create(_factory, info.Object);
+
+        await service.SyncOwnerAsync(ct);
+
+        var after = await UserAsync(TwitchConstants.ChannelId);
+        Assert.NotNull(after);
+        Assert.Equal(before?.UserLogin, after!.UserLogin);
+        Assert.Equal(before?.DisplayName, after.DisplayName);
+        Assert.Equal(before?.ChatColor, after.ChatColor);
+        Assert.Equal(before?.ProfileImageUrl, after.ProfileImageUrl);
+    }
+
+    [Fact]
+    public async Task PeriodicSyncRefreshesOwnerEveryInterval()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var calls = 0;
+        var info = new Mock<TwitchUserInfoService>(
+            Mock.Of<ITwitchAPI>(),
+            TwitchTokenServiceStub.WithoutToken(),
+            NullLogger<TwitchUserInfoService>.Instance
+        );
+        info.Setup(service =>
+                service.GetUserInfoAsync(TwitchConstants.ChannelId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(() =>
+                ApiUser(displayName: Interlocked.Increment(ref calls) >= 2 ? "RX2" : "RX")
+            );
+        info.Setup(service =>
+                service.GetUserChatColorAsync(
+                    TwitchConstants.ChannelId,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync("#FF0000");
+        var clock = new AdvanceableTimeProvider(
+            new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)
+        );
+        var service = Create(_factory, info.Object, clock);
+
+        await service.StartAsync(ct);
+        await clock.TimerCreated.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        clock.Advance(TimeSpan.FromHours(1));
+        // Второй таймер создаётся только после того, как вторая синхронизация записала владельца.
+        await clock.SecondTimerCreated.WaitAsync(TimeSpan.FromSeconds(5), ct);
+        await service.StopAsync(ct);
+
+        Assert.True(Volatile.Read(ref calls) >= 2);
+        var owner = await UserAsync(TwitchConstants.ChannelId);
+        Assert.NotNull(owner);
+        Assert.Equal("RX2", owner!.DisplayName);
+    }
+
     [Fact]
     public void DisposeReleasesSynchronizationSemaphore()
     {
@@ -146,15 +301,56 @@ public class TwitchUserSyncServiceTests
         semaphore.Release();
     }
 
-    private static TestableTwitchUserSyncService Create(TwitchTestDbContextFactory factory) =>
+    private static TestableTwitchUserSyncService Create(
+        TwitchTestDbContextFactory factory,
+        TwitchUserInfoService? userInfoService = null,
+        TimeProvider? timeProvider = null
+    ) =>
         new(
             Mock.Of<ITwitchClient>(),
             factory,
-            UserInfo(),
+            userInfoService ?? UserInfo(),
             TwitchTokenServiceStub.WithoutToken(),
             NullLogger<TwitchUserSyncService>.Instance,
             new TestLifetime(),
-            PassingValidationService.Instance
+            PassingValidationService.Instance,
+            timeProvider
+        );
+
+    private static Mock<TwitchUserInfoService> OwnerInfo(
+        string displayName,
+        string color,
+        string profileImageUrl = "https://example.org/owner.png"
+    )
+    {
+        var info = new Mock<TwitchUserInfoService>(
+            Mock.Of<ITwitchAPI>(),
+            TwitchTokenServiceStub.WithoutToken(),
+            NullLogger<TwitchUserInfoService>.Instance
+        );
+        info.Setup(service =>
+                service.GetUserInfoAsync(TwitchConstants.ChannelId, It.IsAny<CancellationToken>())
+            )
+            .ReturnsAsync(ApiUser(displayName: displayName, profileImageUrl: profileImageUrl));
+        info.Setup(service =>
+                service.GetUserChatColorAsync(
+                    TwitchConstants.ChannelId,
+                    It.IsAny<CancellationToken>()
+                )
+            )
+            .ReturnsAsync(color);
+        return info;
+    }
+
+    private static ApiUser ApiUser(
+        string displayName = "RX",
+        string profileImageUrl = "https://example.org/owner.png"
+    ) =>
+        TwitchLibModels.Create<ApiUser>(
+            ("Id", TwitchConstants.ChannelId),
+            ("Login", TwitchConstants.Channel),
+            ("DisplayName", displayName),
+            ("ProfileImageUrl", profileImageUrl)
         );
 
     /// <summary>
@@ -237,7 +433,8 @@ public class TwitchUserSyncServiceTests
         TokenService tokenService,
         ILogger<TwitchUserSyncService> logger,
         IHostApplicationLifetime lifetime,
-        ITwitchEventValidationService validator
+        ITwitchEventValidationService validator,
+        TimeProvider? timeProvider = null
     )
         : TwitchUserSyncService(
             twitchClient,
@@ -246,10 +443,133 @@ public class TwitchUserSyncServiceTests
             tokenService,
             logger,
             lifetime,
-            validator
+            validator,
+            timeProvider
         )
     {
         public void DisposeResources(bool disposing) => Dispose(disposing);
+    }
+
+    private sealed class AdvanceableTimeProvider(DateTimeOffset start) : TimeProvider
+    {
+        private readonly object _lock = new();
+        private readonly List<ManualTimer> _timers = [];
+        private readonly TaskCompletionSource _timerCreated = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _secondTimerCreated = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private DateTimeOffset _now = start;
+        private int _timerCount;
+
+        public Task TimerCreated => _timerCreated.Task;
+
+        public Task SecondTimerCreated => _secondTimerCreated.Task;
+
+        public override DateTimeOffset GetUtcNow()
+        {
+            lock (_lock)
+            {
+                return _now;
+            }
+        }
+
+        public override ITimer CreateTimer(
+            TimerCallback callback,
+            object? state,
+            TimeSpan dueTime,
+            TimeSpan period
+        )
+        {
+            ManualTimer timer;
+            lock (_lock)
+            {
+                timer = new ManualTimer(this, callback, state, _now + dueTime);
+                _timers.Add(timer);
+                _timerCount++;
+                if (_timerCount == 1)
+                {
+                    _timerCreated.TrySetResult();
+                }
+                else if (_timerCount == 2)
+                {
+                    _secondTimerCreated.TrySetResult();
+                }
+            }
+
+            return timer;
+        }
+
+        public void Advance(TimeSpan delta)
+        {
+            List<ManualTimer> due;
+            lock (_lock)
+            {
+                _now += delta;
+                due = _timers.Where(timer => timer.IsDue(_now)).ToList();
+                foreach (var timer in due)
+                {
+                    _timers.Remove(timer);
+                }
+            }
+
+            foreach (var timer in due)
+            {
+                timer.Fire();
+            }
+        }
+
+        private void Remove(ManualTimer timer)
+        {
+            lock (_lock)
+            {
+                _timers.Remove(timer);
+            }
+        }
+
+        private sealed class ManualTimer(
+            AdvanceableTimeProvider owner,
+            TimerCallback callback,
+            object? state,
+            DateTimeOffset dueAt
+        ) : ITimer
+        {
+            private DateTimeOffset _dueAt = dueAt;
+            private bool _disposed;
+
+            public bool IsDue(DateTimeOffset now) => !_disposed && now >= _dueAt;
+
+            public void Fire()
+            {
+                if (!_disposed)
+                {
+                    callback(state);
+                }
+            }
+
+            public bool Change(TimeSpan dueTime, TimeSpan period)
+            {
+                lock (owner._lock)
+                {
+                    _dueAt = owner._now + dueTime;
+                }
+
+                return true;
+            }
+
+            public void Dispose()
+            {
+                _disposed = true;
+                owner.Remove(this);
+            }
+
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     private async Task<TwitchUserEntity?> UserAsync(string twitchId)

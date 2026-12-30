@@ -1,3 +1,4 @@
+using MARS.Shared.Constants.Twitch;
 using MARS.Twitch.Domain.Entities;
 using MARS.Twitch.Infrastructure.Data;
 using MARS.Twitch.Infrastructure.Extensions;
@@ -19,14 +20,17 @@ public class TwitchUserSyncService(
     TokenService tokenService,
     ILogger<TwitchUserSyncService> logger,
     IHostApplicationLifetime lifetime,
-    ITwitchEventValidationService validator
+    ITwitchEventValidationService validator,
+    TimeProvider? timeProvider = null
 ) : BackgroundService
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private readonly SemaphoreSlim _semaphore = new(1, 1);
     private readonly Dictionary<string, DateTime> _lastUpdateTime = new();
     private readonly TimeSpan _updateCooldown = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan OwnerSyncInterval = TimeSpan.FromHours(1);
 
-    protected override Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         lifetime.ApplicationStarted.Register(() =>
         {
@@ -34,7 +38,175 @@ public class TwitchUserSyncService(
             logger.LogInformation("TwitchUserSyncService started");
         });
 
-        return Task.CompletedTask;
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            try
+            {
+                await SyncOwnerAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Не удалось синхронизировать владельца канала Twitch из API");
+            }
+
+            try
+            {
+                await Task.Delay(OwnerSyncInterval, _timeProvider, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Синхронизирует строку владельца/ведущего канала с Twitch API: без чата
+    /// владельца в базе может не быть или его цвет и имя устаревают.
+    /// </summary>
+    internal async Task SyncOwnerAsync(CancellationToken cancellationToken)
+    {
+        var userInfoTask = userInfoService.GetUserInfoAsync(
+            TwitchConstants.ChannelId,
+            cancellationToken
+        );
+        var chatColorTask = userInfoService.GetUserChatColorAsync(
+            TwitchConstants.ChannelId,
+            cancellationToken
+        );
+
+        await Task.WhenAll(userInfoTask, chatColorTask);
+
+        var apiUser = await userInfoTask;
+        if (apiUser is null)
+        {
+            logger.LogWarning(
+                "Не удалось получить данные владельца канала Twitch {Login} из API",
+                TwitchConstants.Channel
+            );
+            return;
+        }
+
+        var twitchId = string.IsNullOrWhiteSpace(apiUser.Id)
+            ? TwitchConstants.ChannelId
+            : apiUser.Id;
+        var login = string.IsNullOrWhiteSpace(apiUser.Login)
+            ? TwitchConstants.Channel
+            : apiUser.Login.Trim().ToLowerInvariant();
+        var displayName = string.IsNullOrWhiteSpace(apiUser.DisplayName)
+            ? login
+            : apiUser.DisplayName;
+
+        await ApplyOwnerAsync(
+            twitchId,
+            login,
+            displayName,
+            apiUser.ProfileImageUrl,
+            await chatColorTask,
+            cancellationToken
+        );
+    }
+
+    internal async Task ApplyOwnerAsync(
+        string twitchId,
+        string login,
+        string displayName,
+        string? profileImageUrl,
+        string? chatColor,
+        CancellationToken cancellationToken
+    )
+    {
+        await _semaphore.WaitAsync(cancellationToken);
+        try
+        {
+            await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+            var normalizedLogin = login.Trim().ToLowerInvariant();
+
+            var existingUser = await db.TwitchUsers.FirstOrDefaultAsync(
+                user => user.TwitchId == twitchId,
+                cancellationToken
+            );
+            if (existingUser is null)
+            {
+                existingUser = await db.TwitchUsers.FirstOrDefaultAsync(
+                    user => user.UserLogin.ToLower() == normalizedLogin,
+                    cancellationToken
+                );
+            }
+
+            if (existingUser is null)
+            {
+                var now = DateTime.UtcNow;
+                db.TwitchUsers.Add(
+                    new TwitchUserEntity
+                    {
+                        TwitchId = twitchId,
+                        UserLogin = normalizedLogin,
+                        DisplayName = displayName,
+                        ProfileImageUrl = profileImageUrl,
+                        ChatColor = chatColor,
+                        LastUpdated = now,
+                        CreatedAt = now,
+                    }
+                );
+                await db.SaveChangesAsync(cancellationToken);
+                logger.LogInformation(
+                    "Создан владелец канала Twitch {Login} ({TwitchId})",
+                    normalizedLogin,
+                    twitchId
+                );
+                return;
+            }
+
+            var needsUpdate = false;
+
+            if (existingUser.UserLogin != normalizedLogin)
+            {
+                existingUser.UserLogin = normalizedLogin;
+                needsUpdate = true;
+            }
+
+            if (existingUser.DisplayName != displayName)
+            {
+                existingUser.DisplayName = displayName;
+                needsUpdate = true;
+            }
+
+            if (
+                !string.IsNullOrWhiteSpace(profileImageUrl)
+                && existingUser.ProfileImageUrl != profileImageUrl
+            )
+            {
+                existingUser.ProfileImageUrl = profileImageUrl;
+                needsUpdate = true;
+            }
+
+            if (!string.IsNullOrWhiteSpace(chatColor) && existingUser.ChatColor != chatColor)
+            {
+                existingUser.ChatColor = chatColor;
+                needsUpdate = true;
+            }
+
+            if (needsUpdate)
+            {
+                existingUser.LastUpdated = DateTime.UtcNow;
+                db.TwitchUsers.Update(existingUser);
+                await db.SaveChangesAsync(cancellationToken);
+                logger.LogInformation(
+                    "Обновлён владелец канала Twitch {Login} ({TwitchId})",
+                    normalizedLogin,
+                    twitchId
+                );
+            }
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
     }
 
     public override Task StopAsync(CancellationToken cancellationToken)
