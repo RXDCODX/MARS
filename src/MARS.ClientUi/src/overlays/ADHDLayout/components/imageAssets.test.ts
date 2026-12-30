@@ -28,6 +28,7 @@ describe("imageAssets getAssetPath", () => {
     expect(getDataPath("owl")).toBe(dataAssets.owl);
     expect(getImagePath("email")).toBe(imageAssets.email);
     expect(getVideoPath("fitness")).toBe(videoAssets.fitness);
+    expect(getVideoPath("explosion")).toBe(videoAssets.explosion);
     expect(getImagePath("nope" as never)).toContain("nope");
     expect(getVideoPath("nope" as never)).toContain("nope");
     expect(getDataPath("nope" as never)).toContain("nope");
