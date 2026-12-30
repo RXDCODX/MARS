@@ -123,6 +123,60 @@ public class TwitchUserSyncServiceTests
         await _service.StopAsync(TestContext.Current.CancellationToken);
     }
 
+    /// <summary>
+    /// Владелец канала синхронизируется без сообщений чата: строка создаётся с
+    /// данными API, включая цвет чата и аватар.
+    /// </summary>
+    [Fact]
+    public async Task OwnerIsCreatedFromApiData()
+    {
+        await _service.ApplyOwnerAsync(
+            TwitchConstants.ChannelId,
+            TwitchConstants.Channel,
+            "RX",
+            "https://example.org/owner.png",
+            "#FF0000",
+            TestContext.Current.CancellationToken
+        );
+
+        var owner = await UserAsync(TwitchConstants.ChannelId);
+
+        Assert.NotNull(owner);
+        Assert.Equal(TwitchConstants.Channel, owner!.UserLogin);
+        Assert.Equal("RX", owner.DisplayName);
+        Assert.Equal("#FF0000", owner.ChatColor);
+        Assert.Equal("https://example.org/owner.png", owner.ProfileImageUrl);
+    }
+
+    [Fact]
+    public async Task OwnerIsUpdatedWhenApiDataChanges()
+    {
+        await _service.ApplyOwnerAsync(
+            TwitchConstants.ChannelId,
+            TwitchConstants.Channel,
+            "Старое имя",
+            "https://example.org/old.png",
+            "#111111",
+            TestContext.Current.CancellationToken
+        );
+
+        await _service.ApplyOwnerAsync(
+            TwitchConstants.ChannelId,
+            TwitchConstants.Channel,
+            "Новое имя",
+            "https://example.org/new.png",
+            "#222222",
+            TestContext.Current.CancellationToken
+        );
+
+        var owner = await UserAsync(TwitchConstants.ChannelId);
+
+        Assert.NotNull(owner);
+        Assert.Equal("Новое имя", owner!.DisplayName);
+        Assert.Equal("#222222", owner.ChatColor);
+        Assert.Equal("https://example.org/new.png", owner.ProfileImageUrl);
+    }
+
     [Fact]
     public void DisposeReleasesSynchronizationSemaphore()
     {

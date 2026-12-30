@@ -203,6 +203,7 @@ internal sealed class MediaStorageApi(GrpcClientFactory clientFactory) : IMediaS
                 Priority = (MediaModel.MediaAlertPriority)proto.MetaInfo.Priority,
                 Volume = proto.MetaInfo.Volume,
                 IsEnabled = proto.MetaInfo.IsEnabled,
+                IsVoiceActivationEnabled = proto.MetaInfo.IsVoiceActivationEnabled,
             },
             StylesInfo = new MediaModel.MediaStylesInfo
             {

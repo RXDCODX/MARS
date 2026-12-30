@@ -322,6 +322,7 @@ public sealed class MediaStorageGrpcService(
                 Priority = (int)source.MetaInfo.Priority,
                 Volume = source.MetaInfo.Volume,
                 IsEnabled = source.MetaInfo.IsEnabled,
+                IsVoiceActivationEnabled = source.MetaInfo.IsVoiceActivationEnabled,
             },
             StylesInfo = new ProtoMedia.MediaStylesInfo
             {
