@@ -144,6 +144,29 @@ describe("MediaInfoThumbnail", () => {
     expect(icon.querySelector(".anticon-file-image")).not.toBeNull();
   });
 
+  it("повторяет загрузку изображения после смены пути к файлу", () => {
+    const item = makeItem({
+      type: MediaType.Image,
+      filePath: "/media/broken.png",
+    });
+    const { rerender } = render(<MediaInfoThumbnail item={item} />);
+
+    fireEvent.error(screen.getByTestId(`media-thumbnail-image-${item.id}`));
+    expect(screen.queryByTestId(`media-thumbnail-image-${item.id}`)).toBeNull();
+    expect(screen.getByTestId(`media-thumbnail-icon-${item.id}`)).toBeTruthy();
+
+    rerender(
+      <MediaInfoThumbnail
+        item={{
+          ...item,
+          fileInfo: { ...item.fileInfo, filePath: "/media/fixed.png" },
+        }}
+      />
+    );
+
+    expect(screen.getByTestId(`media-thumbnail-image-${item.id}`)).toBeTruthy();
+  });
+
   it("при ошибке загрузки видео показывает иконку видео", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
     const item = makeItem({ type: MediaType.Video });

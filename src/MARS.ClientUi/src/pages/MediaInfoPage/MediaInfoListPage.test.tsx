@@ -442,6 +442,29 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
     }
   );
 
+  it("сортировка по «Название» учитывает имя файла при пустом displayName", async () => {
+    mediaData.items = [
+      makeItem("m-fallback", {
+        displayName: "",
+        fileName: "zzz.png",
+        filePath: "/media/zzz.png",
+      }),
+      makeItem("m-named", {
+        displayName: "Alpha",
+        fileName: "other.png",
+        filePath: "/media/other.png",
+      }),
+    ];
+    renderPage();
+    await screen.findByText("Alpha");
+
+    expect(
+      screen
+        .getAllByTestId(/^cell-title-/)
+        .map(element => element.getAttribute("data-testid"))
+    ).toEqual(["cell-title-m-named", "cell-title-m-fallback"]);
+  });
+
   it("статусы: приоритеты Low/Normal/High, локальность, награда, freeze, длительность", async () => {
     mediaData.items = [
       makeItem("m-high", {
@@ -1053,6 +1076,27 @@ describe("MediaInfoListPage (запуск алерта)", () => {
     renderPage();
     await screen.findAllByText("Тестовое медиа");
 
+    fireEvent.click(screen.getByTestId("button-launch-media-1"));
+
+    expect(await screen.findByText("Ошибка: Сервис недоступен")).toBeTruthy();
+    expect(screen.queryByText("Алерт отправлен в /pyroalerts")).toBeNull();
+  });
+
+  it("ошибка после успешной отправки убирает прежний success alert", async () => {
+    renderPage();
+    await screen.findAllByText("Тестовое медиа");
+
+    fireEvent.click(screen.getByTestId("button-launch-media-1"));
+    expect(
+      await screen.findByText("Алерт отправлен в /pyroalerts")
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByTestId("button-launch-media-1")).not.toBeDisabled()
+    );
+
+    mediaAlertsApi.alertsMediaAlertsCreate.mockRejectedValueOnce(
+      new Error("Сервис недоступен")
+    );
     fireEvent.click(screen.getByTestId("button-launch-media-1"));
 
     expect(await screen.findByText("Ошибка: Сервис недоступен")).toBeTruthy();

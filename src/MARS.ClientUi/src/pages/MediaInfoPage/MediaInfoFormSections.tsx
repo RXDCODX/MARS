@@ -4,6 +4,7 @@ import { ApiMediaInfo, MediaAlertPriority } from "@/shared/api";
 import {
   mediaInfoFileTypes,
   mediaInfoPriorities,
+  resolveMediaDisplayName,
 } from "./mediaInfoPageHelpers";
 
 type Properties = {
@@ -276,7 +277,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
                 return (
                   <img
                     src={fp}
-                    alt={formData.metaInfo.displayName}
+                    alt={resolveMediaDisplayName(formData)}
                     style={{ maxWidth: "100%", borderRadius: 8 }}
                   />
                 );
