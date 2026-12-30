@@ -1448,7 +1448,11 @@ export interface MergeWaifuEvent {
 }
 
 export interface MikuMikuBeamEvent {
-  usersJson?: number[][];
+  /** @format uuid */
+  correlationId?: string;
+  /** @format int32 */
+  ackTimeoutMs?: number;
+  users: TwitchUserDto[];
 }
 
 export interface MikuMondayEvent {

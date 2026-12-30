@@ -404,15 +404,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
       },
     },
     {
-      "usersJson": [
+      "users": [
         {
-          "color": "#FF6B6B",
+          "chatColor": "#FF6B6B",
           "displayName": "Pyro",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "80000",
         },
         {
-          "color": "#FF6B6B",
+          "chatColor": "#FF6B6B",
           "displayName": "Pyro",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "80000",
@@ -972,15 +972,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
       },
     },
     {
-      "usersJson": [
+      "users": [
         {
-          "color": "#4ECDC4",
+          "chatColor": "#4ECDC4",
           "displayName": "MikuFan",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "250000",
         },
         {
-          "color": "#4ECDC4",
+          "chatColor": "#4ECDC4",
           "displayName": "MikuFan",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "250000",
@@ -1540,15 +1540,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
       },
     },
     {
-      "usersJson": [
+      "users": [
         {
-          "color": "#FFD93D",
+          "chatColor": "#FFD93D",
           "displayName": "WaifuLover",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "420000",
         },
         {
-          "color": "#FFD93D",
+          "chatColor": "#FFD93D",
           "displayName": "WaifuLover",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "420000",
@@ -2108,15 +2108,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
       },
     },
     {
-      "usersJson": [
+      "users": [
         {
-          "color": "#6C5CE7",
+          "chatColor": "#6C5CE7",
           "displayName": "Streamer",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "580000",
         },
         {
-          "color": "#6C5CE7",
+          "chatColor": "#6C5CE7",
           "displayName": "Streamer",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "580000",
@@ -2676,15 +2676,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
       },
     },
     {
-      "usersJson": [
+      "users": [
         {
-          "color": "#00B894",
+          "chatColor": "#00B894",
           "displayName": "ChatUser",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "750000",
         },
         {
-          "color": "#00B894",
+          "chatColor": "#00B894",
           "displayName": "ChatUser",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "750000",
@@ -3244,15 +3244,15 @@ exports[`OverlayTestPanel templates > снимок payload на всём диа�
       },
     },
     {
-      "usersJson": [
+      "users": [
         {
-          "color": "#0984E3",
+          "chatColor": "#0984E3",
           "displayName": "TestUser",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "920000",
         },
         {
-          "color": "#0984E3",
+          "chatColor": "#0984E3",
           "displayName": "TestUser",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "920000",
@@ -3960,15 +3960,15 @@ exports[`OverlayTestPanel templates > снимок метаданных и paylo
       "/mikumikubeam",
     ],
     "payload": {
-      "usersJson": [
+      "users": [
         {
-          "color": "#FF6B6B",
+          "chatColor": "#FF6B6B",
           "displayName": "Pyro",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "100000",
         },
         {
-          "color": "#FF6B6B",
+          "chatColor": "#FF6B6B",
           "displayName": "Pyro",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "100000",
@@ -4765,15 +4765,15 @@ exports[`OverlayTestPanel templates > снимок свежего импорта
       "/mikumikubeam",
     ],
     "payload": {
-      "usersJson": [
+      "users": [
         {
-          "color": "#FF6B6B",
+          "chatColor": "#FF6B6B",
           "displayName": "Pyro",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "100000",
         },
         {
-          "color": "#FF6B6B",
+          "chatColor": "#FF6B6B",
           "displayName": "Pyro",
           "profileImageUrl": "https://static-cdn.jtvnw.net/user-default-pictures-uv/cdd517fe-def4-11e9-948e-784f43822e80-profile_image-70x70.png",
           "twitchId": "100000",
