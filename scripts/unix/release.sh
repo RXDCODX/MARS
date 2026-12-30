@@ -288,17 +288,17 @@ while IFS=$'\t' read -r service project dockerfile; do
         continue
     fi
 
-    action="$(decision_field action)"
-    hash="$(decision_field hash)"
-    reason="$(decision_field reason)"
+    decision_action="$(decision_field action)"
+    decision_hash="$(decision_field hash)"
+    decision_reason="$(decision_field reason)"
 
-    if [ "$action" = "reuse" ]; then
-        source_tag="$(decision_field source_tag)"
-        ok "$service — переиспользован из $source_tag"
+    if [ "$decision_action" = "reuse" ]; then
+        decision_source_tag="$(decision_field source_tag)"
+        ok "$service — переиспользован из $decision_source_tag"
         continue
     fi
 
-    info "$service: сборка ($reason)"
+    info "$service: сборка ($decision_reason)"
 
     arguments=(build --file "src/$project/$dockerfile" --target final
         --tag "$name:$tag" --tag "$name:sha-$short_sha")
@@ -311,8 +311,8 @@ while IFS=$'\t' read -r service project dockerfile; do
         arguments+=(--push)
     fi
 
-    if [ -n "$hash" ]; then
-        arguments+=(--build-arg "MARS_BUILD_INPUTS_HASH=$hash")
+    if [ -n "$decision_hash" ]; then
+        arguments+=(--build-arg "MARS_BUILD_INPUTS_HASH=$decision_hash")
     fi
 
     arguments+=(".")
