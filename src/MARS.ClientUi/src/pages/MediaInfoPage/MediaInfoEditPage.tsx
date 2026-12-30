@@ -6,13 +6,16 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { StateBlock } from "@/components/ui";
 import { ApiMediaInfo, MediaInfoApi } from "@/shared/api";
+import { MediaAlertsApi } from "@/shared/api/manual/mediaAlerts";
 import { useAsyncResource } from "@/shared/hooks";
+import { messageOf } from "@/shared/types/OperationResult";
 
 import { MediaInfoPreviewCard } from "./components";
 import { MediaInfoFormSections } from "./MediaInfoFormSections";
 import {
   applySelectedFileToMediaInfo,
   readCreateResult,
+  resolveMediaDisplayName,
   updateMediaInfoValue,
 } from "./mediaInfoPageHelpers";
 
@@ -23,10 +26,12 @@ export const MediaInfoEditPage: React.FC = () => {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [launchingAlert, setLaunchingAlert] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
+  const mediaAlertsApi = useMemo(() => new MediaAlertsApi(), []);
 
   const {
     data: loadedAlert,
@@ -187,6 +192,38 @@ export const MediaInfoEditPage: React.FC = () => {
     [alert, id, mediaInfoApi, selectedFile]
   );
 
+  const handleLaunchAlert = useCallback(async () => {
+    if (!alert || launchingAlert) {
+      return;
+    }
+
+    if (selectedFile) {
+      setSuccess(null);
+      setError(
+        "Сначала сохраните изменения: новый файл ещё не загружен на сервер"
+      );
+      return;
+    }
+
+    if (!(alert.fileInfo.filePath?.trim() ?? "")) {
+      setSuccess(null);
+      setError("У медиа не указан путь к файлу");
+      return;
+    }
+
+    setLaunchingAlert(true);
+    try {
+      await mediaAlertsApi.sendMediaAlert(alert);
+      setError(null);
+      setSuccess("Алерт отправлен в /pyroalerts");
+    } catch (sendError) {
+      setSuccess(null);
+      setError(messageOf(sendError, "Не удалось отправить алерт"));
+    } finally {
+      setLaunchingAlert(false);
+    }
+  }, [alert, launchingAlert, mediaAlertsApi, selectedFile]);
+
   const helpText =
     "Если выбран новый файл, он хранится в памяти клиента до сохранения. Укажи целевой путь внутри Alerts/uploaded_mems/ перед нажатием Сохранить.";
 
@@ -196,7 +233,7 @@ export const MediaInfoEditPage: React.FC = () => {
     }
 
     const confirmDelete = globalThis.confirm(
-      `Удалить медиа «${alert.metaInfo.displayName || alert.fileInfo.fileName}»?`
+      `Удалить медиа «${resolveMediaDisplayName(alert)}»?`
     );
 
     if (!confirmDelete) {
@@ -277,6 +314,14 @@ export const MediaInfoEditPage: React.FC = () => {
         <div className="header-actions">
           <Button onClick={handleCancel} data-testid="button-back">
             Назад
+          </Button>
+          <Button
+            onClick={() => void handleLaunchAlert()}
+            loading={launchingAlert}
+            disabled={launchingAlert}
+            data-testid="button-launch-alert"
+          >
+            Запустить алерт
           </Button>
           <Button
             danger

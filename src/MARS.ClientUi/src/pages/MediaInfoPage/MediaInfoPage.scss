@@ -62,8 +62,32 @@
   overflow: hidden;
 }
 
-.table-scroll {
-  overflow: auto;
+.thumbnail-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.media-thumbnail {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 54px;
+  overflow: hidden;
+  border: 1px solid var(--media-line);
+  border-radius: 6px;
+  background: var(--site-bg-tertiary);
+  color: var(--media-muted);
+  font-size: 1.5rem;
+
+  img,
+  video {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
 }
 
 .sort-button {

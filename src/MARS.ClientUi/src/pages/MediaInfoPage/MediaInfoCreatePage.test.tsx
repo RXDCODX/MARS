@@ -55,6 +55,24 @@ describe("MediaInfoCreatePage", () => {
     expect(screen.getByText("Без названия")).toBeTruthy();
     expect(screen.getByText("Путь к файлу не указан")).toBeTruthy();
     expect(screen.getByTestId("media-info-form-sections")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Запустить алерт" })
+    ).toBeNull();
+  });
+
+  it("заголовок предпросмотра берёт имя файла из пути, если displayName пустой", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(
+      screen.getByTestId("input-file-path"),
+      String.raw`Alerts\dante\dante.webm`
+    );
+    await user.clear(screen.getByTestId("input-display-name"));
+
+    expect(
+      await screen.findByRole("heading", { name: "dante.webm", level: 2 })
+    ).toBeTruthy();
   });
 
   it("обновляет предпросмотр при вводе имени и пути", async () => {

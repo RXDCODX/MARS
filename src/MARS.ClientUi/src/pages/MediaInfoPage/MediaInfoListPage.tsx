@@ -3,19 +3,24 @@ import "./MediaInfoPage.scss";
 import { Alert, Button, Flex, Input, Select, Switch, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useCallback, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 import { StateBlock } from "@/components/ui";
 import DataTable from "@/components/ui/DataTable/DataTable";
 import { ApiMediaInfo, MediaInfoApi } from "@/shared/api";
+import { MediaAlertsApi } from "@/shared/api/manual/mediaAlerts";
 import { useAsyncResource } from "@/shared/hooks";
+import { messageOf } from "@/shared/types/OperationResult";
 
+import { MediaInfoThumbnail } from "./components";
 import { VoiceActivationControls } from "./components/VoiceActivationControls";
 import {
   formatMediaDuration,
   formatMediaRewardId,
+  getMediaFileBaseName,
   mediaInfoFileTypes,
   mediaInfoPriorities,
+  resolveMediaDisplayName,
 } from "./mediaInfoPageHelpers";
 import { useVoiceActivationPause } from "./useVoiceActivationPause";
 
@@ -64,14 +69,18 @@ export const MediaInfoListPage: React.FC = () => {
     Record<string, ApiMediaInfo>
   >({});
   const [savingVoiceIds, setSavingVoiceIds] = useState<Set<string>>(new Set());
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [launchingIds, setLaunchingIds] = useState<Set<string>>(new Set());
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [alertSuccess, setAlertSuccess] = useState<string | null>(null);
   const [filters, setFilters] = useState<MediaInfoFilters>(defaultFilters);
   const [sortField, setSortField] = useState<MediaInfoSortField>(
     "metaInfo.displayName"
   );
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
 
+  const navigate = useNavigate();
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
+  const mediaAlertsApi = useMemo(() => new MediaAlertsApi(), []);
   const voiceActivation = useVoiceActivationPause();
 
   const {
@@ -90,7 +99,7 @@ export const MediaInfoListPage: React.FC = () => {
     throw new Error(payload.message ?? "Не удалось загрузить список медиа");
   }, [mediaInfoApi]);
 
-  const error = deleteError ?? loadError?.message ?? null;
+  const error = actionError ?? loadError?.message ?? null;
 
   const items = useMemo(
     () =>
@@ -183,7 +192,7 @@ export const MediaInfoListPage: React.FC = () => {
   const handleDelete = useCallback(
     async (item: ApiMediaInfo) => {
       const confirmDelete = globalThis.confirm(
-        `Удалить медиа «${item.metaInfo.displayName || item.fileInfo.fileName}»?`
+        `Удалить медиа «${resolveMediaDisplayName(item)}»?`
       );
 
       if (!confirmDelete) {
@@ -193,9 +202,9 @@ export const MediaInfoListPage: React.FC = () => {
       try {
         await mediaInfoApi.mediaInfoApiDelete(item.id);
         setDeletedIds(previous => new Set(previous).add(item.id));
-        setDeleteError(null);
+        setActionError(null);
       } catch (deleteError) {
-        setDeleteError(
+        setActionError(
           deleteError instanceof Error
             ? deleteError.message
             : "Не удалось удалить запись"
@@ -240,9 +249,9 @@ export const MediaInfoListPage: React.FC = () => {
           ...previous,
           [record.id]: resolved,
         }));
-        setDeleteError(null);
+        setActionError(null);
       } catch (updateError) {
-        setDeleteError(
+        setActionError(
           updateError instanceof Error
             ? updateError.message
             : "Не удалось обновить голосовую активацию"
@@ -258,12 +267,67 @@ export const MediaInfoListPage: React.FC = () => {
     [mediaInfoApi, savingVoiceIds]
   );
 
+  const handleLaunchAlert = useCallback(
+    async (record: ApiMediaInfo) => {
+      if (launchingIds.has(record.id)) {
+        return;
+      }
+
+      if (!(record.fileInfo.filePath?.trim() ?? "")) {
+        setAlertSuccess(null);
+        setActionError("У медиа не указан путь к файлу");
+        return;
+      }
+
+      setLaunchingIds(previous => new Set(previous).add(record.id));
+      setAlertSuccess(null);
+      try {
+        await mediaAlertsApi.sendMediaAlert(record);
+        setActionError(null);
+        setAlertSuccess("Алерт отправлен в /pyroalerts");
+      } catch (sendError) {
+        setActionError(messageOf(sendError, "Не удалось отправить алерт"));
+      } finally {
+        setLaunchingIds(previous => {
+          const next = new Set(previous);
+          next.delete(record.id);
+          return next;
+        });
+      }
+    },
+    [launchingIds, mediaAlertsApi]
+  );
+
+  const handleRowDoubleClick = useCallback(
+    (record: ApiMediaInfo, event: React.MouseEvent<HTMLElement>) => {
+      if (isInteractiveTarget(event.target)) {
+        return;
+      }
+
+      navigate(`/media-info/edit/${record.id}`);
+    },
+    [navigate]
+  );
+
   const resetFilters = useCallback(() => {
     setFilters(defaultFilters);
   }, []);
 
   const tableColumns: ColumnsType<ApiMediaInfo> = useMemo(
     () => [
+      {
+        title: <span data-testid="column-thumbnail">Превью</span>,
+        key: "thumbnail",
+        width: 118,
+        render: (_: unknown, record: ApiMediaInfo) => (
+          <div
+            className="thumbnail-cell"
+            data-testid={`cell-thumbnail-${record.id}`}
+          >
+            <MediaInfoThumbnail item={record} />
+          </div>
+        ),
+      },
       {
         title: (
           <button
@@ -283,17 +347,27 @@ export const MediaInfoListPage: React.FC = () => {
         ),
         dataIndex: ["metaInfo", "displayName"],
         key: "displayName",
-        render: (_: unknown, record: ApiMediaInfo) => (
-          <div className="title-cell" data-testid={`cell-title-${record.id}`}>
-            <strong>{record.metaInfo.displayName || "Без названия"}</strong>
-            <span>{record.fileInfo.fileName || "Без файла"}</span>
-            {record.textInfo.triggerWord ? (
-              <span className="muted-line">
-                Триггер: {record.textInfo.triggerWord}
-              </span>
-            ) : null}
-          </div>
-        ),
+        render: (_: unknown, record: ApiMediaInfo) => {
+          const displayName = record.metaInfo.displayName?.trim() ?? "";
+          const title = resolveMediaDisplayName(record);
+          const subtitle = displayName
+            ? getMediaFileBaseName(record) || "Без файла"
+            : title === "Без названия"
+              ? "Без файла"
+              : "";
+
+          return (
+            <div className="title-cell" data-testid={`cell-title-${record.id}`}>
+              <strong>{title}</strong>
+              {subtitle ? <span>{subtitle}</span> : null}
+              {record.textInfo.triggerWord ? (
+                <span className="muted-line">
+                  Триггер: {record.textInfo.triggerWord}
+                </span>
+              ) : null}
+            </div>
+          );
+        },
       },
       {
         title: (
@@ -446,7 +520,7 @@ export const MediaInfoListPage: React.FC = () => {
                 onChange={checked =>
                   void handleVoiceActivationToggle(record, checked)
                 }
-                aria-label={`Голосовая активация: ${record.metaInfo.displayName || record.fileInfo.fileName}`}
+                aria-label={`Голосовая активация: ${resolveMediaDisplayName(record)}`}
                 data-testid={`switch-voice-activation-${record.id}`}
               />
               <span>Голосовая активация</span>
@@ -465,6 +539,15 @@ export const MediaInfoListPage: React.FC = () => {
               </Button>
             </Link>
             <Button
+              size="small"
+              loading={launchingIds.has(record.id)}
+              disabled={launchingIds.has(record.id)}
+              onClick={() => void handleLaunchAlert(record)}
+              data-testid={`button-launch-${record.id}`}
+            >
+              Запустить
+            </Button>
+            <Button
               danger
               size="small"
               onClick={() => handleDelete(record)}
@@ -481,7 +564,9 @@ export const MediaInfoListPage: React.FC = () => {
       sortDirection,
       handleSort,
       handleDelete,
+      handleLaunchAlert,
       handleVoiceActivationToggle,
+      launchingIds,
       savingVoiceIds,
     ]
   );
@@ -649,9 +734,20 @@ export const MediaInfoListPage: React.FC = () => {
           type="error"
           message={`Ошибка: ${error}`}
           closable
-          onClose={() => setDeleteError(null)}
+          onClose={() => setActionError(null)}
           style={{ marginBottom: 16 }}
           data-testid="error-alert"
+        />
+      )}
+
+      {alertSuccess && (
+        <Alert
+          type="success"
+          message={alertSuccess}
+          closable
+          onClose={() => setAlertSuccess(null)}
+          style={{ marginBottom: 16 }}
+          data-testid="success-alert"
         />
       )}
 
@@ -681,21 +777,47 @@ export const MediaInfoListPage: React.FC = () => {
             </div>
           </StateBlock.Empty>
         ) : (
-          <div className="table-scroll">
-            <DataTable<ApiMediaInfo>
-              columns={tableColumns}
-              dataSource={sortedItems}
-              rowKey="id"
-              pagination={false}
-              size="middle"
-              data-testid="media-info-table"
-            />
-          </div>
+          <DataTable<ApiMediaInfo>
+            columns={tableColumns}
+            dataSource={sortedItems}
+            rowKey="id"
+            pagination={false}
+            size="middle"
+            onRow={record => ({
+              onDoubleClick: event => handleRowDoubleClick(record, event),
+            })}
+            data-testid="media-info-table"
+          />
         )}
       </section>
     </div>
   );
 };
+
+const interactiveRowTargetSelector = [
+  "a",
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "label",
+  "option",
+  "[role='button']",
+  "[role='link']",
+  "[role='checkbox']",
+  "[role='combobox']",
+  "[role='switch']",
+  "[contenteditable='true']",
+  ".ant-switch",
+  ".ant-select",
+].join(", ");
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    target.closest(interactiveRowTargetSelector) !== null
+  );
+}
 
 function getSortValue(
   item: ApiMediaInfo,

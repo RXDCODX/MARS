@@ -6,6 +6,7 @@ import { ApiMediaInfo, MediaType } from "@/shared/api";
 import {
   formatMediaDuration,
   formatMediaRewardId,
+  resolveMediaDisplayName,
 } from "../mediaInfoPageHelpers";
 
 export interface MediaInfoPreviewCardProps {
@@ -36,7 +37,7 @@ export const MediaInfoPreviewCard: React.FC<MediaInfoPreviewCardProps> = ({
     >
       <div className="preview-card-header">
         <div>
-          <h2>{item.metaInfo.displayName || "Без названия"}</h2>
+          <h2>{resolveMediaDisplayName(item)}</h2>
           <p className="preview-subtitle">
             {item.fileInfo.filePath || "Путь к файлу не указан"}
           </p>
@@ -56,7 +57,7 @@ export const MediaInfoPreviewCard: React.FC<MediaInfoPreviewCardProps> = ({
           <img
             className="preview-media"
             src={fileUrl}
-            alt={item.metaInfo.displayName}
+            alt={resolveMediaDisplayName(item)}
           />
         )}
 

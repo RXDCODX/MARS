@@ -12,6 +12,7 @@ import {
   applySelectedFileToMediaInfo,
   createDefaultMediaInfo,
   readCreateResult,
+  resolveMediaDisplayName,
   updateMediaInfoValue,
 } from "./mediaInfoPageHelpers";
 
@@ -147,7 +148,7 @@ export const MediaInfoCreatePage: React.FC = () => {
         <section className="preview-card card-shell">
           <div className="preview-card-header">
             <div>
-              <h2>{formData.metaInfo.displayName || "Без названия"}</h2>
+              <h2>{resolveMediaDisplayName(formData)}</h2>
               <p className="preview-subtitle">
                 {formData.fileInfo.filePath || "Путь к файлу не указан"}
               </p>
@@ -175,7 +176,7 @@ export const MediaInfoCreatePage: React.FC = () => {
                   <img
                     className="preview-media"
                     src={filePath}
-                    alt={formData.metaInfo.displayName}
+                    alt={resolveMediaDisplayName(formData)}
                   />
                 ) : (
                   <div className="preview-empty">
