@@ -4,7 +4,7 @@
 
 | Документ | Назначение |
 |---|---|
-| [Сборка Docker-образов](docker-build.md) | Общие слои restore/shared, BuildKit cache mounts, пересборка сервиса, dev/prod compose и CI-кэш |
+| [Сборка Docker-образов](docker-build.md) | Общие слои restore/shared, BuildKit cache mounts, пересборка сервиса, переиспользование неизменённых образов релиза, dev/prod compose и CI-кэш |
 | [Ускорение e2e и PR-критического пути CI](e2e-ci-optimization.md) | Измерения, архитектура, ограничения и эксплуатация e2e-прогона |
 | [Интеграционные тесты сервисов](integration-tests.md) | Матрица host-сервисов, Testcontainers, `.env`-блокеры и живые проверки |
 | [Mutation testing (Stryker.NET и StrykerJS)](mutation-testing.md) | Настройка, запуск и анализ mutation-тестов backend и frontend |

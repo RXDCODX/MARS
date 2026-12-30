@@ -456,6 +456,66 @@ def _compose_arguments(argv: list[str]) -> list[str]:
     return argv[index + 1 :]
 
 
+def iter_build_services(data: dict, root: str):
+    """Обходит build-сервисы compose config в отсортированном порядке."""
+    root = os.path.abspath(root)
+    project = data.get("name") or "default"
+    services = data.get("services") or {}
+
+    for service, definition in sorted(services.items()):
+        if not isinstance(definition, dict) or "build" not in definition:
+            continue
+
+        build = definition.get("build")
+        if not isinstance(build, dict):
+            build = {}
+
+        context = build.get("context") or "."
+        context_abs = context if os.path.isabs(context) else os.path.join(root, context)
+        dockerfile = build.get("dockerfile") or "Dockerfile"
+        dockerfile_abs = (
+            dockerfile
+            if os.path.isabs(dockerfile)
+            else os.path.join(context_abs, dockerfile)
+        )
+        image = definition.get("image") or f"{project}-{service}"
+        yield service, context_abs, dockerfile_abs, image, build
+
+
+def build_plan(
+    root: str,
+    data: dict,
+    build_config_transform=None,
+) -> dict[str, dict[str, str]]:
+    root = os.path.abspath(root)
+    digest_cache: dict[str, str] = {}
+    project_cache: dict = {}
+    plan: dict[str, dict[str, str]] = {}
+
+    for service, context_abs, dockerfile_abs, image, build in iter_build_services(
+        data, root
+    ):
+        build_config = _canonical_build_config(build, root)
+        if build_config_transform is not None:
+            build_config = build_config_transform(build_config)
+
+        try:
+            value = compute_hash(
+                root,
+                context_abs,
+                dockerfile_abs,
+                build_config,
+                digest_cache,
+                project_cache,
+            )
+        except InputHashError as error:
+            raise InputHashError(f"{service}: {error}") from error
+
+        plan[service] = {"hash": value, "image": image}
+
+    return plan
+
+
 def command_hash(argv: list[str]) -> int:
     root = _option(argv, "--root", ".")
     dockerfile = _option(argv, "--dockerfile")
@@ -491,44 +551,11 @@ def command_plan(argv: list[str]) -> int:
         return process.returncode or 1
 
     data = json.loads(process.stdout)
-    project = data.get("name") or "default"
-    services = data.get("services") or {}
-    digest_cache: dict[str, str] = {}
-    project_cache: dict = {}
-    lines: list[str] = []
-
-    for service, definition in sorted(services.items()):
-        if not isinstance(definition, dict) or "build" not in definition:
-            continue
-
-        build = definition.get("build")
-        if not isinstance(build, dict):
-            build = {}
-
-        context = build.get("context") or "."
-        context_abs = context if os.path.isabs(context) else os.path.join(root, context)
-        dockerfile = build.get("dockerfile") or "Dockerfile"
-        dockerfile_abs = (
-            dockerfile
-            if os.path.isabs(dockerfile)
-            else os.path.join(context_abs, dockerfile)
-        )
-        image = definition.get("image") or f"{project}-{service}"
-        build_config = _canonical_build_config(build, root)
-
-        try:
-            value = compute_hash(
-                root,
-                context_abs,
-                dockerfile_abs,
-                build_config,
-                digest_cache,
-                project_cache,
-            )
-        except InputHashError as error:
-            raise InputHashError(f"{service}: {error}") from error
-
-        lines.append(f"{service}\t{image}\t{value}")
+    plan = build_plan(root, data)
+    lines = [
+        f"{service}\t{entry['image']}\t{entry['hash']}"
+        for service, entry in plan.items()
+    ]
 
     if lines:
         print("\n".join(lines))
