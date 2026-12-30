@@ -721,16 +721,30 @@ public sealed class SteamSession
 
     internal void OnPersonaState(CMsgClientPersonaState state)
     {
+        var flags = (EClientPersonaStateFlag)state.status_flags;
+
         foreach (var friend in state.friends)
         {
-            var lobby =
-                friend.game_lobby_id == 0
-                    ? null
-                    : friend.game_lobby_id.ToString(CultureInfo.InvariantCulture);
+            _presence.TryGetValue(friend.friendid, out var current);
+
+            var appId = current?.AppId ?? 0;
+            var lobby = current?.LobbyId;
+
+            // Steam отвечает на RequestFriendData урезанным набором флагов
+            // (без GameDataBlob) и пустыми полями игры. Такое сообщение не
+            // должно затирать снимок, полученный push-обновлением.
+            if ((flags & EClientPersonaStateFlag.GameDataBlob) != 0)
+            {
+                appId = (int)friend.game_played_app_id;
+                lobby =
+                    friend.game_lobby_id == 0
+                        ? null
+                        : friend.game_lobby_id.ToString(CultureInfo.InvariantCulture);
+            }
 
             _presence[friend.friendid] = new SteamPresence(
                 friend.friendid.ToString(CultureInfo.InvariantCulture),
-                (int)friend.game_played_app_id,
+                appId,
                 lobby
             );
         }
