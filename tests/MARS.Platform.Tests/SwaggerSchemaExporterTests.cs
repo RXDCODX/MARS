@@ -56,6 +56,42 @@ public class SwaggerSchemaExporterTests
     }
 
     [Fact]
+    public void ParseOutputDirectory_InvalidPath_ReturnsError()
+    {
+        var parsed = SwaggerSchemaExporter.TryParseOutputDirectory(
+            ["--generate-api", "bad\0path"],
+            out var outputDirectory,
+            out var error
+        );
+
+        Assert.False(parsed);
+        Assert.Null(outputDirectory);
+        Assert.Contains("Invalid output directory", error);
+        Assert.Contains("--generate-api", error);
+    }
+
+    [Fact]
+    public async Task TryRunAsync_InvalidPath_ReturnsOneWithError()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var services = CreateServices(includeHubs: false);
+        var output = new StringWriter();
+        var error = new StringWriter();
+
+        var exitCode = await SwaggerSchemaExporter.TryRunAsync(
+            ["--generate-api", "bad\0path"],
+            services,
+            output,
+            error,
+            ct
+        );
+
+        Assert.Equal(1, exitCode);
+        Assert.Empty(output.ToString());
+        Assert.Contains("Invalid output directory", error.ToString());
+    }
+
+    [Fact]
     public async Task ExportAsync_WithoutHubs_WritesOnlyV1()
     {
         var ct = TestContext.Current.CancellationToken;

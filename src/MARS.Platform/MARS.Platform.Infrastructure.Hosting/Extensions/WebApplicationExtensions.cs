@@ -30,19 +30,7 @@ public static class WebApplicationExtensions
         public WebApplication UseMarsDefaults(bool includeSwagger = true)
         {
             // Офлайн-экспорт OpenAPI до запуска инфраструктуры и миграций.
-            var exportExitCode = SwaggerSchemaExporter
-                .TryRunAsync(
-                    Environment.GetCommandLineArgs()[1..],
-                    app.Services,
-                    Console.Out,
-                    Console.Error
-                )
-                .GetAwaiter()
-                .GetResult();
-            if (exportExitCode is int exitCode)
-            {
-                Environment.Exit(exitCode);
-            }
+            SwaggerSchemaExporter.ExitIfRequested(app.Services);
 
             // Поднять недостающую инфраструктуру стенда — до применения миграций, и
             // это требование, а не удобство: `UseMarsDefaults` в каждом Program.cs

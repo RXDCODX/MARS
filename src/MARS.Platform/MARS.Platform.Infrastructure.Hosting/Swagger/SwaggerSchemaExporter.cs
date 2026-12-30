@@ -17,6 +17,26 @@ public static class SwaggerSchemaExporter
     private const string HubsDocumentName = "hubs";
 
     /// <summary>
+    /// Выполняет офлайн-экспорт, если флаг присутствует, и завершает процесс с
+    /// полученным кодом выхода. Без флага ничего не делает.
+    /// </summary>
+    public static void ExitIfRequested(IServiceProvider services)
+    {
+        var exitCode = TryRunAsync(
+                Environment.GetCommandLineArgs()[1..],
+                services,
+                Console.Out,
+                Console.Error
+            )
+            .GetAwaiter()
+            .GetResult();
+        if (exitCode is int code)
+        {
+            Environment.Exit(code);
+        }
+    }
+
+    /// <summary>
     /// Выполняет офлайн-экспорт, если флаг присутствует в аргументах.
     /// Возвращает код выхода для CLI-режима или <c>null</c>, если флага нет.
     /// </summary>
@@ -81,7 +101,16 @@ public static class SwaggerSchemaExporter
             return false;
         }
 
-        outputDirectory = Path.GetFullPath(args[index + 1]);
+        try
+        {
+            outputDirectory = Path.GetFullPath(args[index + 1]);
+        }
+        catch (Exception ex)
+        {
+            error = $"Invalid output directory after {GenerateApiFlag}: {ex.Message}";
+            return false;
+        }
+
         return true;
     }
 

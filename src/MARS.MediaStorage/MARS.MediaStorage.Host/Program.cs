@@ -20,6 +20,7 @@ using MARS.MediaStorage.Presentation.Storage.Pages.Storage;
 using MARS.MediaStorage.Presentation.Storage.Services;
 using MARS.Platform.Infrastructure.Grpc.Extensions;
 using MARS.Platform.Infrastructure.Hosting.Extensions;
+using MARS.Platform.Infrastructure.Hosting.Swagger;
 using MARS.Platform.Infrastructure.Http.MediaArtifact;
 using MARS.Platform.Infrastructure.Postgres.Extensions;
 using MARS.Platform.Infrastructure.RabbitMq;
@@ -244,6 +245,11 @@ public class Program
         builder.Services.AddControllers();
 
         var app = builder.Build();
+
+        // Общий с UseMarsDefaults офлайн-экспорт --generate-api: он не требует
+        // git-рабочей копии медиа, БД и сети, поэтому выполняется до проверки
+        // MediaGitInitializer и остальных проверок старта.
+        SwaggerSchemaExporter.ExitIfRequested(app.Services);
 
         // Проверка обязательного host repository выполняется до миграций БД:
         // при неверном bind mount сервис должен завершиться, ничего не меняя.
