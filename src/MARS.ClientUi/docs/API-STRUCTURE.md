@@ -80,9 +80,17 @@ import ScoreboardSignalRHubWrapper from "@/shared/api/signalr-clients/Scoreboard
 
 ## 🚀 Запуск генерации
 
+Контракты и `src/shared/api` пересобираются офлайн из исходников сервисов:
+
 ```bash
-yarn build-api
+./scripts/unix/generate-contracts.sh
+./scripts/unix/check-contracts.sh
 ```
+
+В Windows — `.\scripts\windows\generate-contracts.ps1` и
+`.\scripts\windows\check-contracts.ps1`. `yarn build-api` только перегенерирует
+`src/shared/api` из уже лежащих в `api/` схем. Подробности — в
+[дрейфе контрактов](../../../docs/development/contracts-drift.md).
 
 ## ✨ Преимущества новой структуры
 

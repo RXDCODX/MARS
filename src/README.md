@@ -62,15 +62,21 @@ docker-compose -f docker-compose.dev.yml up -d
 
 ## Генерация API клиентов
 
+Контракты всех сервисов и `src/shared/api` собираются офлайн через `--generate-api`,
+без запущенных сервисов, Gateway, БД и RabbitMQ:
+
 ```bash
-cd mars.client
+# перегенерировать merged-схемы, снимки Alerts и src/shared/api
+./scripts/unix/generate-contracts.sh
 
-# 1. Собрать спеки через Gateway
-yarn fetch:specs
-
-# 2. Сгенерировать TypeScript клиенты
-yarn build:api
+# проверить, что контракты и сгенерированный API не отстали от кода
+./scripts/unix/check-contracts.sh
 ```
+
+В Windows те же действия — `.\scripts\windows\generate-contracts.ps1` и
+`.\scripts\windows\check-contracts.ps1`. Живой `yarn fetch:specs` через Gateway
+остаётся ручным инструментом и не нормализует коллизии `OperationResult`.
+Подробности — в [`docs/development/contracts-drift.md`](../docs/development/contracts-drift.md).
 
 ## Структура
 
