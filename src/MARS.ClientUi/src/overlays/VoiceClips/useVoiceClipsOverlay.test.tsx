@@ -2,6 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { VoiceActivationSettingsDto } from "@/shared/api/manual/voiceActivation";
 import {
   type VoiceClipHistoryEntryDto,
   VoiceClipsApiError,
@@ -474,7 +475,7 @@ describe("useVoiceClipsOverlay", () => {
     });
   });
 
-  it("ждёт появления фраз, не запускает движок и останавливается при пустых фразах", async () => {
+  it("запускает ASR с пустыми фразами, шлёт коммиты и не триггерит клипы", async () => {
     apiMocks.getSettings.mockResolvedValueOnce(
       settings({ phrases: [" ", ""] })
     );
@@ -482,11 +483,22 @@ describe("useVoiceClipsOverlay", () => {
     await settle();
 
     expect(result.current.status).toEqual({
-      kind: "waiting-phrases",
-      text: "Ожидание фраз: в настройках нет ключевых фраз.",
+      kind: "listening",
+      text: "Слушаю речь: фразы голосовых клипов не заданы.",
     });
     expect(result.current.settings?.phrases).toEqual([" ", ""]);
-    expect(asrMocks.engines).toHaveLength(0);
+    expect(asrMocks.engines).toHaveLength(1);
+    const engine = asrMocks.engines[0]!;
+    expect(asrMocks.openMicrophone).toHaveBeenCalledTimes(1);
+
+    act(() => commitWords(engine, ["привет", "мир"]));
+    await settle();
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledTimes(1);
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledWith({
+      sessionId: expect.any(String),
+      text: "привет мир",
+    });
+    expect(apiMocks.trigger).not.toHaveBeenCalled();
 
     apiMocks.getSettings.mockResolvedValueOnce(
       settings({ phrases: ["новая фраза"] })
@@ -496,27 +508,32 @@ describe("useVoiceClipsOverlay", () => {
       await flush();
     });
     expect(asrMocks.engines).toHaveLength(1);
-    expect(result.current.status.kind).toBe("listening");
+    expect(result.current.status).toEqual({
+      kind: "listening",
+      text: "Слушаю фразы…",
+    });
+
+    act(() => commitWords(engine, ["новая", "фраза"]));
+    await settle();
+    expect(apiMocks.trigger).toHaveBeenCalledTimes(1);
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledTimes(2);
 
     apiMocks.getSettings.mockResolvedValueOnce(settings({ phrases: [] }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(30_000);
       await flush();
     });
-    expect(result.current.status.kind).toBe("waiting-phrases");
-    expect(asrMocks.engines[0]!.dispose).toHaveBeenCalledTimes(1);
-    expect(asrMocks.microphones[0]!.stop).toHaveBeenCalledTimes(1);
-    expect(result.current.transcript.committed).toEqual([]);
-
-    apiMocks.getSettings.mockResolvedValueOnce(
-      settings({ phrases: ["ещё фраза"] })
-    );
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(30_000);
-      await flush();
+    expect(asrMocks.engines).toHaveLength(1);
+    expect(asrMocks.engines[0]!.dispose).not.toHaveBeenCalled();
+    expect(result.current.status).toEqual({
+      kind: "listening",
+      text: "Слушаю речь: фразы голосовых клипов не заданы.",
     });
-    expect(asrMocks.engines).toHaveLength(2);
-    expect(result.current.status.kind).toBe("listening");
+
+    act(() => commitWords(engine, ["новая", "фраза"]));
+    await settle();
+    expect(apiMocks.trigger).toHaveBeenCalledTimes(1);
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledTimes(3);
     unmount();
   });
 
@@ -680,7 +697,7 @@ describe("useVoiceClipsOverlay", () => {
     unmount();
   });
 
-  it("останавливает сессию и ждёт фразы при смене языка на пустой список", async () => {
+  it("перезапускает ASR при смене языка на пустой список и шлёт коммиты", async () => {
     const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
     await settle();
 
@@ -691,9 +708,22 @@ describe("useVoiceClipsOverlay", () => {
       await vi.advanceTimersByTimeAsync(30_000);
       await flush();
     });
-    expect(result.current.status.kind).toBe("waiting-phrases");
-    expect(asrMocks.engines).toHaveLength(1);
+    expect(result.current.status).toEqual({
+      kind: "listening",
+      text: "Слушаю речь: фразы голосовых клипов не заданы.",
+    });
+    expect(asrMocks.engines).toHaveLength(2);
     expect(asrMocks.engines[0]!.dispose).toHaveBeenCalledTimes(1);
+    const nextEngine = asrMocks.engines[1]!;
+    expect(nextEngine.start).toHaveBeenCalledWith("en");
+
+    act(() => commitWords(nextEngine, ["english"]));
+    await settle();
+    expect(activationMocks.postSpeechCommit).toHaveBeenCalledWith({
+      sessionId: expect.any(String),
+      text: "english",
+    });
+    expect(apiMocks.trigger).not.toHaveBeenCalled();
     expect(result.current.lastTrigger).toBeUndefined();
     unmount();
   });
@@ -1306,14 +1336,19 @@ describe("useVoiceClipsOverlay", () => {
     unmount();
   });
 
-  it("ошибка опроса паузы не останавливает распознавание", async () => {
+  it("ошибка начального опроса паузы не запускает ASR и повторяется по таймеру", async () => {
     activationMocks.getSettings.mockRejectedValueOnce(new Error("нет связи"));
     const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
     await settle();
 
     expect(result.current.isPaused).toBe(false);
-    expect(result.current.status.kind).toBe("listening");
-    expect(asrMocks.engines).toHaveLength(1);
+    expect(result.current.status).toEqual({
+      kind: "checking-pause",
+      text: "Проверка статуса паузы…",
+    });
+    expect(result.current.settings?.phrases).toEqual(["привет мир"]);
+    expect(asrMocks.engines).toHaveLength(0);
+    expect(asrMocks.openMicrophone).not.toHaveBeenCalled();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(2000);
@@ -1321,6 +1356,136 @@ describe("useVoiceClipsOverlay", () => {
     });
     expect(result.current.status.kind).toBe("listening");
     expect(asrMocks.engines).toHaveLength(1);
+    expect(asrMocks.openMicrophone).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("не запускает ASR до первого успешного ответа о паузе", async () => {
+    const pauseResponse = Promise.withResolvers<VoiceActivationSettingsDto>();
+    activationMocks.getSettings.mockReturnValueOnce(pauseResponse.promise);
+    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+
+    expect(result.current.settings?.phrases).toEqual(["привет мир"]);
+    expect(result.current.status).toEqual({
+      kind: "checking-pause",
+      text: "Проверка статуса паузы…",
+    });
+    expect(asrMocks.engines).toHaveLength(0);
+    expect(asrMocks.openMicrophone).not.toHaveBeenCalled();
+
+    await act(async () => {
+      pauseResponse.resolve({
+        globalCooldownSeconds: 5,
+        perAlertCooldownSeconds: 30,
+        transcriptWindowWords: 20,
+        isPaused: false,
+      });
+      await flush();
+    });
+    expect(asrMocks.engines).toHaveLength(1);
+    expect(asrMocks.openMicrophone).toHaveBeenCalledTimes(1);
+    expect(result.current.status.kind).toBe("listening");
+    unmount();
+  });
+
+  it("пауза на старте блокирует запуск, в том числе после загрузки настроек, и снимается опросом", async () => {
+    const pendingSettings = Promise.withResolvers<VoiceClipSettingsDto>();
+    apiMocks.getSettings.mockReturnValueOnce(pendingSettings.promise);
+    activationMocks.getSettings.mockResolvedValueOnce({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: true,
+    });
+    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+
+    expect(result.current.isPaused).toBe(true);
+    expect(result.current.status).toEqual({
+      kind: "paused",
+      text: "Распознавание речи приостановлено.",
+    });
+    expect(asrMocks.engines).toHaveLength(0);
+
+    await act(async () => {
+      pendingSettings.resolve(settings({ phrases: ["привет мир"] }));
+      await flush();
+    });
+    expect(result.current.settings?.phrases).toEqual(["привет мир"]);
+    expect(result.current.status.kind).toBe("paused");
+    expect(asrMocks.engines).toHaveLength(0);
+    expect(asrMocks.openMicrophone).not.toHaveBeenCalled();
+
+    activationMocks.getSettings.mockResolvedValueOnce({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: false,
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+    expect(result.current.isPaused).toBe(false);
+    expect(result.current.status.kind).toBe("listening");
+    expect(asrMocks.engines).toHaveLength(1);
+    expect(asrMocks.openMicrophone).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  it("игнорирует устаревший ответ опроса паузы и не перезапускает ASR", async () => {
+    activationMocks.getSettings.mockResolvedValue({
+      globalCooldownSeconds: 5,
+      perAlertCooldownSeconds: 30,
+      transcriptWindowWords: 20,
+      isPaused: false,
+    });
+    const { result, unmount } = renderHook(() => useVoiceClipsOverlay());
+    await settle();
+    expect(asrMocks.engines).toHaveLength(1);
+
+    const olderResponse = Promise.withResolvers<VoiceActivationSettingsDto>();
+    const newerResponse = Promise.withResolvers<VoiceActivationSettingsDto>();
+    activationMocks.getSettings
+      .mockReturnValueOnce(olderResponse.promise)
+      .mockReturnValueOnce(newerResponse.promise);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+      await flush();
+    });
+
+    await act(async () => {
+      newerResponse.resolve({
+        globalCooldownSeconds: 5,
+        perAlertCooldownSeconds: 30,
+        transcriptWindowWords: 20,
+        isPaused: true,
+      });
+      await flush();
+    });
+    expect(result.current.isPaused).toBe(true);
+    expect(result.current.status.kind).toBe("paused");
+    expect(asrMocks.engines[0]!.dispose).toHaveBeenCalledTimes(1);
+    expect(asrMocks.microphones[0]!.stop).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      olderResponse.resolve({
+        globalCooldownSeconds: 5,
+        perAlertCooldownSeconds: 30,
+        transcriptWindowWords: 20,
+        isPaused: false,
+      });
+      await flush();
+    });
+    expect(result.current.isPaused).toBe(true);
+    expect(result.current.status.kind).toBe("paused");
+    expect(asrMocks.engines).toHaveLength(1);
+    expect(asrMocks.openMicrophone).toHaveBeenCalledTimes(1);
     unmount();
   });
 

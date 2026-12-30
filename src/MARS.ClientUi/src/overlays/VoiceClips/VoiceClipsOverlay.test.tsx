@@ -320,7 +320,7 @@ describe("VoiceClipsOverlay", () => {
     unmount();
   });
 
-  it("показывает ошибку настроек и ожидание фраз с английским языком", async () => {
+  it("показывает ошибку настроек и распознавание с английским языком без фраз", async () => {
     apiMocks.getSettings.mockRejectedValueOnce(new Error("нет связи"));
     const { unmount } = render(<VoiceClipsOverlay />);
     await settle();
@@ -340,11 +340,12 @@ describe("VoiceClipsOverlay", () => {
       await flush();
     });
     expect(
-      screen.getByText("Ожидание фраз: в настройках нет ключевых фраз.")
+      screen.getByText("Слушаю речь: фразы голосовых клипов не заданы.")
     ).toBeTruthy();
     expect(screen.getByText("English")).toBeTruthy();
     expect(screen.getByText("40")).toBeTruthy();
     expect(screen.getByText("Фразы не заданы.")).toBeTruthy();
+    expect(asrMocks.engines).toHaveLength(1);
     unmount();
   });
 

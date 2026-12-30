@@ -53,6 +53,7 @@ export const MediaInfoVoicePage: React.FC = () => {
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<string>();
   const initializedReference = useRef(false);
+  const loadingInitial = status.loading && !status.settings;
 
   useEffect(() => {
     const settings = status.settings;
@@ -68,6 +69,7 @@ export const MediaInfoVoicePage: React.FC = () => {
   const handleSubmit = useCallback(
     async (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
+      if (loadingInitial) return;
       const errors: string[] = [];
 
       if (
@@ -139,7 +141,7 @@ export const MediaInfoVoicePage: React.FC = () => {
         setSaving(false);
       }
     },
-    [api, formValues, status]
+    [api, formValues, loadingInitial, status]
   );
 
   return (
@@ -213,6 +215,7 @@ export const MediaInfoVoicePage: React.FC = () => {
                   min={MIN_COOLDOWN_SECONDS}
                   max={MAX_COOLDOWN_SECONDS}
                   precision={0}
+                  disabled={loadingInitial}
                   value={formValues.globalCooldownSeconds}
                   onChange={value =>
                     setFormValues(previous => ({
@@ -235,6 +238,7 @@ export const MediaInfoVoicePage: React.FC = () => {
                   min={MIN_COOLDOWN_SECONDS}
                   max={MAX_COOLDOWN_SECONDS}
                   precision={0}
+                  disabled={loadingInitial}
                   value={formValues.perAlertCooldownSeconds}
                   onChange={value =>
                     setFormValues(previous => ({
@@ -257,6 +261,7 @@ export const MediaInfoVoicePage: React.FC = () => {
                   min={MIN_TRANSCRIPT_WINDOW_WORDS}
                   max={MAX_TRANSCRIPT_WINDOW_WORDS}
                   precision={0}
+                  disabled={loadingInitial}
                   value={formValues.transcriptWindowWords}
                   onChange={value =>
                     setFormValues(previous => ({
@@ -282,7 +287,7 @@ export const MediaInfoVoicePage: React.FC = () => {
               type="primary"
               htmlType="submit"
               loading={saving}
-              disabled={status.loading && !status.settings}
+              disabled={loadingInitial}
               data-testid="button-save-voice-activation"
             >
               {saving ? "Сохраняем..." : "Сохранить"}

@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -114,6 +120,40 @@ describe("MediaInfoVoicePage", () => {
     expect(
       await screen.findByTestId("voice-activation-save-success")
     ).toBeTruthy();
+  });
+
+  it("блокирует форму до завершения начальной загрузки и не затирает ввод", async () => {
+    const pending = Promise.withResolvers<VoiceActivationSettingsDto>();
+    apiMocks.getSettings.mockReturnValueOnce(pending.promise);
+    renderPage();
+
+    const globalInput = screen.getByTestId("input-global-cooldown");
+    const perAlertInput = screen.getByTestId("input-per-alert-cooldown");
+    const windowInput = screen.getByTestId("input-transcript-window-words");
+    const save = screen.getByTestId("button-save-voice-activation");
+    expect(globalInput).toBeDisabled();
+    expect(perAlertInput).toBeDisabled();
+    expect(windowInput).toBeDisabled();
+    expect(save).toBeDisabled();
+
+    await act(async () => {
+      pending.resolve(
+        settings({
+          globalCooldownSeconds: 9,
+          perAlertCooldownSeconds: 40,
+          transcriptWindowWords: 18,
+        })
+      );
+    });
+    await waitFor(() => {
+      expect(globalInput).toHaveValue("9");
+    });
+    expect(perAlertInput).toHaveValue("40");
+    expect(windowInput).toHaveValue("18");
+    expect(globalInput).not.toBeDisabled();
+    expect(perAlertInput).not.toBeDisabled();
+    expect(windowInput).not.toBeDisabled();
+    expect(save).not.toBeDisabled();
   });
 
   it("показывает ошибку сохранения", async () => {

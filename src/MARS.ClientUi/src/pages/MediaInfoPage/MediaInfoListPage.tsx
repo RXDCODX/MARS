@@ -191,13 +191,9 @@ export const MediaInfoListPage: React.FC = () => {
       }
 
       try {
-        const response = await mediaInfoApi.mediaInfoApiDelete(item.id);
-        if (response.data.success) {
-          setDeletedIds(previous => new Set(previous).add(item.id));
-          setDeleteError(null);
-        } else {
-          setDeleteError(response.data.message ?? "Не удалось удалить запись");
-        }
+        await mediaInfoApi.mediaInfoApiDelete(item.id);
+        setDeletedIds(previous => new Set(previous).add(item.id));
+        setDeleteError(null);
       } catch (deleteError) {
         setDeleteError(
           deleteError instanceof Error
@@ -223,24 +219,12 @@ export const MediaInfoListPage: React.FC = () => {
 
       setSavingVoiceIds(previous => new Set(previous).add(record.id));
       try {
+        // Транспорт generated-клиента сам разворачивает OperationResult и
+        // бросает Error с текстом сервиса при success=false.
         const response = await mediaInfoApi.mediaInfoApiUpdate(record.id, {
           AlertJson: JSON.stringify(updated),
         } as { AlertJson: string; File: File });
-        const payload = response.data as {
-          success?: boolean;
-          message?: string;
-          data?: ApiMediaInfo;
-          result?: ApiMediaInfo;
-        };
-
-        if (payload.success === false) {
-          setDeleteError(
-            payload.message ?? "Не удалось обновить голосовую активацию"
-          );
-          return;
-        }
-
-        const saved = payload.data ?? payload.result;
+        const saved = response.data.data;
         const resolved: ApiMediaInfo = saved
           ? {
               ...updated,

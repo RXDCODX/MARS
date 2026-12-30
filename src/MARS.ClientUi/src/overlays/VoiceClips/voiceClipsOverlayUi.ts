@@ -11,7 +11,7 @@ export type VoiceClipsOverlayStatusKind =
   | "loading-settings"
   | "loading-model"
   | "listening"
-  | "waiting-phrases"
+  | "checking-pause"
   | "paused"
   | "retry"
   | "error";

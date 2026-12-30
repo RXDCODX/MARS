@@ -1,7 +1,18 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { Providers } from "@/tests/renderWithProviders";
 
@@ -10,11 +21,16 @@ const mediaData = vi.hoisted(() => ({
   listCalls: 0,
   failList: false,
   failListPayload: false,
-}));
-
-const api = vi.hoisted(() => ({
-  remove: vi.fn(),
-  update: vi.fn(),
+  deleteCalls: [] as string[],
+  deleteFailure: undefined as string | undefined,
+  updateCalls: [] as Array<{
+    id: string;
+    alertJson: string;
+    fields: string[];
+    contentType: string | null;
+  }>,
+  updateFailure: undefined as string | undefined,
+  updatePending: undefined as Promise<void> | undefined,
 }));
 
 const activationApi = vi.hoisted(() => ({
@@ -22,26 +38,63 @@ const activationApi = vi.hoisted(() => ({
   setPaused: vi.fn(),
 }));
 
-vi.mock("@/shared/api/http-clients/MediaInfoApi", () => ({
-  MediaInfoApi: class {
-    mediaInfoApiList = async () => {
-      mediaData.listCalls += 1;
-      if (mediaData.failList) {
-        throw new Error("Список недоступен");
-      }
-      if (mediaData.failListPayload) {
-        return {
-          data: { success: false, message: "Список недоступен (payload)" },
-        };
-      }
-      return {
-        data: { success: true, data: mediaData.items },
-      };
-    };
-    mediaInfoApiDelete = api.remove;
-    mediaInfoApiUpdate = api.update;
-  },
-}));
+const server = setupServer(
+  http.get("*/api/MediaInfoApi", () => {
+    mediaData.listCalls += 1;
+    if (mediaData.failList) {
+      return HttpResponse.json({
+        success: false,
+        errorMessage: "Список недоступен",
+      });
+    }
+    if (mediaData.failListPayload) {
+      return HttpResponse.json({
+        success: false,
+        message: "Список недоступен (payload)",
+      });
+    }
+    return HttpResponse.json({ success: true, result: mediaData.items });
+  }),
+  http.delete("*/api/MediaInfoApi/:id", ({ params }) => {
+    mediaData.deleteCalls.push(String(params.id));
+    if (mediaData.deleteFailure) {
+      return HttpResponse.json({
+        success: false,
+        message: mediaData.deleteFailure,
+      });
+    }
+    return HttpResponse.json({ success: true });
+  }),
+  http.put("*/api/MediaInfoApi/:id", async ({ params, request }) => {
+    const form = await request.formData();
+    const alertJson = String(form.get("AlertJson") ?? "");
+    const fields: string[] = [];
+    form.forEach((_value, key) => fields.push(key));
+    mediaData.updateCalls.push({
+      id: String(params.id),
+      alertJson,
+      fields,
+      contentType: request.headers.get("content-type"),
+    });
+
+    if (mediaData.updatePending) await mediaData.updatePending;
+
+    if (mediaData.updateFailure) {
+      const message = mediaData.updateFailure;
+      mediaData.updateFailure = undefined;
+      return HttpResponse.json({ success: false, errorMessage: message });
+    }
+
+    return HttpResponse.json({
+      success: true,
+      result: JSON.parse(alertJson) as Record<string, unknown>,
+    });
+  })
+);
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
 
 vi.mock("@/shared/api/manual/voiceActivation", async importOriginal => {
   const actual =
@@ -77,13 +130,14 @@ beforeEach(() => {
     isPaused: false,
   });
   activationApi.setPaused.mockReset();
-  api.update.mockReset();
-  api.update.mockImplementation(
-    async (_id: string, payload: { AlertJson: string }) => {
-      const parsed = JSON.parse(payload.AlertJson) as Record<string, unknown>;
-      return { data: { success: true, data: parsed, result: parsed } };
-    }
-  );
+  mediaData.listCalls = 0;
+  mediaData.failList = false;
+  mediaData.failListPayload = false;
+  mediaData.deleteCalls = [];
+  mediaData.deleteFailure = undefined;
+  mediaData.updateCalls = [];
+  mediaData.updateFailure = undefined;
+  mediaData.updatePending = undefined;
 });
 
 const mediaItem = {
@@ -276,10 +330,6 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
 
   beforeEach(() => {
     mediaData.items = [mediaItem];
-    mediaData.listCalls = 0;
-    mediaData.failList = false;
-    api.remove.mockReset();
-    api.remove.mockResolvedValue({ data: { success: true } });
   });
 
   it("кнопка «Обновить» перезапрашивает список, ссылка создания ведёт на /create", async () => {
@@ -288,7 +338,9 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
 
     const before = mediaData.listCalls;
     fireEvent.click(screen.getByTestId("button-refresh"));
-    expect(mediaData.listCalls).toBeGreaterThan(before);
+    await waitFor(() => {
+      expect(mediaData.listCalls).toBeGreaterThan(before);
+    });
 
     const create = screen.getByTestId("button-create").closest("a");
     expect(create).toHaveAttribute("href", "/media-info/create");
@@ -497,7 +549,7 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
 
       const { waitFor } = await import("@testing-library/react");
       await waitFor(() => {
-        expect(api.remove).toHaveBeenCalledWith("m-1");
+        expect(mediaData.deleteCalls).toContain("m-1");
       });
       await waitFor(() => {
         expect(screen.queryByTestId("cell-title-m-1")).toBeNull();
@@ -509,9 +561,7 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
   });
 
   it("отказ удаления (success=false) показывает ошибку и оставляет строку", async () => {
-    api.remove.mockResolvedValue({
-      data: { success: false, message: "Запись занята" },
-    });
+    mediaData.deleteFailure = "Запись занята";
     vi.stubGlobal(
       "confirm",
       vi.fn(() => true)
@@ -529,8 +579,8 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
     }
   });
 
-  it("падение удаления показывает сообщение ошибки", async () => {
-    api.remove.mockRejectedValue(new Error("Сеть недоступна"));
+  it("отказ удаления по сети показывает сообщение ошибки", async () => {
+    mediaData.deleteFailure = "Сеть недоступна";
     vi.stubGlobal(
       "confirm",
       vi.fn(() => true)
@@ -587,10 +637,6 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
 
   beforeEach(() => {
     mediaData.items = [mediaItem, secondItem];
-    mediaData.failList = false;
-    mediaData.failListPayload = false;
-    api.remove.mockReset();
-    api.remove.mockResolvedValue({ data: { success: true } });
   });
 
   const shownCount = () => screen.getByText(/Показано \d+ из \d+/).textContent;
@@ -665,9 +711,7 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
   });
 
   it("закрытие alert обнуляет ошибку удаления", async () => {
-    api.remove.mockResolvedValue({
-      data: { success: false, message: "Запись занята" },
-    });
+    mediaData.deleteFailure = "Запись занята";
     vi.stubGlobal(
       "confirm",
       vi.fn(() => true)
@@ -706,8 +750,6 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
 describe("MediaInfoListPage (голосовая активация)", () => {
   beforeEach(() => {
     mediaData.items = [mediaItem];
-    mediaData.failList = false;
-    mediaData.failListPayload = false;
   });
 
   it("ссылка «Настройки голоса» ведёт на /media-info/voice", async () => {
@@ -781,15 +823,15 @@ describe("MediaInfoListPage (голосовая активация)", () => {
 
     fireEvent.click(toggle);
     await waitFor(() => {
-      expect(api.update).toHaveBeenCalledTimes(1);
+      expect(mediaData.updateCalls).toHaveLength(1);
     });
 
-    const [id, payload] = api.update.mock.calls[0] as [
-      string,
-      { AlertJson: string },
-    ];
-    expect(id).toBe("media-1");
-    const parsed = JSON.parse(payload.AlertJson) as {
+    const update = mediaData.updateCalls[0]!;
+    expect(update.id).toBe("media-1");
+    // Реальный generated-клиент шлёт FormData с AlertJson без File.
+    expect(update.fields).toEqual(["AlertJson"]);
+    expect(update.contentType).toMatch(/^multipart\/form-data;/);
+    const parsed = JSON.parse(update.alertJson) as {
       metaInfo: { isVoiceActivationEnabled?: boolean; displayName: string };
       fileInfo: { fileName: string };
       textInfo: { triggerWord: string };
@@ -807,7 +849,7 @@ describe("MediaInfoListPage (голосовая активация)", () => {
   });
 
   it("ошибка update показывает alert и оставляет switch включённым", async () => {
-    api.update.mockRejectedValueOnce(new Error("Не удалось обновить"));
+    mediaData.updateFailure = "Не удалось обновить";
     renderPage();
     await screen.findAllByText("Тестовое медиа");
 
@@ -819,10 +861,8 @@ describe("MediaInfoListPage (голосовая активация)", () => {
   });
 
   it("во время сохранения switch заблокирован", async () => {
-    const pending = Promise.withResolvers<{
-      data: { success: boolean; data: unknown };
-    }>();
-    api.update.mockReturnValueOnce(pending.promise);
+    const pending = Promise.withResolvers<void>();
+    mediaData.updatePending = pending.promise;
     renderPage();
     await screen.findAllByText("Тестовое медиа");
 
@@ -830,7 +870,7 @@ describe("MediaInfoListPage (голосовая активация)", () => {
     const toggle = screen.getByTestId("switch-voice-activation-media-1");
     await waitFor(() => expect(toggle).toBeDisabled());
 
-    pending.resolve({ data: { success: true, data: {} } });
+    pending.resolve();
     await waitFor(() => expect(toggle).not.toBeDisabled());
   });
 });
