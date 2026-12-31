@@ -58,7 +58,7 @@ jobs:
 
     steps:
       - name: Checkout PR head (read-only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ env.START_SHA }}
@@ -122,7 +122,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           # Этот job запускается только на push/workflow_dispatch в основном репозитории.
           repository: ${{ github.repository }}
