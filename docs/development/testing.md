@@ -4,7 +4,7 @@
 
 ## Устройство .NET-тестов
 
-Тестовые проекты лежат в `tests/` и повторяют границы сервисов: `tests/MARS.<Service>.Tests` проверяют модули сервиса, соседние `tests/MARS.<Service>.Integration.Tests` — реальный хост и внешние границы. Общие случаи покрывают `tests/MARS.Shared.Tests` и `tests/MARS.Platform.Tests`. `tests/MARS.TestKit` — библиотека общих фикстур и проверок, а не тестовый проект. Каждый тестовый проект сервиса содержит smoke-тест, который падает при потере ссылки на проверяемую сборку.
+Тестовые проекты лежат в `tests/` и повторяют границы сервисов: `tests/MARS.<Service>.Tests` проверяют модули сервиса, соседние `tests/MARS.<Service>.Integration.Tests` — реальный хост и внешние границы. Общие случаи покрывают `tests/MARS.Shared.Tests` и `tests/MARS.Platform.Tests`. `tests/MARS.TestKit` — библиотека общих фикстур и проверок, а не тестовый проект. В большинстве тестовых проектов сервисов есть smoke-тест, который падает при потере ссылки на проверяемую сборку.
 
 Тест-проекты работают на `xunit.v3` и Microsoft.Testing.Platform: `OutputType=Exe` задан в `.csproj`, а раннер включён в `global.json` (`test.runner`). Новый тестовый проект добавляется в `MARS.slnx` и в матрицу `tests` в `.github/workflows/ci.yml` — иначе он не запускается в CI и расходится с проверкой в `.github/scripts/coverage-local.ps1`. Правила написания тестов и выбора границ заглушек — в skill `backend-test-helpers` и в [Интеграционные тесты сервисов](integration-tests.md).
 
