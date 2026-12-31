@@ -148,4 +148,4 @@ curl -H "X-Api-Key: $SERVICE_API_KEY" http://localhost:7001/api/RootState
 
 ## Сборка, тесты и скрипты
 
-Сборка, тесты и правила разработки описаны в [`AGENTS.md`](../../AGENTS.md), карта скриптов и платформенные отличия в [`scripts/README.md`](../../scripts/README.md).
+Устройство тестов, MTP-фильтры, покрытие и клиентские проверки описаны в [Тестирование и покрытие кода](testing.md); правила разработки — в [`AGENTS.md`](../../AGENTS.md), карта скриптов и платформенные отличия — в [`scripts/README.md`](../../scripts/README.md).
