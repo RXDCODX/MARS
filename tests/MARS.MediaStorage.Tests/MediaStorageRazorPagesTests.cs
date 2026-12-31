@@ -533,6 +533,8 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, pageResponse.StatusCode);
         var html = await pageResponse.Content.ReadAsStringAsync(cancellationToken);
         Assert.Contains("/storage-ui/assets/favicon.svg", html, StringComparison.Ordinal);
+        Assert.Contains("/storage-ui/assets/favicon-32.png", html, StringComparison.Ordinal);
+        Assert.Contains("/storage-ui/assets/apple-touch-icon.png", html, StringComparison.Ordinal);
         Assert.DoesNotContain("data:image/svg+xml", html, StringComparison.Ordinal);
     }
 
