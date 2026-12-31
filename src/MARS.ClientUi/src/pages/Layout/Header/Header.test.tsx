@@ -40,6 +40,15 @@ describe("Header", () => {
     expect(markup).toContain("MARS");
   });
 
+  it("показывает бренд-иконку MARS в логотипе", async () => {
+    const { default: Header } = await import("./Header");
+    const markup = renderToStaticMarkupWithProviders(createElement(Header));
+    expect(markup).toContain('aria-label="MARS — на главную"');
+    expect(markup).toMatch(
+      /<img(?=[^>]*alt="")(?=[^>]*aria-hidden="true")(?=[^>]*src="[^"]*mars-icon[^"]*\.svg")[^>]*>/
+    );
+  });
+
   it("has navbar data-testid", async () => {
     const { default: Header } = await import("./Header");
     const markup = renderToStaticMarkupWithProviders(createElement(Header));
