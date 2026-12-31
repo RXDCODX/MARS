@@ -260,10 +260,32 @@ def load_frontend_mutation(root: Path | None) -> dict[str, Any] | None:
     return result
 
 
+def read_frontend_mutation_status(root: Path | None) -> dict[str, str]:
+    if root is None or not root.exists():
+        return {}
+    status_files = sorted(root.rglob("status.txt"))
+    if not status_files:
+        return {}
+    try:
+        text = status_files[0].read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return {}
+    status: dict[str, str] = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        if key.strip():
+            status[key.strip()] = value.strip()
+    return status
+
+
 def render(args: argparse.Namespace, tests: list[dict[str, Any]],
            test_failures: list[tuple[str, str, str]],
            mutations: list[dict[str, Any]],
-           frontend_mutation: dict[str, Any] | None = None) -> str:
+           frontend_mutation: dict[str, Any] | None = None,
+           frontend_mutation_status: dict[str, str] | None = None) -> str:
     jobs = {
         "Repository validation": args.repository_validation_result,
         "Build": args.build_result,
@@ -385,16 +407,43 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         )
 
     lines.extend(["", "## Frontend mutation testing", ""])
+    frontend_status = frontend_mutation_status or {}
+    frontend_mode = frontend_status.get("mode", "")
+    frontend_shards = frontend_status.get("shards", "")
+    frontend_message = frontend_status.get("message", "")
     if args.frontend_mutation_result == "skipped":
         lines.append(
             "Frontend mutation testing was **skipped** (frontend tests did not succeed or the job "
             "was not run)."
         )
+    elif frontend_mode == "error":
+        reason = frontend_message or "frontend mutation pipeline reported an error"
+        lines.append(
+            f"Frontend mutation testing failed: {md(reason)} (mode: {code('error')})."
+        )
+        if frontend_mutation:
+            m = frontend_mutation["mutants"]
+            lines.append(
+                f"**Partial merged report:** {frontend_mutation['files']} files, "
+                f"mutation score **{frontend_mutation['mutation_score']}** "
+                f"({frontend_mutation['valid_mutants']} valid mutants); "
+                f"{sum(m.values())} total mutants; {m['Killed']} killed, "
+                f"{m['Survived']} survived, {m['Timeout']} timed out, "
+                f"{m['NoCoverage']} without coverage, {m['Ignored']} ignored, "
+                f"{m['CompileError']} compile errors, {m['RuntimeError']} runtime errors."
+            )
     elif frontend_mutation:
         m = frontend_mutation["mutants"]
         lines.extend([
             f"**Target:** {code(frontend_mutation['target'])}",
             f"**Files:** {frontend_mutation['files']}",
+        ])
+        if frontend_mode or frontend_shards:
+            lines.append(
+                f"**Shards:** {md(frontend_shards or 'unknown')} "
+                f"(mode: {code(frontend_mode or 'unknown')})"
+            )
+        lines.extend([
             f"**Mutation score:** **{frontend_mutation['mutation_score']}** "
             f"({frontend_mutation['valid_mutants']} valid mutants)",
             f"**Mutants:** {sum(m.values())} total; {m['Killed']} killed, "
@@ -402,10 +451,21 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
             f"{m['NoCoverage']} without coverage, {m['Ignored']} ignored, "
             f"{m['CompileError']} compile errors, {m['RuntimeError']} runtime errors.",
         ])
+    elif frontend_mode == "skip":
+        reason = frontend_message or "diff base is unavailable on pull request"
+        lines.append(
+            "Frontend mutation testing was **skipped with a warning** on this pull request: "
+            f"{md(reason)}. StrykerJS was not run."
+        )
+    elif frontend_mode == "none":
+        lines.append(
+            "No changed frontend logic files were found, so StrykerJS was not run for this "
+            f"change (mode: {code('none')})."
+        )
     elif args.frontend_mutation_result == "success":
         lines.append(
-            "No changed production `.ts`/`.tsx` files were found, so StrykerJS was not run "
-            "for this change."
+            "No frontend mutation report or status was found. If no frontend logic files "
+            "changed, StrykerJS is skipped; see the frontend mutation job log and status artifact."
         )
     else:
         lines.append(
@@ -421,8 +481,11 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "of per-project percentages.",
         "- Backend mutation testing uses break threshold 0%, so backend mutation score does not "
         "fail CI yet.",
-        "- Frontend mutation testing uses a blocking break threshold: a run with changed "
-        "production files fails CI when its mutation score is below it.",
+        "- Frontend mutation testing is non-blocking on " + code("pull_request") + ": mutation "
+        "score and report are informational, while technical errors (failed or cancelled shard, "
+        "missing report) still fail the job. StrykerJS mutates logic files only and runs sharded "
+        "with a merged report; the aggregate threshold 40 blocks CI only on push to "
+        + code("main") + " and " + code("workflow_dispatch") + ".",
         "",
     ])
     return "\n".join(lines)
@@ -458,7 +521,10 @@ def main() -> int:
     tests, failures = load_test_projects(args.test_artifacts)
     mutations = load_mutations(args.mutation_results, args.mutation_status)
     frontend_mutation = load_frontend_mutation(args.frontend_mutation_results)
-    summary = render(args, tests, failures, mutations, frontend_mutation)
+    frontend_mutation_status = read_frontend_mutation_status(args.frontend_mutation_results)
+    summary = render(
+        args, tests, failures, mutations, frontend_mutation, frontend_mutation_status
+    )
 
     args.output_file.parent.mkdir(parents=True, exist_ok=True)
     args.output_file.write_text(summary + "\n", encoding="utf-8")

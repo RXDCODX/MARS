@@ -899,12 +899,17 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  mutation-frontend:
-    name: tests / frontend mutation
+  mutation-frontend-plan:
+    name: tests / frontend mutation plan
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 10
     needs:
       - frontend
+
+    outputs:
+      mode: ${{ steps.plan.outputs.mode }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      shard_count: ${{ steps.plan.outputs.shard_count }}
 
     steps:
       - name: Checkout
@@ -912,6 +917,63 @@ jobs:
         with:
           # Нужна история для diff-базы инкрементального прогона.
           fetch-depth: 0
+
+      # В StrykerJS нет `--since`, поэтому план собирает набор мутируемых файлов
+      # из git diff (или весь logic-scope для полного прогона) и раскладывает его
+      # по шардам. Список исключений должен совпадать с `mutate` в stryker.config.json.
+      - name: Определить базу, изменённые файлы и план шардов
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=""
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base="origin/$PR_BASE_REF"
+          elif [[ "$EVENT_NAME" == "push" && "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]]; then
+            base="$PUSH_BEFORE"
+          fi
+          base_available=false
+          changed_file="$(mktemp)"
+          : > "$changed_file"
+          if [[ -n "$base" ]] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null 2>&1; then
+            if git -c core.quotepath=false diff --name-only --diff-filter=ACMR "$base...HEAD" -- 'src/MARS.ClientUi/src' > "$changed_file"; then
+              base_available=true
+            else
+              : > "$changed_file"
+            fi
+          fi
+          summary_file="$(mktemp)"
+          python3 .github/scripts/frontend-mutation-plan.py \
+            --client-ui src/MARS.ClientUi \
+            --event-name "$EVENT_NAME" \
+            --base-available "$base_available" \
+            --changed-files-file "$changed_file" \
+            --target-minutes 12 \
+            --github-output "$GITHUB_OUTPUT" \
+            --summary-file "$summary_file"
+          cat "$summary_file" >> "$GITHUB_STEP_SUMMARY"
+
+  mutation-frontend-run:
+    name: tests / frontend mutation (shard ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs:
+      - mutation-frontend-plan
+    if: needs['mutation-frontend-plan'].result == 'success' && needs['mutation-frontend-plan'].outputs.shard_count != '0' && (needs['mutation-frontend-plan'].outputs.mode == 'changed' || needs['mutation-frontend-plan'].outputs.mode == 'full')
+    strategy:
+      fail-fast: false
+      # GitHub отклоняет пустую динамическую matrix ещё до проверки `if`,
+      # поэтому план для none/skip отдаёт dummy-include с shard=0; задача
+      # пропускается условием выше (mode none/skip и shard_count == '0').
+      matrix: ${{ fromJson(needs['mutation-frontend-plan'].outputs.matrix) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -932,111 +994,85 @@ jobs:
         working-directory: src/MARS.ClientUi
         run: yarn install --immutable
 
-      # В StrykerJS нет `--since`, поэтому набор мутируемых файлов собирается
-      # из git diff и передаётся в `--mutate`. Список исключений должен совпадать
-      # с `mutate` в stryker.config.json.
-      - name: Определить базу и изменённые файлы
-        id: changed
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          PR_BASE_REF: ${{ github.base_ref }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: |
-          base=""
-          if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            base="origin/$PR_BASE_REF"
-          elif [[ "$EVENT_NAME" == "push" && "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ]]; then
-            base="$PUSH_BEFORE"
-          fi
-          if [[ -z "$base" ]] || ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
-            echo "mode=full" >> "$GITHUB_OUTPUT"
-            echo "base=" >> "$GITHUB_OUTPUT"
-            echo "База diff недоступна — выполняется полный мутационный прогон." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          mapfile -t files < <(
-            git diff --name-only --diff-filter=ACMR "$base...HEAD" -- 'src/MARS.ClientUi/src' \
-              | sed 's#^src/MARS.ClientUi/##' \
-              | grep -E '^src/.*\.(ts|tsx)$' \
-              | grep -Ev '\.(test|spec|stories)\.(ts|tsx)$|\.d\.ts$|\.types\.ts$|^src/tests/|^src/shared/api/(types|http-clients)/' || true
-          )
-          if [[ ${#files[@]} -eq 0 ]]; then
-            mkdir -p src/MARS.ClientUi/reports/mutation
-            : > src/MARS.ClientUi/reports/mutation/status.txt
-            echo "mode=none" >> "$GITHUB_OUTPUT"
-            echo "base=$base" >> "$GITHUB_OUTPUT"
-            echo "Изменённых production .ts/.tsx файлов нет — Stryker не запускается." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          joined="$(IFS=,; echo "${files[*]}")"
-          {
-            echo "mode=changed"
-            echo "base=$base"
-            echo "files=$joined"
-          } >> "$GITHUB_OUTPUT"
-          echo "Изменённые production-файлы (${#files[@]}): \`${joined}\`" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Мутационное тестирование MARS.ClientUi
-        if: steps.changed.outputs.mode != 'none'
+      - name: Мутационное тестирование MARS.ClientUi (шард ${{ matrix.shard }})
         working-directory: src/MARS.ClientUi
         shell: bash
         env:
-          MUTATION_MODE: ${{ steps.changed.outputs.mode }}
-          MUTATION_FILES: ${{ steps.changed.outputs.files }}
+          MUTATION_FILES: ${{ matrix.files }}
         run: |
-          if [[ "$MUTATION_MODE" == "changed" ]]; then
-            # StrykerJS принимает список как одну comma-separated опцию:
-            # повторный --mutate оставляет только последний файл.
-            npx stryker run --mutate "$MUTATION_FILES"
-          else
-            npx stryker run
-          fi
+          # StrykerJS принимает список как одну comma-separated опцию:
+          # повторный --mutate оставляет только последний файл.
+          # В Stryker 10 нет CLI-опции --thresholds.break, поэтому порог
+          # отключается через временную копию конфига: агрегированный порог
+          # проверяется в задаче mutation-frontend.
+          node -e 'const fs = require("fs"); const config = JSON.parse(fs.readFileSync("stryker.config.json", "utf8")); config.thresholds = { ...config.thresholds, break: 0 }; fs.writeFileSync("stryker.shard.config.json", JSON.stringify(config, null, 2));'
+          npx stryker run stryker.shard.config.json --mutate "$MUTATION_FILES"
 
-      - name: Сводка мутационного тестирования
-        if: always() && steps.changed.outputs.mode != 'none'
+      - name: Сохранить отчёт StrykerJS (шард ${{ matrix.shard }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-mutation-shard-${{ matrix.shard }}
+          path: src/MARS.ClientUi/reports/mutation
+          retention-days: 14
+          if-no-files-found: warn
+
+  mutation-frontend:
+    name: tests / frontend mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs:
+      - frontend
+      - mutation-frontend-plan
+      - mutation-frontend-run
+    if: always() && needs.frontend.result == 'success'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Скачать отчёты шардов
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: frontend-mutation-shard-*
+          path: artifacts/frontend-mutation-shards
+          merge-multiple: false
+
+      - name: Объединить отчёт и проверить порог
+        if: always()
         shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PLAN_MODE: ${{ needs['mutation-frontend-plan'].outputs.mode }}
+          PLAN_SHARDS: ${{ needs['mutation-frontend-plan'].outputs.shard_count }}
+          SHARDS_RESULT: ${{ needs['mutation-frontend-run'].result }}
         run: |
-          report="src/MARS.ClientUi/reports/mutation/mutation-report.json"
-          if [ ! -f "$report" ]; then
-            echo "Отчёт StrykerJS не найден: прогон не дошёл до записи mutation-report.json." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+          summary_file="$(mktemp)"
+          set +e
+          python3 .github/scripts/frontend-mutation-report.py \
+            --shards-dir artifacts/frontend-mutation-shards \
+            --artifact-dir artifacts/frontend-mutation \
+            --mode "$PLAN_MODE" \
+            --shard-count "$PLAN_SHARDS" \
+            --shards-result "$SHARDS_RESULT" \
+            --event-name "$EVENT_NAME" \
+            --threshold 40 \
+            --summary-file "$summary_file"
+          status=$?
+          set -e
+          if [ -f "$summary_file" ]; then
+            cat "$summary_file" >> "$GITHUB_STEP_SUMMARY"
           fi
-          python3 - "$report" <<'PY'
-          import json
-          import os
-          import sys
-          from collections import Counter
-          from pathlib import Path
+          exit $status
 
-          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
-          counts = Counter()
-          files = report.get("files") or {}
-          for file_data in files.values():
-              for mutant in file_data.get("mutants", []):
-                  counts[mutant.get("status", "Unknown")] += 1
-          valid = counts["Killed"] + counts["Survived"] + counts["Timeout"] + counts["NoCoverage"]
-          score = f"{(counts['Killed'] + counts['Timeout']) / valid * 100:.2f}%" if valid else "n/a"
-          lines = [
-              "",
-              "## Frontend mutation testing (MARS.ClientUi)",
-              "",
-              f"- Файлов в отчёте: {len(files)}",
-              f"- Мутантов: {sum(counts.values())} всего; killed {counts['Killed']}, "
-              f"survived {counts['Survived']}, timeout {counts['Timeout']}, "
-              f"no coverage {counts['NoCoverage']}, ignored {counts['Ignored']}",
-              f"- Mutation score: **{score}**",
-          ]
-          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as out:
-              out.write("\n".join(lines) + "\n")
-          PY
-
-      - name: Сохранить отчёты StrykerJS
+      - name: Сохранить результаты frontend mutation
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: frontend-mutation-results
-          path: src/MARS.ClientUi/reports/mutation
+          path: artifacts/frontend-mutation
           retention-days: 14
           if-no-files-found: warn
 

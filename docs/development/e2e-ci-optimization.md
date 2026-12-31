@@ -116,9 +116,12 @@ coverage` занял 7m27s. Разброс времени `frontend coverage` (7
   сборку 19 образов из workflow-файла до этого изменения и поэтому занимал
   20+ минут.
 - `mutation-matrix` и `mutation-targets` пропускаются на `pull_request` и
-  запускаются на push в `main` и `workflow_dispatch`. `mutation-frontend` из
-  `main` сохранён и работает как раньше. `ci-summary.py` знает про пропуск
-  backend-mutation на PR (`--event pull_request`) и учитывает `frontend-build`.
+  запускаются на push в `main` и `workflow_dispatch`. `mutation-frontend` состоит
+  из plan/run/wrapper: на PR mutation score информационный, shards запускаются
+  для изменённых logic-файлов, а агрегированный порог 40 (`--threshold 40` в
+  wrapper) действует на push в `main` и `workflow_dispatch`. `ci-summary.py`
+  знает про пропуск backend-mutation на PR (`--event pull_request`) и учитывает
+  `frontend-build`.
 - Таймауты e2e-джобы — 25 минут, шага сборки стенда — 15 минут, подъёма — 10.
 - `e2e-diagnostics` сохраняется 7 дней только при падении.
 

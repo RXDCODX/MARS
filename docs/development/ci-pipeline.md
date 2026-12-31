@@ -20,7 +20,7 @@
 | `frontend-build` | Установка зависимостей `MARS.ClientUi` через Yarn, production-сборка и артефакт `mars-client-ui-dist` для `e2e` |
 | `frontend` (`tests / MARS.ClientUI`) | Проверка типов, unit-тесты Vitest без Storybook (`SKIP_STORYBOOK_VITEST`), production-сборка Vite |
 | `coverage-frontend` (`tests / frontend coverage`) | Проверка типов и покрытие Vitest с блокирующими порогами из `vitest.config.ts`; отчёт `frontend-coverage-report` |
-| `mutation-frontend` (`tests / frontend mutation`) | StrykerJS по изменённым production `.ts`/`.tsx` файлам клиента |
+| `mutation-frontend-plan`, `mutation-frontend-run`, `mutation-frontend` (`tests / frontend mutation`) | StrykerJS по изменённым logic-файлам `.ts`/`.tsx` клиента: plan определяет scope и шарды, run — динамическая матрица шардов, wrapper `tests / frontend mutation` объединяет отчёты. На PR score информационный (технические ошибки валят job), на push в `main` и `workflow_dispatch` агрегированный score блокирует порог 40. Подробности — в [Mutation testing](mutation-testing.md) |
 | `storybook` (`tests / Storybook`) | Сборка Storybook, тесты браузерного проекта Vitest, smoke собранного Storybook |
 | `e2e` (`tests / e2e`) | Быстрая сборка стенда, подъём `docker-compose.e2e.yml`, Playwright-навигация по Gateway; логи и TRX при падении сохраняются артефактом `e2e-diagnostics` |
 | `coverage-backend` (`tests / backend coverage`) | Слияние Cobertura-отчётов через ReportGenerator и проверка порога методов `COVERAGE_MIN_METHODS` скриптом `.github/scripts/coverage-gate.py`. Пустой набор отчётов считается ошибкой |

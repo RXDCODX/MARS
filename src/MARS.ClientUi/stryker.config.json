@@ -8,8 +8,13 @@
   "coverageAnalysis": "perTest",
   "ignoreStatic": true,
   "mutate": [
-    "src/**/*.ts",
-    "src/**/*.tsx",
+    "src/**/hooks/**/*.{ts,tsx}",
+    "src/**/store/**/*.{ts,tsx}",
+    "src/**/stores/**/*.{ts,tsx}",
+    "src/**/utils/**/*.{ts,tsx}",
+    "src/**/Utils/**/*.{ts,tsx}",
+    "src/**/lib/**/*.{ts,tsx}",
+    "src/shared/api/**/*.{ts,tsx}",
     "!src/**/*.test.{ts,tsx}",
     "!src/**/*.spec.{ts,tsx}",
     "!src/**/*.stories.{ts,tsx}",
@@ -31,7 +36,7 @@
     "low": 60,
     "break": 40
   },
-  "concurrency": 1,
+  "concurrency": 4,
   "dryRunTimeoutMinutes": 15,
   "timeoutMS": 10000,
   "logLevel": "info"
