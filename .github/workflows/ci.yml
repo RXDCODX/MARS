@@ -1025,7 +1025,7 @@ jobs:
       - frontend
       - mutation-frontend-plan
       - mutation-frontend-run
-    if: always() && needs.frontend.result == 'success' && needs['mutation-frontend-plan'].result == 'success'
+    if: always() && needs.frontend.result == 'success'
 
     steps:
       - name: Checkout

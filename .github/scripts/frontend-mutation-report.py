@@ -60,14 +60,18 @@ def merge_reports(report_paths: list[Path]) -> dict[str, Any]:
             raise ReportError(f"Не удалось прочитать {report_path}: {exc}") from exc
         if not isinstance(data, dict):
             raise ReportError(f"Отчёт {report_path} не является JSON-объектом.")
-        files = data.get("files", {})
-        if files is None:
-            files = {}
+        if "files" not in data:
+            raise ReportError(f"В отчёте {report_path} отсутствует поле files.")
+        files = data["files"]
         if not isinstance(files, dict):
             raise ReportError(f"Поле files в {report_path} не является объектом.")
         if base is None:
             base = {key: value for key, value in data.items() if key != "files"}
         for file_key, file_data in files.items():
+            if not isinstance(file_data, dict):
+                raise ReportError(
+                    f"Запись файла {file_key} в {report_path} не является объектом."
+                )
             if file_key in merged_files:
                 raise ReportError(
                     f"Дублирующийся файл в отчётах шардов: {file_key}"
@@ -162,11 +166,17 @@ def run(args: argparse.Namespace) -> int:
     if mode not in {"changed", "full"}:
         return emit("error", f"Неизвестный режим плана: {mode or '(пусто)'}.", [], 1)
 
-    def merge_available() -> tuple[int, dict[str, Any], dict[str, int], int, int, float | None]:
+    def merge_available(
+        *, require_all_shards: bool = True
+    ) -> tuple[int, dict[str, Any], dict[str, int], int, int, float | None]:
         report_paths = find_report_paths(shards_dir)
         if not report_paths:
             raise ReportError(
                 "В артефактах шардов не найден mutation-report.json."
+            )
+        if require_all_shards and shard_count > 0 and len(report_paths) != shard_count:
+            raise ReportError(
+                f"Ожидалось отчётов шардов: {shard_count}, найдено: {len(report_paths)}."
             )
         merged = merge_reports(report_paths)
         merged_path.write_text(
@@ -192,7 +202,9 @@ def run(args: argparse.Namespace) -> int:
         message = f"Шарды мутационного прогона завершились с результатом '{shards_result}'."
         body: list[str] = []
         try:
-            report_count, files, counts, total, valid, score = merge_available()
+            report_count, files, counts, total, valid, score = merge_available(
+                require_all_shards=False
+            )
         except ReportError as exc:
             body.append(f"- Partial reports: {one_line(exc)}")
         else:
@@ -201,6 +213,15 @@ def run(args: argparse.Namespace) -> int:
                 f" Объединено отчётов: {report_count}, файлов: {len(files)}."
             )
         return emit("error", message, body, 1)
+
+    if shards_result != "success":
+        return emit(
+            "error",
+            f"Шарды мутационного прогона завершились с результатом "
+            f"'{shards_result or 'unknown'}', ожидался success.",
+            [],
+            1,
+        )
 
     try:
         report_count, files, counts, total, valid, score = merge_available()
@@ -245,7 +266,7 @@ def self_test() -> int:
         *,
         event: str = "push",
         shards_result: str = "success",
-        shard_count: int = 2,
+        shard_count: Any = 2,
         threshold: float = 40.0,
     ) -> argparse.Namespace:
         return argparse.Namespace(
@@ -304,7 +325,8 @@ def self_test() -> int:
                 }
             },
         )
-        args = make_args(case, "changed", event="push", threshold=40.0)
+        # Expected 2 shards with 2 reports succeeds.
+        args = make_args(case, "changed", event="push", shard_count=2, threshold=40.0)
         assert run(args) == 0, "merge should succeed"
         status = read_status(case)
         assert status["mode"] == "changed", status
@@ -399,6 +421,124 @@ def self_test() -> int:
         assert read_status(missing_root)["mode"] == "error", read_status(missing_root)
         assert not (missing_root / "artifact" / "mutation-report.json").exists()
         assert (missing_root / "summary.md").is_file()
+
+        # Missing shard report (expected 3, found 2) is a technical error.
+        partial_root = tmp / "missing-shard"
+        write_report(
+            partial_root / "shards",
+            "shard-1",
+            {"src/a.ts": {"mutants": [{"status": "Killed"}]}},
+        )
+        write_report(
+            partial_root / "shards",
+            "shard-2",
+            {"src/b.ts": {"mutants": [{"status": "Killed"}]}},
+        )
+        assert run(
+            make_args(
+                partial_root,
+                "changed",
+                event="pull_request",
+                shard_count=3,
+                threshold=0.0,
+            )
+        ) == 1
+        partial_status = read_status(partial_root)
+        assert partial_status["mode"] == "error", partial_status
+        assert "3" in partial_status["message"] and "2" in partial_status["message"]
+        assert not (partial_root / "artifact" / "mutation-report.json").exists()
+        assert "найдено: 2" in (partial_root / "summary.md").read_text(encoding="utf-8")
+
+        # Unexpected extra shard report is also rejected.
+        extra_root = tmp / "extra-shard"
+        write_report(
+            extra_root / "shards",
+            "shard-1",
+            {"src/a.ts": {"mutants": [{"status": "Killed"}]}},
+        )
+        write_report(
+            extra_root / "shards",
+            "shard-2",
+            {"src/b.ts": {"mutants": [{"status": "Killed"}]}},
+        )
+        assert run(
+            make_args(extra_root, "changed", event="pull_request", shard_count=1)
+        ) == 1
+        assert read_status(extra_root)["mode"] == "error", read_status(extra_root)
+
+        # Skipped shards in changed/full mode are a technical error even with reports.
+        skipped_root = tmp / "shards-skipped"
+        write_report(
+            skipped_root / "shards",
+            "shard-1",
+            {"src/a.ts": {"mutants": [{"status": "Killed"}]}},
+        )
+        write_report(
+            skipped_root / "shards",
+            "shard-2",
+            {"src/b.ts": {"mutants": [{"status": "Killed"}]}},
+        )
+        assert run(
+            make_args(
+                skipped_root,
+                "changed",
+                event="pull_request",
+                shard_count=2,
+                shards_result="skipped",
+                threshold=0.0,
+            )
+        ) == 1
+        skipped_status = read_status(skipped_root)
+        assert skipped_status["mode"] == "error", skipped_status
+        assert "skipped" in skipped_status["message"], skipped_status
+        assert not (skipped_root / "artifact" / "mutation-report.json").exists()
+
+        # Empty mode from a failed plan job is a technical error.
+        empty_mode_root = tmp / "empty-mode"
+        assert run(
+            make_args(
+                empty_mode_root,
+                "",
+                event="pull_request",
+                shard_count="",
+                shards_result="skipped",
+            )
+        ) == 1
+        empty_status = read_status(empty_mode_root)
+        assert empty_status["mode"] == "error", empty_status
+        assert "Неизвестный режим" in empty_status["message"], empty_status
+        assert "Mode: `error`" in (empty_mode_root / "summary.md").read_text(
+            encoding="utf-8"
+        )
+
+        # Malformed reports (missing files / null files / non-object file entry)
+        # are rejected instead of being treated as empty valid reports.
+        for name, raw_payload in (
+            ("malformed-empty", "{}"),
+            ("malformed-null-files", '{"files": null}'),
+            ("malformed-file-entry", '{"files": {"src/x.ts": []}}'),
+        ):
+            malformed_root = tmp / name
+            malformed_report = (
+                malformed_root / "shards" / "shard-1" / "mutation-report.json"
+            )
+            malformed_report.parent.mkdir(parents=True, exist_ok=True)
+            malformed_report.write_text(raw_payload, encoding="utf-8")
+            assert run(
+                make_args(
+                    malformed_root,
+                    "changed",
+                    event="pull_request",
+                    shard_count=1,
+                    threshold=0.0,
+                )
+            ) == 1
+            malformed_status = read_status(malformed_root)
+            assert malformed_status["mode"] == "error", (name, malformed_status)
+            assert not (
+                malformed_root / "artifact" / "mutation-report.json"
+            ).exists(), name
+            assert (malformed_root / "summary.md").is_file(), name
 
         # Shard failure is a technical error even on PR, but merges available reports.
         failure_root = tmp / "shards-failed"
