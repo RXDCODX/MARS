@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="112" y1="84" x2="918" y2="946" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#191D26"/>
+      <stop offset=".52" stop-color="#0D1117"/>
+      <stop offset="1" stop-color="#080A0F"/>
+    </linearGradient>
+    <radialGradient id="redAtmosphere" cx="0" cy="0" r="1" gradientTransform="matrix(0 535 -535 0 512 445)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E53228" stop-opacity=".24"/>
+      <stop offset=".52" stop-color="#E53228" stop-opacity=".075"/>
+      <stop offset="1" stop-color="#E53228" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="mark" x1="280" y1="330" x2="754" y2="705" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF7168"/>
+      <stop offset=".48" stop-color="#F0443C"/>
+      <stop offset="1" stop-color="#C81E1E"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="206" y1="275" x2="846" y2="782" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF6B62" stop-opacity=".05"/>
+      <stop offset=".34" stop-color="#FF5149" stop-opacity=".8"/>
+      <stop offset=".68" stop-color="#E53228" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#E53228" stop-opacity=".04"/>
+    </linearGradient>
+    <linearGradient id="node" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#FF8A80"/>
+      <stop offset="1" stop-color="#E53228"/>
+    </linearGradient>
+    <filter id="softGlow" x="90" y="130" width="844" height="750" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <filter id="nodeGlow" x="-100%" y="-100%" width="300%" height="300%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="11" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="clip">
+      <rect x="36" y="36" width="952" height="952" rx="224"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#clip)">
+    <rect x="36" y="36" width="952" height="952" rx="224" fill="url(#bg)"/>
+    <rect x="36" y="36" width="952" height="952" fill="url(#redAtmosphere)"/>
+
+    <!-- Restrained technical grid -->
+    <g stroke="#A8B0BD" stroke-opacity=".045" stroke-width="2">
+      <path d="M196 36V988M356 36V988M516 36V988M676 36V988M836 36V988"/>
+      <path d="M36 196H988M36 356H988M36 516H988M36 676H988M36 836H988"/>
+    </g>
+
+    <!-- System orbit and links -->
+    <path d="M185 418C236 245 391 178 512 178C653 178 793 255 839 418" stroke="url(#orbit)" stroke-width="8" stroke-linecap="round" opacity=".8"/>
+    <path d="M202 646C272 797 389 852 512 852C646 852 766 785 822 646" stroke="url(#orbit)" stroke-width="7" stroke-linecap="round" opacity=".55"/>
+    <path d="M185 418L274 418M839 418L750 418M512 852V760" stroke="#E53228" stroke-opacity=".34" stroke-width="5" stroke-linecap="round"/>
+
+    <!-- Soft red bloom beneath the central monogram -->
+    <path d="M286 690V350L512 578L738 350V690" stroke="#E53228" stroke-width="116" stroke-linecap="round" stroke-linejoin="round" opacity=".48" filter="url(#softGlow)"/>
+
+    <!-- M: a compact system mark -->
+    <path d="M286 690V350L512 578L738 350V690" stroke="url(#mark)" stroke-width="82" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M305 386L305 668M719 386V668" stroke="#FF9A92" stroke-opacity=".27" stroke-width="8" stroke-linecap="round"/>
+
+    <!-- Core node at the meeting point -->
+    <circle cx="512" cy="578" r="34" fill="#0D1117" stroke="#FF6A61" stroke-width="10"/>
+    <circle cx="512" cy="578" r="13" fill="#FFF0EE"/>
+    <circle cx="512" cy="578" r="52" stroke="#E53228" stroke-opacity=".18" stroke-width="4"/>
+
+    <!-- Connected service nodes -->
+    <g filter="url(#nodeGlow)">
+      <circle cx="185" cy="418" r="18" fill="url(#node)"/>
+      <circle cx="839" cy="418" r="18" fill="url(#node)"/>
+      <circle cx="512" cy="852" r="16" fill="url(#node)"/>
+    </g>
+    <circle cx="185" cy="418" r="6" fill="#FFF2F0"/>
+    <circle cx="839" cy="418" r="6" fill="#FFF2F0"/>
+    <circle cx="512" cy="852" r="5" fill="#FFF2F0"/>
+
+    <!-- Fine inner frame -->
+    <rect x="53" y="53" width="918" height="918" rx="210" stroke="#AAB3C2" stroke-opacity=".12" stroke-width="2"/>
+    <path d="M224 72H800" stroke="#FF5149" stroke-opacity=".23" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <rect x="36" y="36" width="952" height="952" rx="224" stroke="#737B88" stroke-opacity=".25" stroke-width="3"/>
+</svg>
