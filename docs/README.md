@@ -94,6 +94,8 @@
 | [Межсервисные события: Wolverine + RabbitMQ](architecture/messaging-wolverine.md) | Контракты, reflection discovery, публикация через `IMessageBus`, listener-классы, exchange/queue, DLQ, конфигурация и тесты |
 | [Бизнес-логирование в MARS](architecture/business-activity-logging.md) | Единый `IBusinessActivityLogger`, формат бизнес-активностей, Loki labels, Dashboard API, доступ и проверка |
 | [Константы проекта](architecture/constants.md) | `MARS.Shared.Constants`, правило хранения общих `const`, структура, исключения и Docker-сборка |
+| [Архитектурные инварианты сервисов](architecture/runtime-invariants.md) | Владение подключением Twitch, gRPC-контракты и порты, готовность схемы БД |
+| [Наблюдаемость MARS](architecture/observability.md) | Стек метрик, логов, трейсов и алертов, панели, порты, тома, Tempo вместо Jaeger |
 
 ### `development/` — сборка, CI и тесты
 
@@ -104,12 +106,16 @@
 | [Дрейф OpenAPI-контрактов и API MARS.ClientUi](development/contracts-drift.md) | Офлайн-экспорт `--generate-api`, merged-схемы, Alerts-снимки, генерация `src/shared/api`, проверка в CI и `verify` |
 | [Интеграционные тесты сервисов](development/integration-tests.md) | Матрица host-сервисов, Testcontainers, `.env`-блокеры и живые проверки |
 | [Mutation testing (Stryker.NET и StrykerJS)](development/mutation-testing.md) | Настройка, запуск и анализ mutation-тестов backend и frontend |
+| [Локальный стенд MARS](development/local-stack.md) | Dev и production compose, скрипты `stack`/`ports`, хостовые порты, переменные окружения, admin-API и базы данных |
+| [CI-конвейер MARS](development/ci-pipeline.md) | Задачи GitHub Actions, матрица тестов, покрытие, e2e и автоформатирование |
+| [Релиз и развёртывание](development/release-and-deploy.md) | Публикация образов по тегу, локальный `release`, `deploy` из опубликованных образов |
 
 ### `services/` — сервисы и интеграции
 
 | Документ | Назначение |
 |---|---|
 | [Discord Gateway: переподключение и диагностика](services/discord-gateway.md) | Супервизор подключения бота к Discord, watchdog, переподключение, статус в API и панели |
+| [MARS.AudioController: управление звуком на Windows-хосте](services/audio-controller.md) | Запуск, REST API, координация mute, настройки и откат сервиса вне Docker |
 | [Lavalink — аудио-узел Discord](services/lavalink.md) | Релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
 | [MARS.OBS: OBS WebSocket v5, пауза и восстановление browser sources](services/obs.md) | Прямое управление OBS WebSocket v5, сцена и источник паузы, скриншоты и восстановление зависших browser sources через CDP |
 | [Slash-команды Discord и ответы в interaction](services/discord-commands.md) | Публикация меню по гильдиям, вызов команд, корреляция и доставка ответа в interaction с fallback в канал |
