@@ -5,6 +5,7 @@
 | Документ | Назначение |
 |---|---|
 | [Discord Gateway: переподключение и диагностика](discord-gateway.md) | Супервизор подключения бота к Discord, watchdog, переподключение, статус в API и панели |
+| [MARS.AudioController: управление звуком на Windows-хосте](audio-controller.md) | Запуск, REST API, координация mute, настройки и откат сервиса вне Docker |
 | [Lavalink — аудио-узел Discord](lavalink.md) | Релей TTS от хаба до канала, зачем нужен, порт, пароль, диагностика и проверка |
 | [MARS.OBS: OBS WebSocket v5, пауза и восстановление browser sources](obs.md) | Прямое управление OBS WebSocket v5, сцена и источник паузы, скриншоты и восстановление зависших browser sources через CDP |
 | [Slash-команды Discord и ответы в interaction](discord-commands.md) | Публикация меню по гильдиям, вызов команд, корреляция и доставка ответа в interaction с fallback в канал |

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import marsIcon from "@/assets/mars-icon.svg";
 import ThemeToggle from "@/components/ThemeToggle";
 
 import DesktopNavigation from "./DesktopNavigation";
@@ -34,12 +35,12 @@ const HeaderBrand = () => (
     aria-label="MARS — на главную"
     className="flex items-center gap-2.5 rounded-lg px-1 py-1 no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--site-focus-ring,var(--site-border-accent))]"
   >
-    <span
+    <img
+      src={marsIcon}
+      alt=""
       aria-hidden="true"
-      className="flex h-7 w-7 items-center justify-center rounded-md bg-[var(--site-text-primary)] text-[13px] font-semibold text-[var(--site-bg-primary)]"
-    >
-      M
-    </span>
+      className="h-7 w-7 rounded-md"
+    />
     <span className="text-[15px] font-semibold tracking-tight text-[var(--site-text-primary)]">
       MARS
     </span>
