@@ -607,7 +607,10 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
 3. **`mutation-testing`** — после успешной сборки и backend-тестов запускает
    Stryker по 43 backend-целям с ограниченным пулом параллельных процессов.
    **`tests / frontend mutation`** запускает StrykerJS по unit-тестам `MARS.ClientUi`
-   для изменённых production `.ts`/`.tsx` файлов с блокирующим порогом mutation score.
+   для logic-файлов (`hooks`, `store`, `stores`, `utils`, `lib`, `shared/api`):
+   изменённые файлы шардируются по джобам, отчёты объединяются, а на PR mutation
+   score информационный — блокирующий порог 40 действует на push в `main` и
+   `workflow_dispatch`.
 4. **`frontend`** — Node 24 + Yarn 4: установка lock-файла, проверка TypeScript,
    Vitest и production-сборка Vite.
 5. **`e2e`** — собирает сервисы `docker-compose.e2e.yml` (client-ui из артефакта
@@ -620,8 +623,9 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    health checks, запускает Playwright-навигацию по Gateway тремя шардами по
    trait `Shard` и гарантированно останавливает стенд после проверки. Логи
    стенда, TRX и тайминги при падении сохраняются артефактом `e2e-diagnostics`.
-   GHCR/BuildKit-кеш не используется. Mutation testing в PR не запускается (он
-   идёт на push в `main` и вручную), чтобы укладывать PR-проверки в 12 минут.
+   GHCR/BuildKit-кеш не используется. Backend mutation testing в PR не запускается
+   (он идёт на push в `main` и вручную), чтобы укладывать PR-проверки в 12 минут;
+   frontend mutation на PR запускается шардированно и носит информационный характер.
    Измерения, архитектура и ограничения — в
    [`docs/development/e2e-ci-optimization.md`](docs/development/e2e-ci-optimization.md).
 6. **`tests / backend coverage`** — после успешных backend-тестов объединяет
