@@ -19,6 +19,18 @@
       Include="wwwroot\storage-ui.js"
       LogicalName="MARS.MediaStorage.Presentation.Storage.wwwroot.storage-ui.js"
     />
+    <EmbeddedResource
+      Include="wwwroot\favicon.svg"
+      LogicalName="MARS.MediaStorage.Presentation.Storage.wwwroot.favicon.svg"
+    />
+    <EmbeddedResource
+      Include="wwwroot\favicon-32.png"
+      LogicalName="MARS.MediaStorage.Presentation.Storage.wwwroot.favicon-32.png"
+    />
+    <EmbeddedResource
+      Include="wwwroot\apple-touch-icon.png"
+      LogicalName="MARS.MediaStorage.Presentation.Storage.wwwroot.apple-touch-icon.png"
+    />
   </ItemGroup>
 
   <ItemGroup>

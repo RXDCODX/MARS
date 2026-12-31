@@ -97,6 +97,23 @@ public class PlayerPageAssetTests
         }
     }
 
+    [Fact]
+    public void Player_page_brand_icons_are_served_by_static_web_assets()
+    {
+        var markup = File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Player", "Player.cshtml")
+        );
+        var routes = LoadHostAssetRoutes();
+
+        foreach (var icon in new[] { "favicon.svg", "favicon-32.png" })
+        {
+            var path = PlayerContentPrefix + icon;
+
+            Assert.Contains($"~/{path}", markup, StringComparison.Ordinal);
+            Assert.Contains(path, routes);
+        }
+    }
+
     /// <summary>
     /// Без PathBase <c>~/</c> разворачивается в корень приложения.
     /// </summary>

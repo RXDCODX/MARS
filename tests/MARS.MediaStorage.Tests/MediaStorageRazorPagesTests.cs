@@ -498,6 +498,44 @@ public sealed class MediaStorageRazorPagesTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotModified, notModified.StatusCode);
     }
 
+    [Fact]
+    public async Task StorageUiAssets_ServeBrandIconsAndLayoutUsesThemInsteadOfInlineIcon()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var svgResponse = await _client.GetAsync(
+            "/storage-ui/assets/favicon.svg",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, svgResponse.StatusCode);
+        Assert.Equal("image/svg+xml", svgResponse.Content.Headers.ContentType?.MediaType);
+        var svg = await svgResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("<svg", svg, StringComparison.Ordinal);
+
+        using var faviconPngResponse = await _client.GetAsync(
+            "/storage-ui/assets/favicon-32.png",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, faviconPngResponse.StatusCode);
+        Assert.Equal("image/png", faviconPngResponse.Content.Headers.ContentType?.MediaType);
+
+        using var appleTouchIconResponse = await _client.GetAsync(
+            "/storage-ui/assets/apple-touch-icon.png",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, appleTouchIconResponse.StatusCode);
+        Assert.Equal("image/png", appleTouchIconResponse.Content.Headers.ContentType?.MediaType);
+
+        using var pageResponse = await _client.GetAsync(
+            "/storage-ui/index.html",
+            cancellationToken
+        );
+        Assert.Equal(HttpStatusCode.OK, pageResponse.StatusCode);
+        var html = await pageResponse.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Contains("/storage-ui/assets/favicon.svg", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("data:image/svg+xml", html, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("success", "success", "i-check")]
     [InlineData("warning", "warning", "i-alert")]

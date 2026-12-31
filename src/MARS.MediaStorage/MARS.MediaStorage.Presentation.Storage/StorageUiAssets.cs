@@ -27,6 +27,9 @@ public static class StorageUiAssets
     {
         ["storage-ui.css"] = "text/css; charset=utf-8",
         ["storage-ui.js"] = "text/javascript; charset=utf-8",
+        ["favicon.svg"] = "image/svg+xml",
+        ["favicon-32.png"] = "image/png",
+        ["apple-touch-icon.png"] = "image/png",
     };
 
     private static readonly Dictionary<string, string> ResourceNames = new(
@@ -35,6 +38,10 @@ public static class StorageUiAssets
     {
         ["storage-ui.css"] = "MARS.MediaStorage.Presentation.Storage.wwwroot.storage-ui.css",
         ["storage-ui.js"] = "MARS.MediaStorage.Presentation.Storage.wwwroot.storage-ui.js",
+        ["favicon.svg"] = "MARS.MediaStorage.Presentation.Storage.wwwroot.favicon.svg",
+        ["favicon-32.png"] = "MARS.MediaStorage.Presentation.Storage.wwwroot.favicon-32.png",
+        ["apple-touch-icon.png"] =
+            "MARS.MediaStorage.Presentation.Storage.wwwroot.apple-touch-icon.png",
     };
 
     private static readonly ConcurrentDictionary<string, StorageUiAsset> Cache = new(
