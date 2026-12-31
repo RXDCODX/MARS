@@ -157,7 +157,7 @@ StrykerJS не поддерживает browser mode. Для него завед
 | `coverageAnalysis` | `perTest` | Runner всегда использует per-test покрытие |
 | `ignoreStatic` | `true` | Статические мутанты без per-test покрытия игнорируются: иначе каждый прогонял бы весь набор unit-тестов |
 | `reporters` | `html`, `json`, `clear-text`, `progress` | Отчёты в `reports/mutation/`, JSON — `mutation-report.json` |
-| `thresholds` | `high: 80`, `low: 60`, `break: 40` | Порог для агрегата в wrapper-джобе на `main`/`workflow_dispatch`; shards запускаются с `--thresholds.break 0` |
+| `thresholds` | `high: 80`, `low: 60`, `break: 40` | Ориентир и `break` в конфиге; shards получают временную копию `stryker.shard.config.json` с `break: 0`, а агрегированный порог 40 проверяет wrapper-джоба (`--threshold 40`) |
 | `concurrency` | `4` | Параллельные workers; проверено на Stryker 10.1.1 / Vitest 5.1.0 — dry-run deadlock отсутствует. Dry run в Vitest `related`-режиме всё ещё выполняется одним worker, поэтому тяжёлые общие импорты по-прежнему влияют на время dry run |
 
 Порог `break` выставлен по локальному baseline-замеру представительного файла
@@ -187,23 +187,27 @@ baseline выполняется отдельно и долго. Порог мо�
    - `skip` — PR без базы diff: StrykerJS не запускается и PR не блокируется, в
      summary выводится предупреждение.
 2. **`mutation-frontend-run`** — динамическая матрица шардов, `timeout-minutes: 30`
-   на шард; каждый шард запускает
-   `npx stryker run --mutate "<files>" --thresholds.break 0` и загружает артефакт
-   `frontend-mutation-shard-N`.
+   на шард; каждый шард создаёт из `stryker.config.json` временную копию
+   `stryker.shard.config.json` с `thresholds.break = 0` и запускает
+   `npx stryker run stryker.shard.config.json --mutate "$MUTATION_FILES"`, затем
+   загружает артефакт `frontend-mutation-shard-N`.
 3. **`mutation-frontend`** (стабильное имя статуса `tests / frontend mutation`) —
    скачивает шард-артефакты, объединяет отчёты в один `mutation-report.json` и
    загружает артефакт `frontend-mutation-results` на 14 дней: всегда `status.txt`
    (`mode`, `shards`, `message`), а `mutation-report.json` — только для режимов
-   `changed`/`full` при наличии отчёта. Wrapper применяет порог `break: 40` к
-   агрегированному score на push в `main` и `workflow_dispatch`. На PR mutation
-   score и отчёт информационные и job не валят, но технические ошибки
-   (упавший/отменённый шард, отсутствие отчёта) завершают job ошибкой. Сводка
-   выводится в job summary и в общую сводку `ci-summary` / комментарий PR.
+   `changed`/`full` при наличии отчёта. Wrapper проверяет агрегированный порог 40
+   через `frontend-mutation-report.py --threshold 40` (значение задано в workflow,
+   в `stryker.config.json` остаётся `break: 40`) на push в `main` и
+   `workflow_dispatch`. На PR mutation score и отчёт информационные и job не
+   валят, но технические ошибки (упавший/отменённый шард, отсутствие отчёта)
+   завершают job ошибкой. Сводка выводится в job summary и в общую сводку
+   `ci-summary` / комментарий PR.
 
 `ci-summary` читает `status.txt` и объединённый отчёт: для режимов `skip`/`none`
 он показывает, что StrykerJS не запускался (для `skip` — с предупреждением, что
-база diff на PR недоступна), для `error` — сообщение статуса, а при наличии
-отчёта — файлы, число шардов, режим, mutation score и мутантов.
+база diff на PR недоступна), для `error` — сообщение об ошибке, а частичный
+объединённый отчёт (если успел собраться) помечается как partial; при наличии
+отчёта без ошибки — файлы, число шардов, режим, mutation score и мутантов.
 
 Локальный запуск:
 
@@ -227,11 +231,14 @@ Backend на первом этапе CI **не блокирует слияние
 - пороги в конфиге сохранены как ориентир (`high/low`);
 - `break` установлен в `0`, чтобы не валить пайплайн только из-за процента.
 
-Frontend использует блокирующий `break: 40`, но только на push в `main` и
-`workflow_dispatch`: wrapper-джоба проверяет агрегированный score объединённого
+Frontend использует блокирующий агрегированный порог 40, но только на push в
+`main` и `workflow_dispatch`: wrapper запускает
+`frontend-mutation-report.py --threshold 40` (порог задан в workflow; в
+`stryker.config.json` остаётся `break: 40`) и проверяет score объединённого
 отчёта. На pull request mutation score и отчёт информационные и job не валят;
 технические ошибки (упавший/отменённый шард, отсутствие отчёта) завершают job
-ошибкой на любом событии. Shards запускаются с `--thresholds.break 0`, чтобы
-порог применялся к агрегату, а не к каждому шарду. Ошибки сборки, первоначального
-запуска тестов и самого Stryker/StrykerJS в обоих случаях завершают
-соответствующий mutation job с ошибкой.
+ошибкой на любом событии. Shards запускаются с временной копией
+`stryker.shard.config.json`, где `thresholds.break = 0`, чтобы порог применялся
+к агрегату, а не к каждому шарду. Ошибки сборки, первоначального запуска тестов и
+самого Stryker/StrykerJS в обоих случаях завершают соответствующий mutation job
+с ошибкой.

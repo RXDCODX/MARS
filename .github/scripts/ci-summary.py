@@ -416,6 +416,22 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
             "Frontend mutation testing was **skipped** (frontend tests did not succeed or the job "
             "was not run)."
         )
+    elif frontend_mode == "error":
+        reason = frontend_message or "frontend mutation pipeline reported an error"
+        lines.append(
+            f"Frontend mutation testing failed: {md(reason)} (mode: {code('error')})."
+        )
+        if frontend_mutation:
+            m = frontend_mutation["mutants"]
+            lines.append(
+                f"**Partial merged report:** {frontend_mutation['files']} files, "
+                f"mutation score **{frontend_mutation['mutation_score']}** "
+                f"({frontend_mutation['valid_mutants']} valid mutants); "
+                f"{sum(m.values())} total mutants; {m['Killed']} killed, "
+                f"{m['Survived']} survived, {m['Timeout']} timed out, "
+                f"{m['NoCoverage']} without coverage, {m['Ignored']} ignored, "
+                f"{m['CompileError']} compile errors, {m['RuntimeError']} runtime errors."
+            )
     elif frontend_mutation:
         m = frontend_mutation["mutants"]
         lines.extend([
@@ -446,11 +462,6 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
             "No changed frontend logic files were found, so StrykerJS was not run for this "
             f"change (mode: {code('none')})."
         )
-    elif frontend_mode == "error":
-        reason = frontend_message or "frontend mutation pipeline reported an error"
-        lines.append(
-            f"Frontend mutation testing failed: {md(reason)} (mode: {code('error')})."
-        )
     elif args.frontend_mutation_result == "success":
         lines.append(
             "No frontend mutation report or status was found. If no frontend logic files "
@@ -473,7 +484,7 @@ def render(args: argparse.Namespace, tests: list[dict[str, Any]],
         "- Frontend mutation testing is non-blocking on " + code("pull_request") + ": mutation "
         "score and report are informational, while technical errors (failed or cancelled shard, "
         "missing report) still fail the job. StrykerJS mutates logic files only and runs sharded "
-        "with a merged report; break threshold 40 blocks CI only on push to "
+        "with a merged report; the aggregate threshold 40 blocks CI only on push to "
         + code("main") + " and " + code("workflow_dispatch") + ".",
         "",
     ])

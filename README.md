@@ -609,8 +609,8 @@ python .\.github\scripts\coverage-gaps.py --merged coverage-local/coverage-repor
    **`tests / frontend mutation`** запускает StrykerJS по unit-тестам `MARS.ClientUi`
    для logic-файлов (`hooks`, `store`, `stores`, `utils`, `lib`, `shared/api`):
    изменённые файлы шардируются по джобам, отчёты объединяются, а на PR mutation
-   score информационный — блокирующий порог 40 действует на push в `main` и
-   `workflow_dispatch`.
+   score информационный — блокирующий агрегированный порог 40 действует на push
+   в `main` и `workflow_dispatch`.
 4. **`frontend`** — Node 24 + Yarn 4: установка lock-файла, проверка TypeScript,
    Vitest и production-сборка Vite.
 5. **`e2e`** — собирает сервисы `docker-compose.e2e.yml` (client-ui из артефакта
