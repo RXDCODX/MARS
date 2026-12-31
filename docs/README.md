@@ -105,6 +105,7 @@
 | [Ускорение e2e и PR-критического пути CI](development/e2e-ci-optimization.md) | Измерения, архитектура, ограничения и эксплуатация e2e-прогона |
 | [Дрейф OpenAPI-контрактов и API MARS.ClientUi](development/contracts-drift.md) | Офлайн-экспорт `--generate-api`, merged-схемы, Alerts-снимки, генерация `src/shared/api`, проверка в CI и `verify` |
 | [Интеграционные тесты сервисов](development/integration-tests.md) | Матрица host-сервисов, Testcontainers, `.env`-блокеры и живые проверки |
+| [Тестирование и покрытие кода](development/testing.md) | Устройство .NET-тестов и Testcontainers, MTP-фильтры, `coverlet.MTP`, локальное покрытие, проверки клиента и `routes.generated.json` |
 | [Mutation testing (Stryker.NET и StrykerJS)](development/mutation-testing.md) | Настройка, запуск и анализ mutation-тестов backend и frontend |
 | [Локальный стенд MARS](development/local-stack.md) | Dev и production compose, скрипты `stack`/`ports`, хостовые порты, переменные окружения, admin-API и базы данных |
 | [CI-конвейер MARS](development/ci-pipeline.md) | Задачи GitHub Actions, матрица тестов, покрытие, e2e и автоформатирование |
