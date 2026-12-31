@@ -50,6 +50,15 @@
     <CSharpier_Bypass>true</CSharpier_Bypass>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true'">
+    <!--
+      Иконка .exe веб-хостов. Лежит в src/MARS.Shared/Branding, потому что эта
+      папка целиком копируется всеми Dockerfile (COPY с флагом parents от src/MARS.Shared/),
+      поэтому путь работает и локально, и в Docker-сборке.
+    -->
+    <ApplicationIcon>$(MSBuildThisFileDirectory)src/MARS.Shared/Branding/mars.ico</ApplicationIcon>
+  </PropertyGroup>
+
   <ItemGroup>
     <!--
       SixLabors.ImageSharp 3.1.12 (discord) получил два advisory, но исправленные
