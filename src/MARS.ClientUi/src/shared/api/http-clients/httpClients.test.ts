@@ -25,6 +25,7 @@ import {
 import { Leaderboard } from "./Leaderboard";
 import { LinkRules } from "./LinkRules";
 import { LoggerTest } from "./LoggerTest";
+import { MediaAlerts } from "./MediaAlerts";
 import { MediaDownloadArtifacts } from "./MediaDownloadArtifacts";
 import { MediaInfoApi } from "./MediaInfoApi";
 import { MediaStorage } from "./MediaStorage";
@@ -82,6 +83,7 @@ const clients: Array<[string, ClientCtor]> = [
   ["Leaderboard", Leaderboard],
   ["LinkRules", LinkRules],
   ["LoggerTest", LoggerTest],
+  ["MediaAlerts", MediaAlerts],
   ["MediaDownloadArtifacts", MediaDownloadArtifacts],
   ["MediaInfoApi", MediaInfoApi],
   ["MediaStorage", MediaStorage],
@@ -224,6 +226,28 @@ describe("сгенерированные и ручные API-клиенты", ()
       }
     });
   }
+});
+
+describe("MediaAlerts (контракт generated-клиента)", () => {
+  it("alertsMediaAlertsCreate отправляет POST /api/Alerts/media-alerts", async () => {
+    const client = new MediaAlerts();
+    const stub = vi.fn(async () => ({ data: { success: true } }));
+
+    client.request = stub as never;
+
+    const body = { id: "media-1" } as never;
+
+    await client.alertsMediaAlertsCreate(body);
+
+    expect(stub).toHaveBeenCalledTimes(1);
+    expect(stub).toHaveBeenCalledWith(
+      expect.objectContaining({
+        path: "/api/Alerts/media-alerts",
+        method: "POST",
+        body,
+      })
+    );
+  });
 });
 
 /** Доступ к защищённым помощникам HttpClient. */

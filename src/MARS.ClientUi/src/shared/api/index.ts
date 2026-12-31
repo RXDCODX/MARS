@@ -38,6 +38,7 @@ export { HelloVideos } from "./http-clients/HelloVideos";
 export { Leaderboard } from "./http-clients/Leaderboard";
 export { LinkRules } from "./http-clients/LinkRules";
 export { LoggerTest } from "./http-clients/LoggerTest";
+export { MediaAlerts } from "./http-clients/MediaAlerts";
 export { MediaDownloadArtifacts } from "./http-clients/MediaDownloadArtifacts";
 export { MediaInfoApi } from "./http-clients/MediaInfoApi";
 export { MediaStorage } from "./http-clients/MediaStorage";

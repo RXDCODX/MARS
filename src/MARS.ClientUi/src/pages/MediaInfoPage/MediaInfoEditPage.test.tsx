@@ -14,11 +14,21 @@ const api = vi.hoisted(() => ({
   remove: vi.fn(),
 }));
 
+const mediaAlertsApi = vi.hoisted(() => ({
+  alertsMediaAlertsCreate: vi.fn(),
+}));
+
 vi.mock("@/shared/api/http-clients/MediaInfoApi", () => ({
   MediaInfoApi: class {
     mediaInfoApiDetail = api.detail;
     mediaInfoApiUpdate = api.update;
     mediaInfoApiDelete = api.remove;
+  },
+}));
+
+vi.mock("@/shared/api/http-clients/MediaAlerts", () => ({
+  MediaAlerts: class {
+    alertsMediaAlertsCreate = mediaAlertsApi.alertsMediaAlertsCreate;
   },
 }));
 
@@ -42,6 +52,11 @@ const renderPage = () =>
       </MemoryRouter>
     </Providers>
   );
+
+beforeEach(() => {
+  mediaAlertsApi.alertsMediaAlertsCreate.mockReset();
+  mediaAlertsApi.alertsMediaAlertsCreate.mockResolvedValue(undefined);
+});
 
 describe("MediaInfoEditPage", () => {
   beforeEach(() => {
@@ -374,5 +389,174 @@ describe("MediaInfoEditPage (навигация, файл, reward, ошибки)
     };
     expect(parsed.textInfo.triggerWord).toContain("!");
     expect(parsed.textInfo.text).toContain("Привет");
+  });
+});
+
+describe("MediaInfoEditPage (запуск алерта)", () => {
+  const mediaWithPath = createDefaultMediaInfo({
+    id: "media-1",
+    metaInfo: {
+      ...createDefaultMediaInfo().metaInfo,
+      displayName: "Сохранённый алерт",
+    },
+    fileInfo: {
+      ...createDefaultMediaInfo().fileInfo,
+      fileName: "alert.png",
+      filePath: "/Alerts/uploaded_mems/alert.png",
+    },
+  });
+
+  beforeEach(() => {
+    api.detail.mockReset();
+    api.detail.mockResolvedValue({
+      data: { success: true, data: mediaWithPath },
+    });
+    api.update.mockReset();
+    api.update.mockResolvedValue({
+      data: { success: true, result: mediaWithPath },
+    });
+    api.remove.mockReset();
+    api.remove.mockResolvedValue({ data: { success: true } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("отправляет текущее состояние формы с несохранёнными правками и не меняет форму", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    await user.clear(screen.getByTestId("input-display-name"));
+    await user.type(screen.getByTestId("input-display-name"), "Новое имя");
+    await user.type(screen.getByTestId("input-alert-text"), "Привет");
+    await user.click(screen.getByTestId("button-launch-alert"));
+
+    await waitFor(() => {
+      expect(mediaAlertsApi.alertsMediaAlertsCreate).toHaveBeenCalledTimes(1);
+    });
+    const payload = mediaAlertsApi.alertsMediaAlertsCreate.mock
+      .calls[0]![0] as {
+      metaInfo: { displayName: string };
+      textInfo: { text: string };
+    };
+    expect(payload.metaInfo.displayName).toBe("Новое имя");
+    expect(payload.textInfo.text).toBe("Привет");
+    expect(
+      await screen.findByText("Алерт отправлен в /pyroalerts")
+    ).toBeTruthy();
+    expect(screen.getByTestId("input-display-name")).toHaveValue("Новое имя");
+    expect(screen.getByTestId("input-alert-text")).toHaveValue("Привет");
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it("блокирует запуск, пока выбран новый несохранённый файл", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("URL", {
+      ...URL,
+      createObjectURL: vi.fn(() => "blob:chosen-file"),
+      revokeObjectURL: vi.fn(),
+    });
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    const file = new File(["data"], "sound.mp3", { type: "audio/mpeg" });
+    fireEvent.change(screen.getByTestId("input-file-upload"), {
+      target: { files: [file] },
+    });
+    await user.click(screen.getByTestId("button-launch-alert"));
+
+    expect(
+      await screen.findByText(
+        "Ошибка: Сначала сохраните изменения: новый файл ещё не загружен на сервер"
+      )
+    ).toBeTruthy();
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
+  });
+
+  it("блокирует запуск без пути к файлу", async () => {
+    api.detail.mockResolvedValue({
+      data: {
+        success: true,
+        data: createDefaultMediaInfo({
+          id: "media-1",
+          metaInfo: {
+            ...createDefaultMediaInfo().metaInfo,
+            displayName: "Без пути",
+          },
+          fileInfo: {
+            ...createDefaultMediaInfo().fileInfo,
+            fileName: "",
+            filePath: "  ",
+          },
+        }),
+      },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-launch-alert"));
+
+    expect(
+      await screen.findByText("Ошибка: У медиа не указан путь к файлу")
+    ).toBeTruthy();
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
+  });
+
+  it("ошибка отправки показывается в inline alert", async () => {
+    mediaAlertsApi.alertsMediaAlertsCreate.mockRejectedValueOnce(
+      new Error("Сервис недоступен")
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-launch-alert"));
+
+    expect(await screen.findByText("Ошибка: Сервис недоступен")).toBeTruthy();
+  });
+
+  it("во время отправки кнопка заблокирована и показывает загрузку", async () => {
+    const pending = Promise.withResolvers<void>();
+    mediaAlertsApi.alertsMediaAlertsCreate.mockReturnValueOnce(pending.promise);
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    const button = screen.getByTestId("button-launch-alert");
+    await user.click(button);
+
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(button.className).toContain("ant-btn-loading");
+    pending.resolve();
+    await waitFor(() => expect(button).not.toBeDisabled());
+  });
+
+  it("предпросмотр показывает имя файла, если displayName пустой", async () => {
+    api.detail.mockResolvedValue({
+      data: {
+        success: true,
+        data: createDefaultMediaInfo({
+          id: "media-1",
+          metaInfo: {
+            ...createDefaultMediaInfo().metaInfo,
+            displayName: " ".repeat(3),
+          },
+          fileInfo: {
+            ...createDefaultMediaInfo().fileInfo,
+            fileName: "",
+            filePath: String.raw`Alerts\dante\dante.webm`,
+          },
+        }),
+      },
+    });
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { name: "dante.webm", level: 2 })
+    ).toBeTruthy();
   });
 });

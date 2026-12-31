@@ -155,6 +155,21 @@ describe("MediaInfoFormSections", () => {
       "/Alerts/uploaded_mems/picture.png"
     );
   });
+
+  it("alt предпросмотра берёт имя файла, если displayName пустой", () => {
+    const formData = createDefaultMediaInfo();
+    formData.fileInfo.filePath = "/Alerts/uploaded_mems/picture.png";
+    formData.fileInfo.fileName = "picture.png";
+    formData.fileInfo.extension = ".png";
+    formData.metaInfo.displayName = " ";
+
+    renderSections({ formData });
+
+    expect(screen.getByAltText("picture.png")).toHaveAttribute(
+      "src",
+      "/Alerts/uploaded_mems/picture.png"
+    );
+  });
 });
 
 describe("MediaInfoFormSections (остальные поля)", () => {
