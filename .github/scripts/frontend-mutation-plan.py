@@ -207,8 +207,11 @@ def append_github_output(path: str | None, outputs: dict[str, str]) -> None:
         handle.write("\n".join(lines) + "\n")
 
 
-def empty_matrix_json() -> str:
-    return json.dumps({"include": []}, separators=(",", ":"))
+def dummy_matrix_include() -> list[dict[str, Any]]:
+    # GitHub Actions rejects an empty dynamic matrix ("Matrix vector 'include'
+    # does not contain any values") before evaluating the job `if`. For
+    # none/skip we keep shard_count=0 and the run job's `if` skips this entry.
+    return [{"shard": 0, "files": ""}]
 
 
 def build_plan(args: argparse.Namespace) -> tuple[str, dict[str, str], str]:
@@ -239,7 +242,7 @@ def build_plan(args: argparse.Namespace) -> tuple[str, dict[str, str], str]:
         mode = "changed" if files else "none"
 
     if mode in {"none", "skip"}:
-        matrix: list[dict[str, Any]] = []
+        matrix = dummy_matrix_include()
         shard_count = 0
         summary_lines = [
             "## Frontend mutation testing (MARS.ClientUi)",
@@ -402,13 +405,17 @@ def self_test() -> int:
         raw_output = (tmp / "full" / "github-output.txt").read_text(encoding="utf-8")
         assert "matrix<<EOF\n" in raw_output, raw_output
 
-        # PR with unavailable base is a non-blocking skip.
+        # PR with unavailable base is a non-blocking skip. The matrix is a
+        # dummy non-empty include so GitHub can expand it; mutation-frontend-run
+        # skips the job because mode is skip and shard_count is 0.
         outputs, summary = run_case(
             "skip", event_name="pull_request", base_available="false"
         )
         assert outputs["mode"] == "skip", outputs
         assert outputs["shard_count"] == "0", outputs
-        assert json.loads(outputs["matrix"]) == {"include": []}, outputs
+        assert json.loads(outputs["matrix"]) == {
+            "include": [{"shard": 0, "files": ""}]
+        }, outputs
         assert "пропущена" in summary, summary
 
         # Changed mode with mixed paths (prefixed and unprefixed) filters scope.
@@ -462,7 +469,9 @@ def self_test() -> int:
         )
         assert outputs["mode"] == "none", outputs
         assert outputs["shard_count"] == "0", outputs
-        assert json.loads(outputs["matrix"]) == {"include": []}, outputs
+        assert json.loads(outputs["matrix"]) == {
+            "include": [{"shard": 0, "files": ""}]
+        }, outputs
         assert "Mode: `none`" in summary, summary
 
         # Sharding balance and determinism on a synthetic tree.

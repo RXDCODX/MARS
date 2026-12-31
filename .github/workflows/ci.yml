@@ -966,6 +966,9 @@ jobs:
     if: needs['mutation-frontend-plan'].result == 'success' && needs['mutation-frontend-plan'].outputs.shard_count != '0' && (needs['mutation-frontend-plan'].outputs.mode == 'changed' || needs['mutation-frontend-plan'].outputs.mode == 'full')
     strategy:
       fail-fast: false
+      # GitHub отклоняет пустую динамическую matrix ещё до проверки `if`,
+      # поэтому план для none/skip отдаёт dummy-include с shard=0; задача
+      # пропускается условием выше (mode none/skip и shard_count == '0').
       matrix: ${{ fromJson(needs['mutation-frontend-plan'].outputs.matrix) }}
 
     steps:
