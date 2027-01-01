@@ -17,6 +17,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `storybook-emoji-particles/` | Storybook-история EmojiParticlesEffect с эмодзи 7TV, BTTV, FFZ и Twitch                                                                                            |
 | `soundcloud-support/`        | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                                  |
 | `steam-friend-invite/`       | Страница `/steam`: кнопка «Пригласить» у цели «Не в друзьях», состояние загрузки и тосты успеха/ошибки                                                              |
+| `steam-target-check/`        | Страница `/steam`: колонка «Проверка» (зелёный «Ничего не мешает» и красный «Цель не в сети или в «Невидимке»») и тумблер «Пересылать приглашения из ЛС»                |
 | `yandex-music-support/`      | Обложка Яндекс.Музыки вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                               |
 | `tekken/`                    | Оверлей и админка Tekken 8                                                                                                                                         |
 | `tekken-overlay/`            | Объединённый оверлей Tekken 8: статистика матчей и прогресс ранга, GoD V на шахматном фоне и тёмном игровом градиенте, узкий портрет 360×800                       |
