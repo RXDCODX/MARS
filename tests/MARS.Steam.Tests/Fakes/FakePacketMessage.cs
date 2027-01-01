@@ -3,10 +3,8 @@ using SteamKit2;
 namespace MARS.Steam.Tests.Fakes;
 
 /// <summary>Пакет SteamKit2 для проверки обработчика сырых сообщений.</summary>
-internal sealed class FakePacketMessage(EMsg msgType, byte[]? data = null) : IPacketMsg
+internal sealed class FakePacketMessage(EMsg msgType) : IPacketMsg
 {
-    private readonly byte[] _data = data ?? [];
-
     public bool IsProto => true;
 
     public EMsg MsgType { get; } = msgType;
@@ -15,5 +13,5 @@ internal sealed class FakePacketMessage(EMsg msgType, byte[]? data = null) : IPa
 
     public ulong SourceJobID => ulong.MaxValue;
 
-    public byte[] GetData() => _data;
+    public byte[] GetData() => [];
 }
