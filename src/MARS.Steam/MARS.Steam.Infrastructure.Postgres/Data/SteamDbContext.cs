@@ -23,6 +23,8 @@ public class SteamDbContext(DbContextOptions<SteamDbContext> options) : DbContex
 
     public DbSet<SteamAppName> AppNames { get; set; } = null!;
 
+    public DbSet<SteamServiceSettings> ServiceSettings { get; set; } = null!;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -73,6 +75,14 @@ public class SteamDbContext(DbContextOptions<SteamDbContext> options) : DbContex
             // генерации.
             entity.Property(appName => appName.AppId).ValueGeneratedNever();
             entity.Property(appName => appName.Name).HasMaxLength(512).IsRequired();
+        });
+
+        modelBuilder.Entity<SteamServiceSettings>(entity =>
+        {
+            entity.ToTable("steam_service_settings");
+            entity.HasKey(settings => settings.Id);
+            // Единственная строка с Id=1: значение задаётся явно, не identity.
+            entity.Property(settings => settings.Id).ValueGeneratedNever();
         });
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes())

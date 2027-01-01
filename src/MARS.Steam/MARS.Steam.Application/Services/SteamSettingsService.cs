@@ -21,11 +21,52 @@ public sealed class SteamSettingsService(
     ISteamTargetRepository targets,
     ISteamProfileResolver profiles,
     ISteamSession session,
+    ISteamServiceSettingsRepository serviceSettings,
     TimeProvider timeProvider,
     IBusinessActivityLogger businessActivity,
     ILogger<SteamSettingsService> logger
 )
 {
+    public async Task<SteamSettingsDto> GetSettingsAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var settings = await serviceSettings.GetAsync(cancellationToken);
+
+        return new SteamSettingsDto(settings.ForwardLobbyInvites);
+    }
+
+    public async Task<SteamSettingsDto> UpdateSettingsAsync(
+        SteamSettingsRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (request.ForwardLobbyInvites is not bool forwardLobbyInvites)
+        {
+            throw new ArgumentException("Не указано поле forwardLobbyInvites.", nameof(request));
+        }
+
+        var settings = await serviceSettings.GetAsync(cancellationToken);
+
+        settings.ForwardLobbyInvites = forwardLobbyInvites;
+        await serviceSettings.SaveAsync(settings, cancellationToken);
+
+        businessActivity.Log(
+            new BusinessActivity
+            {
+                Category = "steam-settings",
+                Action = "settings-updated",
+                Outcome = BusinessActivityOutcome.Succeeded,
+                ActorType = "admin",
+                SubjectType = "steam-settings",
+                SubjectId = settings.Id.ToString(CultureInfo.InvariantCulture),
+                Summary = "настройки сервиса Steam обновлены",
+            }
+        );
+
+        return new SteamSettingsDto(settings.ForwardLobbyInvites);
+    }
+
     public async Task<SteamAccountDto?> GetAccountAsync(
         CancellationToken cancellationToken = default
     )

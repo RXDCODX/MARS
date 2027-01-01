@@ -1,4 +1,14 @@
-import { Button, Card, Popconfirm, Space, Table, Tag, Tooltip } from "antd";
+import {
+  Badge,
+  Button,
+  Card,
+  Popconfirm,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  Tooltip,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { Pencil, Plus, RefreshCw, Trash2, UserPlus } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
@@ -22,6 +32,7 @@ import { useSteamHub } from "./store/useSteamHub";
 import { useSteamStore } from "./store/useSteamStore";
 import {
   collectTargets,
+  describeTargetCheck,
   describeTargetRoute,
   describeTargetStatus,
   isTargetNotFriends,
@@ -43,6 +54,8 @@ const SteamPage: React.FC = () => {
   const load = useSteamStore(state => state.load);
   const streamers = useSteamStore(state => state.streamers);
   const targetStates = useSteamStore(state => state.targetStates);
+  const settings = useSteamStore(state => state.settings);
+  const updateSettings = useSteamStore(state => state.updateSettings);
   const createStreamer = useSteamStore(state => state.createStreamer);
   const updateStreamer = useSteamStore(state => state.updateStreamer);
   const deleteStreamer = useSteamStore(state => state.deleteStreamer);
@@ -65,6 +78,7 @@ const SteamPage: React.FC = () => {
   const [streamerModal, setStreamerModal] = useState<StreamerModalState>(null);
   const [targetModal, setTargetModal] = useState<TargetModalState | null>(null);
   const [invitingTargetId, setInvitingTargetId] = useState<number | null>(null);
+  const [savingSettings, setSavingSettings] = useState(false);
 
   const targetRows = useMemo(() => collectTargets(streamers), [streamers]);
   const totalTargets = targetRows.length;
@@ -150,6 +164,28 @@ const SteamPage: React.FC = () => {
     },
     [inviteTarget, invitingTargetId, showToast]
   );
+
+  const handleForwardLobbyInvitesChange = async (isForwarding: boolean) => {
+    setSavingSettings(true);
+    try {
+      const updated = await updateSettings({
+        forwardLobbyInvites: isForwarding,
+      });
+      showToast({
+        success: true,
+        message: updated.forwardLobbyInvites
+          ? "Пересылка приглашений включена"
+          : "Пересылка приглашений выключена",
+      });
+    } catch (error) {
+      showToast({
+        success: false,
+        message: messageOf(error, "Не удалось сохранить настройки"),
+      });
+    } finally {
+      setSavingSettings(false);
+    }
+  };
 
   const streamerColumns = useMemo<ColumnsType<SteamStreamerDto>>(
     () => [
@@ -282,6 +318,20 @@ const SteamPage: React.FC = () => {
             <Tooltip title={status.tooltip}>{tag}</Tooltip>
           ) : (
             tag
+          );
+        },
+      },
+      {
+        title: "Проверка",
+        key: "check",
+        width: 200,
+        render: (_, row) => {
+          const check = describeTargetCheck(targetStates[row.target.id]?.check);
+
+          return (
+            <Tooltip title={check.tooltip}>
+              <Badge status={check.color} text={check.text} />
+            </Tooltip>
           );
         },
       },
@@ -467,13 +517,40 @@ const SteamPage: React.FC = () => {
                   реальном времени через хаб.
                 </p>
               </div>
-              <Button
-                type="primary"
-                onClick={openTargetCreate}
-                icon={<Plus size={14} aria-hidden="true" />}
-              >
-                Добавить цель
-              </Button>
+              <Space wrap>
+                <Space size={8}>
+                  <span
+                    id="steam-forward-invites-label"
+                    className={styles.settingsLabel}
+                  >
+                    Пересылать приглашения из ЛС
+                  </span>
+                  <Tooltip
+                    title={
+                      settings === null ? "Настройки не загружены" : undefined
+                    }
+                  >
+                    <span>
+                      <Switch
+                        aria-labelledby="steam-forward-invites-label"
+                        checked={settings?.forwardLobbyInvites ?? false}
+                        disabled={savingSettings || settings === null}
+                        loading={savingSettings}
+                        onChange={isForwarding =>
+                          void handleForwardLobbyInvitesChange(isForwarding)
+                        }
+                      />
+                    </span>
+                  </Tooltip>
+                </Space>
+                <Button
+                  type="primary"
+                  onClick={openTargetCreate}
+                  icon={<Plus size={14} aria-hidden="true" />}
+                >
+                  Добавить цель
+                </Button>
+              </Space>
             </div>
 
             {loading && targetRows.length === 0 ? (
@@ -494,7 +571,7 @@ const SteamPage: React.FC = () => {
                   columns={targetColumns}
                   dataSource={targetRows}
                   pagination={false}
-                  scroll={{ x: 1450 }}
+                  scroll={{ x: 1650 }}
                 />
               </div>
             )}

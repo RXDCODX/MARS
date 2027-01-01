@@ -6,6 +6,7 @@ using MARS.Steam.Domain.Entities;
 using MARS.Steam.Infrastructure.Steam;
 using MARS.Steam.Infrastructure.Workers;
 using MARS.Steam.Tests.Fakes;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Steam.Tests;
 
@@ -18,6 +19,7 @@ public sealed class SteamPresenceWorkerTests
     private readonly InMemoryAccountRepository _accounts = new();
     private readonly InMemoryTargetRepository _targets = new();
     private readonly RecordingPresenceProcessor _processor = new();
+    private readonly RecordingInviteProcessor _inviteProcessor = new();
     private readonly RecordingStateNotifier _notifier = new();
     private readonly SteamConnectionState _connectionState = new();
     private readonly FixedTimeProvider _time = new(
@@ -297,6 +299,85 @@ public sealed class SteamPresenceWorkerTests
     }
 
     [Fact]
+    public async Task CheckChangeWithSameStatusIsPublished()
+    {
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        _session.PresenceSnapshots["76561197960287930"] = new SteamPresenceSnapshot(
+            false,
+            false,
+            0
+        );
+        var worker = Worker();
+
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Single(_notifier.States);
+        Assert.Equal(SteamTargetCheckConstants.PresenceMissingCode, _notifier.States[0].Check.Code);
+
+        _session.PresenceSnapshots["76561197960287930"] = new SteamPresenceSnapshot(true, true, 0);
+        await worker.PollTickAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, _notifier.States.Count);
+        Assert.Equal(SteamTargetStatus.NotInLobby, _notifier.States[1].Status);
+        Assert.Equal(SteamTargetCheckConstants.OkCode, _notifier.States[1].Check.Code);
+    }
+
+    [Fact]
+    public async Task PollTickPassesPendingInvitesToProcessor()
+    {
+        _targets.Items.Add(Target());
+        _session.PendingInvites.Add(new SteamIncomingInvite("76561197960287930", 730, "55", null));
+
+        await Worker().PollTickAsync(TestContext.Current.CancellationToken);
+
+        var batch = Assert.Single(_inviteProcessor.Batches);
+        var invite = Assert.Single(batch);
+        Assert.Equal("55", invite.LobbyId);
+        Assert.Empty(_session.PendingInvites);
+    }
+
+    [Fact]
+    public async Task PollTickDrainsInvitesEvenWithoutEnabledTargets()
+    {
+        _session.PendingInvites.Add(new SteamIncomingInvite("76561197960287930", 730, "55", null));
+
+        await Worker().PollTickAsync(TestContext.Current.CancellationToken);
+
+        var batch = Assert.Single(_inviteProcessor.Batches);
+        Assert.Single(batch);
+        Assert.Empty(_session.PendingInvites);
+    }
+
+    [Fact]
+    public async Task InviteProcessorFailureDoesNotStopTickOrStatePublishing()
+    {
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        _session.PendingInvites.Add(new SteamIncomingInvite("76561197960287930", 730, "55", null));
+        _inviteProcessor.Exception = new InvalidOperationException("БД недоступна");
+
+        await Worker().PollTickAsync(TestContext.Current.CancellationToken);
+
+        var state = Assert.Single(_notifier.States);
+        Assert.Equal(1, state.TargetId);
+        Assert.Contains(_logger.Levels, level => level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task InviteProcessorCancellationIsPropagated()
+    {
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        _session.PendingInvites.Add(new SteamIncomingInvite("76561197960287930", 730, "55", null));
+        _inviteProcessor.Exception = new OperationCanceledException();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Worker().PollTickAsync(TestContext.Current.CancellationToken)
+        );
+    }
+
+    [Fact]
     public async Task RemovedTargetIsNotPublishedAndRepublishesAfterReturn()
     {
         _targets.Items.Add(Target());
@@ -427,6 +508,7 @@ public sealed class SteamPresenceWorkerTests
             _accounts,
             _targets,
             processor ?? _processor,
+            _inviteProcessor,
             new SteamTargetStateFactory(_session),
             _notifier,
             _connectionState,

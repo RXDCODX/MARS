@@ -41,6 +41,8 @@ public sealed class SteamSession
     );
 
     private readonly ConcurrentDictionary<ulong, SteamPresence> _presence = new();
+    private readonly ConcurrentDictionary<ulong, SteamPresenceSnapshot> _snapshots = new();
+    private readonly ConcurrentQueue<SteamIncomingInvite> _pendingInvites = new();
     private readonly ILogger<SteamSession> _logger;
 
     /// <summary>Ожидающие ответа на запрос данных лобби: ключ — lobby_id.</summary>
@@ -63,6 +65,8 @@ public sealed class SteamSession
     private IDisposable? _friendsListSubscription;
     private IDisposable? _friendAddedSubscription;
     private IDisposable? _loggedOffSubscription;
+    private IDisposable? _friendMsgSubscription;
+    private IDisposable? _chatInviteSubscription;
 
     // Steam выбивает сессию при входе с тем же аккаунтом в другом месте.
     // Причина приходит в LoggedOffCallback, а DisconnectedCallback её не несёт.
@@ -87,11 +91,218 @@ public sealed class SteamSession
     public bool IsFriend(string steamId64) =>
         ulong.TryParse(steamId64, out var steamId) && Friends.IsFriend(steamId);
 
+    public SteamPresenceSnapshot GetPresenceSnapshot(string steamId64) =>
+        ulong.TryParse(steamId64, out var raw) && _snapshots.TryGetValue(raw, out var snapshot)
+            ? snapshot
+            : new SteamPresenceSnapshot(false, false, 0);
+
     Task<SteamLobbyDetails?> ISteamLobbyDetailsProvider.GetAsync(
         int appId,
         string lobbyId,
         CancellationToken cancellationToken
     ) => GetLobbyDetailsAsync(appId, lobbyId, cancellationToken);
+
+    public IReadOnlyList<SteamIncomingInvite> TakePendingInvites()
+    {
+        var invites = new List<SteamIncomingInvite>();
+
+        while (_pendingInvites.TryDequeue(out var invite))
+        {
+            invites.Add(invite);
+        }
+
+        return invites;
+    }
+
+    internal void OnFriendMessage(EChatEntryType entryType, ulong senderSteamId, string? message)
+    {
+        var sender = senderSteamId.ToString(CultureInfo.InvariantCulture);
+        var length = message?.Length ?? 0;
+
+        try
+        {
+            switch (entryType)
+            {
+                case EChatEntryType.InviteGame:
+                    _logger.LogInformation(
+                        "Получено приглашение InviteGame в ЛС Steam от {Sender}: длина {Length}",
+                        sender,
+                        length
+                    );
+
+                    if (
+                        SteamLobbyInviteParser.TryParseInviteGame(
+                            message,
+                            out var appId,
+                            out var lobbyId,
+                            out var ownerSteamId64
+                        )
+                    )
+                    {
+                        _pendingInvites.Enqueue(
+                            new SteamIncomingInvite(sender, appId, lobbyId, ownerSteamId64)
+                        );
+                    }
+                    else
+                    {
+                        // Сырой текст ЛС — приватный контент и бывает большим:
+                        // в журнал только метаданные сообщения.
+                        LogUnrecognizedMessage(sender, entryType, length);
+                    }
+
+                    break;
+
+                case EChatEntryType.ChatMsg:
+                    if (
+                        SteamLobbyInviteParser.TryParseChatMessage(
+                            message,
+                            out var chatAppId,
+                            out var chatLobbyId,
+                            out var chatOwnerSteamId64
+                        )
+                    )
+                    {
+                        _pendingInvites.Enqueue(
+                            new SteamIncomingInvite(
+                                sender,
+                                chatAppId,
+                                chatLobbyId,
+                                chatOwnerSteamId64
+                            )
+                        );
+                    }
+
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            // Ошибка разбора одного сообщения не должна ронять поток колбэков Steam.
+            _logger.LogDebug(
+                ex,
+                "Ошибка обработки сообщения Steam от {Sender}: тип {EntryType}, длина {Length}",
+                sender,
+                entryType,
+                length
+            );
+        }
+    }
+
+    internal void OnChatInvite(SteamFriends.ChatInviteCallback callback) =>
+        OnChatInvite(
+            callback.ChatRoomType,
+            callback.ChatRoomID.ConvertToUInt64(),
+            callback.PatronID.ConvertToUInt64()
+        );
+
+    internal void OnChatInvite(EChatRoomType chatRoomType, ulong chatRoomId, ulong patronId)
+    {
+        var sender = patronId.ToString(CultureInfo.InvariantCulture);
+        var lobbyId = chatRoomId.ToString(CultureInfo.InvariantCulture);
+
+        try
+        {
+            if (chatRoomType != EChatRoomType.Lobby)
+            {
+                _logger.LogDebug(
+                    "Приглашение в чат Steam от {Sender} пропущено: тип {ChatRoomType}",
+                    sender,
+                    chatRoomType
+                );
+
+                return;
+            }
+
+            if (chatRoomId == 0)
+            {
+                _logger.LogDebug(
+                    "Приглашение в лобби Steam от {Sender} пропущено: нулевой ChatRoomID",
+                    sender
+                );
+
+                return;
+            }
+
+            var snapshot = GetPresenceSnapshot(sender);
+
+            _logger.LogInformation(
+                "Получено приглашение ChatInviteCallback в лобби от {Sender}: lobbyId {LobbyId}, appId {AppId}",
+                sender,
+                lobbyId,
+                snapshot.AppId
+            );
+
+            if (snapshot.AppId == 0)
+            {
+                _logger.LogDebug(
+                    "Приглашение в лобби Steam от {Sender} ({LobbyId}) пропущено: appId неизвестен",
+                    sender,
+                    lobbyId
+                );
+
+                return;
+            }
+
+            _pendingInvites.Enqueue(
+                new SteamIncomingInvite(sender, snapshot.AppId, lobbyId, OwnerSteamId64: null)
+            );
+        }
+        catch (Exception ex)
+        {
+            // Ошибка разбора одного сообщения не должна ронять поток колбэков Steam.
+            _logger.LogDebug(ex, "Ошибка обработки ChatInviteCallback от {Sender}", sender);
+        }
+    }
+
+    internal void OnInviteToGame(CMsgClientInviteToGame body)
+    {
+        var sender = body.steam_id_src.ToString(CultureInfo.InvariantCulture);
+
+        try
+        {
+            var hasLobby = SteamLobbyInviteParser.TryParseConnectString(
+                body.connect_string,
+                out var lobbyId
+            );
+            var snapshot = GetPresenceSnapshot(sender);
+
+            _logger.LogInformation(
+                "Получено приглашение ClientInviteToGame от {Sender}: lobbyId {LobbyId}, appId {AppId}",
+                sender,
+                hasLobby ? lobbyId : string.Empty,
+                snapshot.AppId
+            );
+
+            if (!hasLobby || snapshot.AppId == 0)
+            {
+                _logger.LogDebug(
+                    "Приглашение ClientInviteToGame от {Sender} пропущено: lobbyId разобран {HasLobby}, appId {AppId}",
+                    sender,
+                    hasLobby,
+                    snapshot.AppId
+                );
+
+                return;
+            }
+
+            _pendingInvites.Enqueue(
+                new SteamIncomingInvite(sender, snapshot.AppId, lobbyId, OwnerSteamId64: null)
+            );
+        }
+        catch (Exception ex)
+        {
+            // Ошибка разбора одного сообщения не должна ронять поток колбэков Steam.
+            _logger.LogDebug(ex, "Ошибка обработки ClientInviteToGame от {Sender}", sender);
+        }
+    }
+
+    private void LogUnrecognizedMessage(string sender, EChatEntryType entryType, int length) =>
+        _logger.LogDebug(
+            "Нераспознанное сообщение Steam от {Sender}: тип {EntryType}, длина {Length}",
+            sender,
+            entryType,
+            length
+        );
 
     public async Task<SteamLogonResult> LogOnAsync(
         string? accountName,
@@ -160,6 +371,12 @@ public sealed class SteamSession
         );
         _loggedOffSubscription = callbacks.Subscribe<SteamUser.LoggedOffCallback>(callback =>
             OnLoggedOff(callback.Result)
+        );
+        _friendMsgSubscription = callbacks.Subscribe<SteamFriends.FriendMsgCallback>(callback =>
+            OnFriendMessage(callback.EntryType, callback.Sender.ConvertToUInt64(), callback.Message)
+        );
+        _chatInviteSubscription = callbacks.Subscribe<SteamFriends.ChatInviteCallback>(
+            OnChatInvite
         );
 
         try
@@ -572,6 +789,7 @@ public sealed class SteamSession
         _pump = null;
         Client = null;
         _presence.Clear();
+        _snapshots.Clear();
         Friends.Clear();
 
         _friendsListSubscription?.Dispose();
@@ -580,6 +798,11 @@ public sealed class SteamSession
         _friendAddedSubscription = null;
         _loggedOffSubscription?.Dispose();
         _loggedOffSubscription = null;
+        _friendMsgSubscription?.Dispose();
+        _friendMsgSubscription = null;
+        _chatInviteSubscription?.Dispose();
+        _chatInviteSubscription = null;
+        _pendingInvites.Clear();
 
         foreach (var waiter in LobbyWaiters.Values)
         {
@@ -610,6 +833,7 @@ public sealed class SteamSession
         var probe = new SteamCallbackProbe();
         probe.PersonaStateReceived += OnPersonaState;
         probe.LobbyDataReceived += OnLobbyData;
+        probe.InviteToGameReceived += OnInviteToGame;
         client.AddHandler(probe);
 
         return probe;
@@ -722,18 +946,21 @@ public sealed class SteamSession
     internal void OnPersonaState(CMsgClientPersonaState state)
     {
         var flags = (EClientPersonaStateFlag)state.status_flags;
+        var hasGameData = (flags & EClientPersonaStateFlag.GameDataBlob) != 0;
+        var hasStatus = (flags & EClientPersonaStateFlag.Status) != 0;
 
         foreach (var friend in state.friends)
         {
             _presence.TryGetValue(friend.friendid, out var current);
+            _snapshots.TryGetValue(friend.friendid, out var snapshot);
 
             var appId = current?.AppId ?? 0;
             var lobby = current?.LobbyId;
 
             // Steam отвечает на RequestFriendData урезанным набором флагов
-            // (без GameDataBlob) и пустыми полями игры. Такое сообщение не
-            // должно затирать снимок, полученный push-обновлением.
-            if ((flags & EClientPersonaStateFlag.GameDataBlob) != 0)
+            // (без GameDataBlob и Status) и пустыми полями игры. Такое
+            // сообщение не должно затирать снимок, полученный push-обновлением.
+            if (hasGameData)
             {
                 appId = (int)friend.game_played_app_id;
                 lobby =
@@ -742,11 +969,15 @@ public sealed class SteamSession
                         : friend.game_lobby_id.ToString(CultureInfo.InvariantCulture);
             }
 
+            var isOnline = hasStatus ? friend.persona_state != 0 : snapshot?.IsOnline ?? false;
+            var hasFullState = (snapshot?.HasFullState ?? false) || hasGameData || hasStatus;
+
             _presence[friend.friendid] = new SteamPresence(
                 friend.friendid.ToString(CultureInfo.InvariantCulture),
                 appId,
                 lobby
             );
+            _snapshots[friend.friendid] = new SteamPresenceSnapshot(hasFullState, isOnline, appId);
         }
     }
 

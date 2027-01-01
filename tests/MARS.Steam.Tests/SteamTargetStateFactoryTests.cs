@@ -75,6 +75,105 @@ public sealed class SteamTargetStateFactoryTests
         Assert.Equal(SteamId, state.SteamId64);
     }
 
+    [Fact]
+    public void CheckReportsAccountOfflineFirst()
+    {
+        var session = new FakeSteamSession { IsConnected = false };
+        session.PresenceSnapshots[SteamId] = new SteamPresenceSnapshot(false, false, 0);
+
+        var state = Create(session, new SteamTarget { AppIds = [730] });
+
+        AssertCheck(
+            state,
+            SteamTargetCheckConstants.AccountOfflineCode,
+            "Steam-аккаунт не подключён"
+        );
+    }
+
+    [Fact]
+    public void CheckReportsNotFriendBeforePresenceCheck()
+    {
+        var session = new FakeSteamSession();
+        session.PresenceSnapshots[SteamId] = new SteamPresenceSnapshot(false, false, 0);
+
+        var state = Create(session, new SteamTarget { AppIds = [730] });
+
+        AssertCheck(state, SteamTargetCheckConstants.NotFriendCode, "Цель не в друзьях у бота");
+    }
+
+    [Fact]
+    public void CheckReportsMissingPresenceWhenOnlyPartialSnapshotArrived()
+    {
+        var session = new FakeSteamSession();
+        session.AddFriend(SteamId);
+        session.PresenceSnapshots[SteamId] = new SteamPresenceSnapshot(false, false, 0);
+
+        var state = Create(session, new SteamTarget { AppIds = [730] });
+
+        AssertCheck(
+            state,
+            SteamTargetCheckConstants.PresenceMissingCode,
+            "Steam не присылает данные о цели"
+        );
+    }
+
+    [Fact]
+    public void CheckReportsOfflineTarget()
+    {
+        var session = new FakeSteamSession();
+        session.AddFriend(SteamId);
+        session.PresenceSnapshots[SteamId] = new SteamPresenceSnapshot(true, false, 730);
+
+        var state = Create(session, new SteamTarget { AppIds = [730] });
+
+        AssertCheck(
+            state,
+            SteamTargetCheckConstants.TargetOfflineCode,
+            "Цель не в сети или в «Невидимке»"
+        );
+    }
+
+    [Fact]
+    public void CheckReportsUntrackedGame()
+    {
+        var session = new FakeSteamSession();
+        session.AddFriend(SteamId);
+        session.PresenceSnapshots[SteamId] = new SteamPresenceSnapshot(true, true, 570);
+
+        var state = Create(session, new SteamTarget { AppIds = [730] });
+
+        AssertCheck(
+            state,
+            SteamTargetCheckConstants.UntrackedGameCode,
+            "Игра 570 не отслеживается целью"
+        );
+    }
+
+    [Fact]
+    public void CheckIsOkWhenTargetPlaysTrackedGameWithoutLobby()
+    {
+        var session = new FakeSteamSession();
+        session.AddFriend(SteamId);
+        session.PresenceSnapshots[SteamId] = new SteamPresenceSnapshot(true, true, 730);
+
+        var state = Create(session, new SteamTarget { AppIds = [730] });
+
+        Assert.True(state.Check.IsOk);
+        Assert.Equal(SteamTargetCheckConstants.OkCode, state.Check.Code);
+        Assert.Equal("Ничего не мешает", state.Check.Message);
+    }
+
+    private static void AssertCheck(
+        SteamTargetStateDto state,
+        string expectedCode,
+        string expectedMessage
+    )
+    {
+        Assert.False(state.Check.IsOk);
+        Assert.Equal(expectedCode, state.Check.Code);
+        Assert.Equal(expectedMessage, state.Check.Message);
+    }
+
     private static SteamTargetStateDto Create(ISteamSession session, SteamTarget target)
     {
         target.SteamId64 = string.IsNullOrEmpty(target.SteamId64) ? SteamId : target.SteamId64;

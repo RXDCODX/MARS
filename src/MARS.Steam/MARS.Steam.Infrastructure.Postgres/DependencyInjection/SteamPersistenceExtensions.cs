@@ -21,6 +21,7 @@ public static class SteamPersistenceExtensions
         services.AddSingleton<ISteamStreamerRepository, SteamStreamerRepository>();
         services.AddSingleton<ISteamTargetRepository, SteamTargetRepository>();
         services.AddSingleton<ISteamAppNameRepository, SteamAppNameRepository>();
+        services.AddSingleton<ISteamServiceSettingsRepository, SteamServiceSettingsRepository>();
 
         return services;
     }

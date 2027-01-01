@@ -4,12 +4,14 @@ import type {
   SteamAccountDto,
   SteamLoginStatusDto,
   SteamStreamerDto,
+  SteamTargetCheckDto,
   SteamTargetDto,
 } from "@/shared/api/steam";
 
 import {
   collectTargets,
   describeAccount,
+  describeTargetCheck,
   describeTargetRoute,
   describeTargetStatus,
   formatAppIds,
@@ -143,6 +145,61 @@ describe("describeTargetStatus", () => {
 
   it("без состояния — нет данных", () => {
     expect(describeTargetStatus(undefined).text).toBe("Нет данных");
+  });
+});
+
+const check = (
+  code: string,
+  overrides: Partial<SteamTargetCheckDto> = {}
+): SteamTargetCheckDto => ({
+  isOk: code === "ok",
+  code,
+  message: `сообщение ${code}`,
+  ...overrides,
+});
+
+describe("describeTargetCheck", () => {
+  it("без проверки — нет данных", () => {
+    const result = describeTargetCheck(undefined);
+
+    expect(result).toEqual({
+      color: "default",
+      text: "Нет данных",
+      tooltip: "Нет данных",
+    });
+  });
+
+  it("успешная проверка — зелёная точка с текстом сервера", () => {
+    const result = describeTargetCheck(check("ok"));
+
+    expect(result.color).toBe("success");
+    expect(result.text).toBe("сообщение ok");
+    expect(result.tooltip).toContain("presence");
+  });
+
+  it("ошибки подсвечиваются красным и объясняют причину", () => {
+    const cases: Array<[string, string]> = [
+      ["account-offline", "Войдите Steam-аккаунтом"],
+      ["not-friend", "друзьях у бот-аккаунта"],
+      ["presence-missing", "не прислал данные"],
+      ["target-offline", "Невидимка"],
+      ["untracked-game", "appid"],
+    ];
+
+    for (const [code, expected] of cases) {
+      const result = describeTargetCheck(check(code));
+
+      expect(result.color).toBe("error");
+      expect(result.text).toBe(`сообщение ${code}`);
+      expect(result.tooltip).toContain(expected);
+    }
+  });
+
+  it("незнакомый код отдаёт сообщение сервера как подсказку", () => {
+    const result = describeTargetCheck(check("new-code"));
+
+    expect(result.color).toBe("error");
+    expect(result.tooltip).toBe("сообщение new-code");
   });
 });
 
