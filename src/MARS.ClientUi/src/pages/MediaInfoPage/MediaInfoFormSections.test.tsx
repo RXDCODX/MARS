@@ -7,6 +7,7 @@ import { Providers } from "@/tests/renderWithProviders";
 
 import { MediaInfoFormSections } from "./MediaInfoFormSections";
 import { createDefaultMediaInfo } from "./mediaInfoPageHelpers";
+import { mediaInfoSectionLinks } from "./mediaInfoSections";
 
 const renderSections = (
   overrides: Partial<ComponentProps<typeof MediaInfoFormSections>> = {}
@@ -141,33 +142,62 @@ describe("MediaInfoFormSections", () => {
     expect(properties.onFileSelected).toHaveBeenCalledWith(file);
   });
 
-  it("показывает предпросмотр изображения по расширению", () => {
-    const formData = createDefaultMediaInfo();
-    formData.fileInfo.filePath = "/Alerts/uploaded_mems/picture.png";
-    formData.fileInfo.fileName = "picture.png";
-    formData.fileInfo.extension = ".png";
-    formData.metaInfo.displayName = "Картинка";
+  it("у каждой секции есть якорь из оглавления", () => {
+    renderSections();
 
-    renderSections({ formData });
-
-    expect(screen.getByAltText("Картинка")).toHaveAttribute(
-      "src",
-      "/Alerts/uploaded_mems/picture.png"
-    );
+    expect(mediaInfoSectionLinks).toHaveLength(6);
+    for (const link of mediaInfoSectionLinks) {
+      expect(document.querySelector(`#${link.id}`)).toBeTruthy();
+    }
   });
 
-  it("alt предпросмотра берёт имя файла, если displayName пустой", () => {
-    const formData = createDefaultMediaInfo();
-    formData.fileInfo.filePath = "/Alerts/uploaded_mems/picture.png";
-    formData.fileInfo.fileName = "picture.png";
-    formData.fileInfo.extension = ".png";
-    formData.metaInfo.displayName = " ";
+  it("связывает подписи с полями и помечает обязательные", () => {
+    renderSections();
 
-    renderSections({ formData });
+    expect(screen.getByLabelText("Отображаемое имя")).toBe(
+      screen.getByTestId("input-display-name")
+    );
+    expect(screen.getByLabelText("Путь к файлу")).toBe(
+      screen.getByTestId("input-file-path")
+    );
+    expect(screen.getByTestId("input-display-name")).toHaveAttribute(
+      "aria-required",
+      "true"
+    );
+    expect(screen.getByRole("switch", { name: "Зациклить" })).toHaveAttribute(
+      "aria-checked",
+      "false"
+    );
+    expect(screen.getByLabelText("Загрузить файл")).toBe(
+      screen.getByTestId("input-file-upload")
+    );
+    expect(screen.getByLabelText("Приоритет")).toBeTruthy();
+    expect(screen.getByLabelText("Тип файла")).toBeTruthy();
+  });
 
-    expect(screen.getByAltText("picture.png")).toHaveAttribute(
-      "src",
-      "/Alerts/uploaded_mems/picture.png"
+  it("показывает inline-ошибки обязательных полей", () => {
+    renderSections({
+      fieldErrors: {
+        "metaInfo.displayName": "Укажи отображаемое имя",
+        "fileInfo.filePath": "Укажи путь к файлу",
+      },
+    });
+
+    expect(screen.getByText("Укажи отображаемое имя")).toHaveAttribute(
+      "id",
+      "input-display-name-error"
+    );
+    const displayName = screen.getByTestId("input-display-name");
+    expect(displayName).toHaveAttribute("aria-invalid", "true");
+    expect(displayName).toHaveAttribute(
+      "aria-describedby",
+      "input-display-name-error"
+    );
+    const filePath = screen.getByTestId("input-file-path");
+    expect(filePath).toHaveAttribute("aria-invalid", "true");
+    expect(filePath).toHaveAttribute(
+      "aria-describedby",
+      "input-file-path-error"
     );
   });
 });
@@ -373,54 +403,22 @@ describe("MediaInfoFormSections (остальные поля)", () => {
     expect(properties.onFileSelected).not.toHaveBeenCalled();
   });
 
-  it("предпросмотр: аудио, видео, прочий файл и отсутствие превью", () => {
-    const make = (extension: string, fileName: string) => {
-      const formData = createDefaultMediaInfo();
-      formData.fileInfo.filePath = `/media/${fileName}`;
-      formData.fileInfo.fileName = fileName;
-      formData.fileInfo.extension = extension;
-      return formData;
-    };
-
-    renderSections({ formData: make(".mp3", "sound.mp3") });
-    expect(document.querySelector("audio")).toHaveAttribute(
-      "src",
-      "/media/sound.mp3"
-    );
-
-    renderSections({ formData: make(".mp4", "clip.mp4") });
-    expect(document.querySelector("video")).toHaveAttribute(
-      "src",
-      "/media/clip.mp4"
-    );
-
-    renderSections({ formData: make(".txt", "notes.txt") });
-    expect(screen.getByText("Файл: notes.txt")).toBeTruthy();
-  });
-
-  it("previewUrl имеет приоритет над filePath и включает превью без пути", () => {
+  it("не дублирует предпросмотр и поле формата внутри формы", () => {
     const formData = createDefaultMediaInfo();
-    formData.fileInfo.extension = ".GIF";
-    formData.fileInfo.filePath = "";
-    formData.metaInfo.displayName = "Гифка";
+    formData.fileInfo.filePath = "/media/picture.png";
+    formData.fileInfo.fileName = "picture.png";
+    formData.fileInfo.extension = ".png";
+    formData.metaInfo.displayName = "Картинка";
 
-    renderSections({ formData, previewUrl: "blob:preview-1" });
-
-    expect(screen.getByAltText("Гифка")).toHaveAttribute(
-      "src",
-      "blob:preview-1"
-    );
-  });
-
-  it("без пути и previewUrl блок предпросмотра отсутствует, награда не привязана", () => {
-    renderSections();
+    renderSections({ formData });
 
     expect(screen.queryByText("Предпросмотр")).toBeNull();
+    expect(screen.queryByAltText("Картинка")).toBeNull();
+    expect(screen.queryByTestId("input-preview-format")).toBeNull();
     expect(screen.getByText("Награда не привязана")).toBeTruthy();
     expect(
       screen.getByText("Сейчас можно добавить свой reward id")
     ).toBeTruthy();
-    expect(screen.getByTestId("input-preview-format")).toBeDisabled();
   });
 });
 

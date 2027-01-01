@@ -653,6 +653,7 @@ describe("MediaInfoListPage (статусы, сортировки, удален�
       ["select-priority-filter", "Low"],
       ["select-local-filter", "Локальные"],
       ["select-reward-filter", "Привязана"],
+      ["select-keywords-filter", "Есть"],
     ];
 
     for (const [testId, option] of expectations) {
@@ -831,6 +832,72 @@ describe("MediaInfoListPage (выбор фильтров с клавиатуры
     // Все(0) -> Привязана(1): ни у одной записи нет reward id.
     await pickByKeyboard(user, "select-reward-filter", 1);
     expect(shownCount()).toContain("Показано 0 из 2");
+    fireEvent.click(screen.getByTestId("button-reset-filters"));
+    expect(shownCount()).toContain("Показано 2 из 2");
+
+    // Все(0) -> Есть(1) -> Нет(2): у обеих записей триггер "!test".
+    await pickByKeyboard(user, "select-keywords-filter", 2);
+    expect(shownCount()).toContain("Показано 0 из 2");
+    fireEvent.click(screen.getByTestId("button-reset-filters"));
+    expect(shownCount()).toContain("Показано 2 из 2");
+  });
+
+  it("фильтр «Есть» оставляет записи с непустым ключевым словом", async () => {
+    const user = userEvent.setup();
+    mediaData.items = [
+      {
+        ...mediaItem,
+        id: "with-keyword",
+        textInfo: { ...mediaItem.textInfo, triggerWord: " !слово " },
+        metaInfo: { ...mediaItem.metaInfo, displayName: "С ключевым словом" },
+      },
+      {
+        ...mediaItem,
+        id: "without-keyword",
+        textInfo: { ...mediaItem.textInfo, triggerWord: "   " },
+        metaInfo: {
+          ...mediaItem.metaInfo,
+          displayName: "Без ключевого слова",
+        },
+      },
+    ];
+    renderPage();
+    await screen.findByText("С ключевым словом");
+
+    await pickByKeyboard(user, "select-keywords-filter", 1);
+
+    expect(shownCount()).toContain("Показано 1 из 2");
+    expect(screen.getByTestId("cell-title-with-keyword")).toBeTruthy();
+    expect(screen.queryByTestId("cell-title-without-keyword")).toBeNull();
+  });
+
+  it("фильтр «Нет» оставляет записи с пустым или пробельным триггером", async () => {
+    const user = userEvent.setup();
+    mediaData.items = [
+      {
+        ...mediaItem,
+        id: "with-keyword",
+        textInfo: { ...mediaItem.textInfo, triggerWord: "!слово" },
+        metaInfo: { ...mediaItem.metaInfo, displayName: "С ключевым словом" },
+      },
+      {
+        ...mediaItem,
+        id: "without-keyword",
+        textInfo: { ...mediaItem.textInfo, triggerWord: "   " },
+        metaInfo: {
+          ...mediaItem.metaInfo,
+          displayName: "Без ключевого слова",
+        },
+      },
+    ];
+    renderPage();
+    await screen.findByText("Без ключевого слова");
+
+    await pickByKeyboard(user, "select-keywords-filter", 2);
+
+    expect(shownCount()).toContain("Показано 1 из 2");
+    expect(screen.queryByTestId("cell-title-with-keyword")).toBeNull();
+    expect(screen.getByTestId("cell-title-without-keyword")).toBeTruthy();
   });
 
   it("фильтр «Внешние» оставляет только внешние файлы", async () => {
