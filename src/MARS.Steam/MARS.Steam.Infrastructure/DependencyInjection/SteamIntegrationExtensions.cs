@@ -71,6 +71,7 @@ public static class SteamIntegrationExtensions
         services.AddSingleton<IOutboundRateLimiter, InMemoryOutboundRateLimiter>();
         services.AddSingleton<ITokenProtector, DataProtectionTokenProtector>();
         services.AddSingleton<ISteamPresenceProcessor, SteamPresenceProcessor>();
+        services.AddSingleton<ISteamInviteProcessor, SteamInviteProcessor>();
         services.AddSingleton<ISteamStatusService, SteamStatusService>();
         services.AddSingleton<ISteamTargetStateFactory, SteamTargetStateFactory>();
 

@@ -8,5 +8,6 @@ public sealed record SteamTargetStateDto(
     int? AppId,
     string? LobbyId,
     string Status,
-    DateTime UpdatedAtUtc
+    DateTime UpdatedAtUtc,
+    SteamTargetCheckDto Check
 );

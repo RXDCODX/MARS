@@ -26,6 +26,11 @@ public interface ISteamSession
     bool IsFriend(string steamId64);
 
     /// <summary>
+    /// Кэш presence цели: полный ли снимок пришёл, онлайн ли она и в какой игре.
+    /// </summary>
+    SteamPresenceSnapshot GetPresenceSnapshot(string steamId64);
+
+    /// <summary>
     /// Последний вход в Steam был выбит входом с того же аккаунта в другом месте
     /// (<c>LoggedInElsewhere</c>/<c>LogonSessionReplaced</c>). Автоматически
     /// переподключаться в этом случае нельзя: стенды будут выбивать друг друга
@@ -61,6 +66,11 @@ public interface ISteamSession
         string lobbyId,
         CancellationToken cancellationToken = default
     );
+
+    /// <summary>
+    /// Забирает накопленные приглашения в лобби из ЛС Steam и очищает очередь.
+    /// </summary>
+    IReadOnlyList<SteamIncomingInvite> TakePendingInvites();
 
     /// <summary>
     /// Отправляет запрос в друзья от имени вошедшего аккаунта и ждёт исход от

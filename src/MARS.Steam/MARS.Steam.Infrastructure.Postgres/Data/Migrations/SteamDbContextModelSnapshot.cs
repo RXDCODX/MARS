@@ -16,7 +16,7 @@ partial class SteamDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261214101007_AllowMissingSteamId64";
+    public override string LastMigrationId => "20270101131143_AddSteamServiceSettings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -88,6 +88,21 @@ partial class SteamDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("AppId");
 
                 b.ToTable("steam_app_names", "steam");
+            });
+
+        modelBuilder.Entity("MARS.Steam.Domain.Entities.SteamServiceSettings", b =>
+            {
+                b.Property<int>("Id")
+                    .HasColumnType("integer")
+                    .HasColumnName("id");
+
+                b.Property<bool>("ForwardLobbyInvites")
+                    .HasColumnType("boolean")
+                    .HasColumnName("forward_lobby_invites");
+
+                b.HasKey("Id");
+
+                b.ToTable("steam_service_settings", "steam");
             });
 
         modelBuilder.Entity("MARS.Steam.Domain.Entities.SteamStreamer", b =>
