@@ -18,4 +18,5 @@ public class PlayerStateSnapshot
 
     public float Volume { get; set; }
     public QueueItemSnapshot? CurrentQueueItem { get; set; }
+    public BrowserTrackSnapshot? BrowserTrack { get; set; }
 }
