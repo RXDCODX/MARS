@@ -1,3 +1,5 @@
+using MARS.Shared.Contracts.SoundRequest;
+
 namespace MARS.SoundRequest.Application.Models;
 
 /// <summary>
@@ -41,4 +43,6 @@ public class PlayerStateHubDto
     public float Volume { get; set; }
 
     public QueueItemHubDto? CurrentQueueItem { get; set; }
+
+    public BrowserTrackSnapshot? BrowserTrack { get; set; }
 }
