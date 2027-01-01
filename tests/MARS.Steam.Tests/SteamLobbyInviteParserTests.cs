@@ -136,6 +136,48 @@ public sealed class SteamLobbyInviteParserTests
     }
 
     [Theory]
+    [InlineData("+connect_lobby 55", "55")]
+    [InlineData("  +connect_lobby   109775241234567890  ", "109775241234567890")]
+    [InlineData("+foo 1 +CONNECT_LOBBY\t55 +bar baz", "55")]
+    [InlineData("+connect_lobby 55 +connect_lobby 66", "55")]
+    public void ConnectStringLobbyArgumentIsParsed(string connectString, string expectedLobby)
+    {
+        var parsed = SteamLobbyInviteParser.TryParseConnectString(connectString, out var lobbyId);
+
+        Assert.True(parsed);
+        Assert.Equal(expectedLobby, lobbyId);
+    }
+
+    [Theory]
+    [InlineData("steam://joinlobby/730/55")]
+    [InlineData("prefix steam://joinlobby/730/55?x=1")]
+    public void ConnectStringJoinLobbyLinkIsParsed(string connectString)
+    {
+        var parsed = SteamLobbyInviteParser.TryParseConnectString(connectString, out var lobbyId);
+
+        Assert.True(parsed);
+        Assert.Equal("55", lobbyId);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("просто строка")]
+    [InlineData("+connect_lobby")]
+    [InlineData("+connect_lobby abc")]
+    [InlineData("+connect_lobby 0")]
+    [InlineData("+connect_lobby 000")]
+    [InlineData("+connect_lobby 123456789012345678901")]
+    [InlineData("+connect_lobby 55abc")]
+    [InlineData("+connect_lobby55")]
+    [InlineData("steam://joinlobby/abc/55")]
+    [InlineData("steam://joinlobby/730/0")]
+    public void ConnectStringGarbageOrInvalidLobbyIsRejected(string? connectString)
+    {
+        Assert.False(SteamLobbyInviteParser.TryParseConnectString(connectString, out _));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData("просто сообщение")]

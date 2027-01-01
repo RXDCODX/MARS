@@ -123,6 +123,12 @@ public sealed class SteamSession
             switch (entryType)
             {
                 case EChatEntryType.InviteGame:
+                    _logger.LogInformation(
+                        "Получено приглашение InviteGame в ЛС Steam от {Sender}: длина {Length}",
+                        sender,
+                        length
+                    );
+
                     if (
                         SteamLobbyInviteParser.TryParseInviteGame(
                             message,
@@ -178,6 +184,48 @@ public sealed class SteamSession
                 entryType,
                 length
             );
+        }
+    }
+
+    internal void OnInviteToGame(CMsgClientInviteToGame body)
+    {
+        var sender = body.steam_id_src.ToString(CultureInfo.InvariantCulture);
+
+        try
+        {
+            var hasLobby = SteamLobbyInviteParser.TryParseConnectString(
+                body.connect_string,
+                out var lobbyId
+            );
+            var snapshot = GetPresenceSnapshot(sender);
+
+            _logger.LogInformation(
+                "Получено приглашение ClientInviteToGame от {Sender}: lobbyId {LobbyId}, appId {AppId}",
+                sender,
+                hasLobby ? lobbyId : string.Empty,
+                snapshot.AppId
+            );
+
+            if (!hasLobby || snapshot.AppId == 0)
+            {
+                _logger.LogDebug(
+                    "Приглашение ClientInviteToGame от {Sender} пропущено: lobbyId разобран {HasLobby}, appId {AppId}",
+                    sender,
+                    hasLobby,
+                    snapshot.AppId
+                );
+
+                return;
+            }
+
+            _pendingInvites.Enqueue(
+                new SteamIncomingInvite(sender, snapshot.AppId, lobbyId, OwnerSteamId64: null)
+            );
+        }
+        catch (Exception ex)
+        {
+            // Ошибка разбора одного сообщения не должна ронять поток колбэков Steam.
+            _logger.LogDebug(ex, "Ошибка обработки ClientInviteToGame от {Sender}", sender);
         }
     }
 
@@ -713,6 +761,7 @@ public sealed class SteamSession
         var probe = new SteamCallbackProbe();
         probe.PersonaStateReceived += OnPersonaState;
         probe.LobbyDataReceived += OnLobbyData;
+        probe.InviteToGameReceived += OnInviteToGame;
         client.AddHandler(probe);
 
         return probe;
