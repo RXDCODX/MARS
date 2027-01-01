@@ -1,6 +1,6 @@
 import { Music2 } from "lucide-react";
 
-import type { BrowserTrack } from "@/shared/api";
+import type { BrowserTrackInfo } from "@/shared/api";
 import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
 import { useInjectStyles } from "@/shared/hooks/useInjectStyles";
 
@@ -173,7 +173,7 @@ function BrowserTrackPlayerView({
   browserTrack,
   isMainPlayer,
 }: {
-  browserTrack: BrowserTrack;
+  browserTrack: BrowserTrackInfo;
   isMainPlayer: boolean;
 }) {
   const view = useBrowserTrackViewModel(browserTrack);

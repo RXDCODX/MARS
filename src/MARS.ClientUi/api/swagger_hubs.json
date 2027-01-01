@@ -1027,6 +1027,52 @@
   },
   "components": {
     "schemas": {
+      "BrowserTrackSnapshot": {
+        "required": [
+          "positionSeconds",
+          "reportedAtUtc",
+          "source",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "nullable": true
+          },
+          "album": {
+            "type": "string",
+            "nullable": true
+          },
+          "artworkUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSeconds": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "positionSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "reportedAtUtc": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "PlayerStateHubDto": {
         "required": [
           "id",
@@ -1091,6 +1137,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/QueueItemHubDto"
+              }
+            ],
+            "nullable": true
+          },
+          "browserTrack": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserTrackSnapshot"
               }
             ],
             "nullable": true
@@ -1172,6 +1226,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/QueueItemSnapshot"
+              }
+            ],
+            "nullable": true
+          },
+          "browserTrack": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserTrackSnapshot"
               }
             ],
             "nullable": true

@@ -1,11 +1,9 @@
 /* eslint-disable unicorn/no-null -- поля контракта browserTrack nullable */
 import { useEffect, useState } from "react";
 
-import type {
-  BaseTrackInfo,
-  BrowserTrack,
-  BrowserTrackSource,
-} from "@/shared/api";
+import type { BaseTrackInfo, BrowserTrackInfo } from "@/shared/api";
+
+export type BrowserTrackSource = "youtube" | "yandex-music" | "soundcloud";
 
 export const BROWSER_TRACK_BADGE_LABEL = "Браузер";
 
@@ -62,7 +60,7 @@ export const hasValidBrowserTrackDuration = (
  */
 export const computeBrowserTrackElapsedSeconds = (
   track: Pick<
-    BrowserTrack,
+    BrowserTrackInfo,
     "positionSeconds" | "durationSeconds" | "reportedAtUtc"
   >,
   nowMs: number = Date.now()
@@ -82,7 +80,7 @@ export const computeBrowserTrackElapsedSeconds = (
 };
 
 export const buildBrowserTrackViewModel = (
-  track: BrowserTrack,
+  track: BrowserTrackInfo,
   nowMs: number = Date.now()
 ): BrowserTrackViewModel => {
   const hasDuration = hasValidBrowserTrackDuration(track.durationSeconds);
@@ -101,7 +99,7 @@ export const buildBrowserTrackViewModel = (
 
   return {
     id: `browser:${track.source}:${title}:${artistLabel}`,
-    source: track.source,
+    source: track.source as BrowserTrackSource,
     badgeLabel: BROWSER_TRACK_BADGE_LABEL,
     platformLabel: formatBrowserTrackPlatformLabel(track.source),
     title,
@@ -126,7 +124,7 @@ export const buildBrowserTrackViewModel = (
 };
 
 export const browserTrackToBaseTrackInfo = (
-  track: BrowserTrack,
+  track: BrowserTrackInfo,
   view: BrowserTrackViewModel = buildBrowserTrackViewModel(track)
 ): BaseTrackInfo => ({
   id: view.id,
@@ -148,7 +146,7 @@ export const browserTrackToBaseTrackInfo = (
 });
 
 export const useBrowserTrackViewModel = (
-  track: BrowserTrack | null | undefined,
+  track: BrowserTrackInfo | null | undefined,
   intervalMs = 250
 ): BrowserTrackViewModel | null => {
   const [nowMs, setNowMs] = useState(() => Date.now());

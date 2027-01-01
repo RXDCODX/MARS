@@ -1,7 +1,7 @@
 import {
   PlayerStateStateEnum,
   PlayerStateVideoStateEnum,
-  type BrowserTrack,
+  type BrowserTrackInfo,
 } from "@/shared/api";
 
 import { playingPlayerStateFixture } from "../../../Player/Variants/__fixtures__/playerFixtures";
@@ -14,7 +14,7 @@ export interface OverlayStorySeed {
   progressSeconds?: number;
   /** Режим кадра: видео, обложка вместо видео или полностью прозрачный кадр. */
   videoState?: PlayerStateVideoStateEnum;
-  browserTrack?: BrowserTrack | null;
+  browserTrack?: BrowserTrackInfo | null;
 }
 
 /**
@@ -37,7 +37,7 @@ export const seedOverlayStore = (seed: OverlayStorySeed = {}): void => {
         state: PlayerStateStateEnum.Playing,
         videoState,
         currentTrackProgress: `PT${progressSeconds}S`,
-        ...(browserTrack === undefined ? {} : { browserTrack }),
+        ...(browserTrack ? { browserTrack } : {}),
       }
     : {
         ...playingPlayerStateFixture,
@@ -46,7 +46,7 @@ export const seedOverlayStore = (seed: OverlayStorySeed = {}): void => {
         currentQueueItem: undefined,
         currentQueueItemId: undefined,
         currentTrackProgress: undefined,
-        ...(browserTrack === undefined ? {} : { browserTrack }),
+        ...(browserTrack ? { browserTrack } : {}),
       };
 
   useStreamOverlayStore.setState({

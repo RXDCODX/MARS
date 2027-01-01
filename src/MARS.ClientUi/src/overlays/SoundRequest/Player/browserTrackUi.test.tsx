@@ -3,7 +3,7 @@ import "@testing-library/jest-dom/vitest";
 import { act, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { BrowserTrack } from "@/shared/api";
+import type { BrowserTrackInfo } from "@/shared/api";
 import { renderWithProviders } from "@/tests/renderWithProviders";
 
 import { SoundRequestPlayerClassic } from "./Classic/SoundRequestPlayerClassic";
@@ -21,7 +21,9 @@ import { SoundRequestPlayerHud } from "./Variants/Hud/SoundRequestPlayerHud";
 import { SoundRequestPlayerRail } from "./Variants/Rail/SoundRequestPlayerRail";
 import { SoundRequestPlayerTabbed } from "./Variants/Tabbed/SoundRequestPlayerTabbed";
 
-const browserTrack = (overrides: Partial<BrowserTrack> = {}): BrowserTrack => ({
+const browserTrack = (
+  overrides: Partial<BrowserTrackInfo> = {}
+): BrowserTrackInfo => ({
   source: "yandex-music",
   title: "Browser Song",
   artist: "Browser Artist",
@@ -34,7 +36,7 @@ const browserTrack = (overrides: Partial<BrowserTrack> = {}): BrowserTrack => ({
   ...overrides,
 });
 
-const seedBrowserTrack = (track: BrowserTrack = browserTrack()) => {
+const seedBrowserTrack = (track: BrowserTrackInfo = browserTrack()) => {
   seedPlayerStore({
     playerState: {
       ...emptyPlayerStateFixture,

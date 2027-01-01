@@ -2,7 +2,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { BrowserTrack } from "@/shared/api";
+import type { BrowserTrackInfo } from "@/shared/api";
 
 import {
   BROWSER_TRACK_BADGE_LABEL,
@@ -16,7 +16,9 @@ import {
 
 const NOW = Date.parse("2026-01-01T12:00:10.000Z");
 
-const makeTrack = (overrides: Partial<BrowserTrack> = {}): BrowserTrack => ({
+const makeTrack = (
+  overrides: Partial<BrowserTrackInfo> = {}
+): BrowserTrackInfo => ({
   source: "youtube",
   title: "Browser Song",
   artist: "Browser Artist",
@@ -112,7 +114,7 @@ describe("browserTrack helpers", () => {
   });
 
   it("без валидной длительности показывает позицию без прогресса и процентов", () => {
-    for (const durationSeconds of [null, 0, -5, NaN]) {
+    for (const durationSeconds of [undefined, 0, -5, NaN]) {
       expect(hasValidBrowserTrackDuration(durationSeconds)).toBe(false);
       const view = buildBrowserTrackViewModel(
         makeTrack({ durationSeconds, positionSeconds: 12 }),
@@ -133,7 +135,7 @@ describe("browserTrack helpers", () => {
     vi.useFakeTimers();
     const intervalSpy = vi.spyOn(globalThis, "setInterval");
     const { result, rerender } = renderHook(
-      ({ track }: { track: BrowserTrack | null }) =>
+      ({ track }: { track: BrowserTrackInfo | null }) =>
         useBrowserTrackViewModel(track),
       { initialProps: { track: null } }
     );
@@ -165,7 +167,7 @@ describe("browserTrack helpers", () => {
   });
 
   it("конвертирует browserTrack в BaseTrackInfo для существующих компонентов", () => {
-    const source = makeTrack({ artist: null, durationSeconds: null });
+    const source = makeTrack({ artist: undefined, durationSeconds: undefined });
     const view = buildBrowserTrackViewModel(source, NOW);
     const base = browserTrackToBaseTrackInfo(source, view);
 
@@ -181,7 +183,7 @@ describe("browserTrack helpers", () => {
 
   it("подставляет заглушку вместо пустого артиста", () => {
     const view = buildBrowserTrackViewModel(
-      makeTrack({ artist: "  ", album: null, title: "" }),
+      makeTrack({ artist: "  ", album: undefined, title: "" }),
       NOW
     );
 
