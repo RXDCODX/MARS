@@ -1,6 +1,8 @@
 import { Music2 } from "lucide-react";
 import type { ReactElement } from "react";
 
+import type { QueueItem } from "@/shared/api";
+
 import {
   isAudioOnlyVideoTrack,
   isExternalAudioTrack,
@@ -15,23 +17,23 @@ interface OverlayVideoProperties {
   isHidden?: boolean;
 }
 
-/**
- * Видео-слой оверлея.
- *
- * Каждый вариант оформления рисует видео сам, но экземпляр плеера должен
- * оставаться один: смена варианта не должна пересоздавать компонент и
- * перезапускать трек. Поэтому видео вынесено в отдельный компонент.
- *
- * Компонент рендерится только в режиме `Video`; остальные режимы рисуют
- * обложку через `OverlayBackdrop`.
- */
-export function OverlayVideo({
+interface OverlayVideoPlayerProperties extends OverlayVideoProperties {
+  currentTrack: NonNullable<QueueItem["track"]>;
+  queueItemId?: string;
+  playerState: ReturnType<typeof useUnifiedPlayerViewModel>["playerState"];
+  isMainPlayer: boolean;
+  localVolume: number;
+}
+
+function OverlayVideoPlayer({
   className,
   isHidden = false,
-}: OverlayVideoProperties): ReactElement | null {
-  const { currentTrack, queueItemId, playerState, isMainPlayer, localVolume } =
-    useUnifiedPlayerViewModel();
-
+  currentTrack,
+  queueItemId,
+  playerState,
+  isMainPlayer,
+  localVolume,
+}: OverlayVideoPlayerProperties): ReactElement | null {
   const { playerContainerRef, playbackInfo } = useStreamMediaPlayer({
     track: currentTrack,
     queueItemId,
@@ -43,10 +45,6 @@ export function OverlayVideo({
     // «Другие видео». Управление остаётся на пульте.
     playerView: { width: "100%", height: "100%" },
   });
-
-  if (!currentTrack) {
-    return null;
-  }
 
   const isYouTubeAudioOnly = !isHidden && isAudioOnlyVideoTrack(currentTrack);
   const hidesPlayer =
@@ -116,5 +114,38 @@ export function OverlayVideo({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Видео-слой оверлея.
+ *
+ * Каждый вариант оформления рисует видео сам, но экземпляр плеера должен
+ * оставаться один: смена варианта не должна пересоздавать компонент и
+ * перезапускать трек. Поэтому видео вынесено в отдельный компонент.
+ *
+ * Компонент рендерится только в режиме `Video`; остальные режимы рисуют
+ * обложку через `OverlayBackdrop`. Трек из браузера не имеет медиаплеера
+ * SoundRequest, поэтому для него слой пустой.
+ */
+export function OverlayVideo(
+  properties: OverlayVideoProperties
+): ReactElement | null {
+  const { currentTrack, queueItemId, playerState, isMainPlayer, localVolume } =
+    useUnifiedPlayerViewModel();
+
+  if (!currentTrack) {
+    return null;
+  }
+
+  return (
+    <OverlayVideoPlayer
+      {...properties}
+      currentTrack={currentTrack}
+      queueItemId={queueItemId}
+      playerState={playerState}
+      isMainPlayer={isMainPlayer}
+      localVolume={localVolume}
+    />
   );
 }

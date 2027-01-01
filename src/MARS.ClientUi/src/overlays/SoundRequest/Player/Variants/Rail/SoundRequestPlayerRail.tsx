@@ -19,6 +19,7 @@ import { useCallback, useMemo, useState } from "react";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { assetUrl } from "@/shared/utils/publicAsset";
 
+import { BrowserTrackBadge } from "../../../shared";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import { RequesterInline } from "../../components/RequesterInline";
@@ -69,7 +70,8 @@ export function SoundRequestPlayerRail() {
   const waitFor = useQueueWaitLabels();
   const seekHandlers = useSeekableProgress(
     transport.durationSeconds,
-    () => transport.progressRatio
+    () => transport.progressRatio,
+    transport.isBrowserTrack
   );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
@@ -96,9 +98,16 @@ export function SoundRequestPlayerRail() {
     elapsedSeconds,
     durationSeconds,
     progressRatio,
+    isBrowserTrack,
+    browserTrack,
+    trackControlsDisabled,
   } = transport;
 
   const controlsDisabled = loading || !actions;
+  const progressAriaText =
+    browserTrack && !browserTrack.hasDuration
+      ? elapsedLabel
+      : `${elapsedLabel} из ${durationLabel}`;
 
   const handleTogglePlayPause = useCallback(() => {
     actions?.handleTogglePlayPause();
@@ -344,6 +353,11 @@ export function SoundRequestPlayerRail() {
                     />
                   }
                 </>
+              ) : browserTrack ? (
+                <>
+                  <span className={styles.eyebrowDivider} aria-hidden="true" />
+                  {browserTrack.badgeLabel}
+                </>
               ) : null}
             </p>
 
@@ -351,27 +365,37 @@ export function SoundRequestPlayerRail() {
               {currentTrack?.trackName ?? "Очередь пуста"}
             </h1>
             <p className={styles.authors}>
-              {currentTrack
-                ? getAuthorsString(currentTrack.authors)
-                : "Добавьте первый трек, чтобы начать эфир"}
+              {browserTrack
+                ? browserTrack.subtitle
+                : currentTrack
+                  ? getAuthorsString(currentTrack.authors)
+                  : "Добавьте первый трек, чтобы начать эфир"}
             </p>
-            <TrackPlatformBadge
-              track={currentTrack}
-              className={styles.platformBadge}
-            />
+            {browserTrack ? (
+              <BrowserTrackBadge
+                view={browserTrack}
+                className={styles.platformBadge}
+              />
+            ) : (
+              <TrackPlatformBadge
+                track={currentTrack}
+                className={styles.platformBadge}
+              />
+            )}
 
             <div className={styles.progress}>
               <span className={styles.progressTime}>{elapsedLabel}</span>
               <div
                 className={styles.progressTrack}
                 role="progressbar"
-                tabIndex={0}
+                tabIndex={isBrowserTrack ? -1 : 0}
+                aria-disabled={isBrowserTrack || undefined}
                 {...seekHandlers}
                 aria-label="Прогресс трека"
                 aria-valuemin={0}
                 aria-valuemax={durationSeconds}
                 aria-valuenow={elapsedSeconds}
-                aria-valuetext={`${elapsedLabel} из ${durationLabel}`}
+                aria-valuetext={progressAriaText}
               >
                 <div
                   className={styles.progressFill}
@@ -387,7 +411,7 @@ export function SoundRequestPlayerRail() {
                   type="button"
                   className={styles.ghostButton}
                   onClick={() => actions?.handlePlayPrevious()}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label="Предыдущий трек"
                   title="Предыдущий трек"
                 >
@@ -397,7 +421,7 @@ export function SoundRequestPlayerRail() {
                   type="button"
                   className={styles.playButton}
                   onClick={handleTogglePlayPause}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label={isPlaying ? "Пауза" : "Воспроизвести"}
                   title={isPlaying ? "Пауза" : "Воспроизвести"}
                 >
@@ -411,7 +435,7 @@ export function SoundRequestPlayerRail() {
                   type="button"
                   className={styles.ghostButton}
                   onClick={() => actions?.handleStop()}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label="Остановить"
                   title="Остановить"
                 >
@@ -421,7 +445,7 @@ export function SoundRequestPlayerRail() {
                   type="button"
                   className={styles.ghostButton}
                   onClick={() => actions?.handleSkip()}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label="Следующий трек"
                   title="Следующий трек"
                 >
@@ -466,7 +490,7 @@ export function SoundRequestPlayerRail() {
                 type="button"
                 className={`${styles.ghostButton} ${styles.videoButton}`}
                 onClick={() => actions?.handleToggleVideoState()}
-                disabled={controlsDisabled}
+                disabled={trackControlsDisabled}
                 aria-label={`Режим показа: ${videoStateView.label}. Переключить`}
                 title={`Режим показа: ${videoStateView.label}`}
               >
@@ -551,7 +575,7 @@ export function SoundRequestPlayerRail() {
             type="button"
             className={styles.sideButton}
             onClick={() => actions?.handleSkip()}
-            disabled={controlsDisabled || queueSnapshot.queuedCount === 0}
+            disabled={trackControlsDisabled || queueSnapshot.queuedCount === 0}
           >
             <SkipForward size={16} aria-hidden="true" />
             Следующий

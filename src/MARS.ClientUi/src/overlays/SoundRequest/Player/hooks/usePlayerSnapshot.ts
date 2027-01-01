@@ -9,6 +9,11 @@ import {
   QueueItem,
 } from "@/shared/api";
 
+import {
+  browserTrackToBaseTrackInfo,
+  useBrowserTrackViewModel,
+  type BrowserTrackViewModel,
+} from "../../shared";
 import { usePlayerStore } from "../stores/usePlayerStore";
 import { useTrackProgress } from "../Classic/useTrackProgress";
 import { formatDuration, parseDurationToSeconds } from "../utils";
@@ -37,6 +42,11 @@ export interface PlayerTransportSnapshot {
   elapsedLabel: string;
   durationLabel: string;
   remainingLabel: string;
+  /** Трек играет в браузере, а не в SoundRequest. */
+  isBrowserTrack: boolean;
+  browserTrack: BrowserTrackViewModel | null;
+  /** Транспортные контролы (play/pause/stop/skip/seek) недоступны. */
+  trackControlsDisabled: boolean;
 }
 
 /**
@@ -80,17 +90,41 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
     }))
   );
 
-  const isPlaying = state === PlayerStateStateEnum.Playing;
-  const durationSeconds = parseDurationToSeconds(trackDuration);
+  const browserTrackSource = playerState?.browserTrack ?? null;
+  const isBrowserTrack = Boolean(browserTrackSource) && !currentQueueItem;
+  const browserTrack = useBrowserTrackViewModel(
+    isBrowserTrack ? browserTrackSource : null
+  );
+  const displayTrack = useMemo(() => {
+    if (browserTrack && browserTrackSource) {
+      return browserTrackToBaseTrackInfo(browserTrackSource, browserTrack);
+    }
+
+    return currentTrack;
+  }, [browserTrack, browserTrackSource, currentTrack]);
+
+  const isPlaying = isBrowserTrack
+    ? true
+    : state === PlayerStateStateEnum.Playing;
+  const soundTrackDurationSeconds = parseDurationToSeconds(trackDuration);
   const liveProgressRatio = useTrackProgress({
-    durationSec: durationSeconds,
-    isPlaying,
-    trackId: currentTrack?.id,
+    durationSec: soundTrackDurationSeconds,
+    isPlaying: !isBrowserTrack && isPlaying,
+    trackId: isBrowserTrack ? undefined : currentTrack?.id,
     initialProgress: currentTrackProgress,
   });
-  const progressRatio =
-    seekPreviewRatio === null ? liveProgressRatio : seekPreviewRatio;
-  const elapsedSeconds = Math.round(progressRatio * durationSeconds);
+  const durationSeconds = browserTrack
+    ? (browserTrack.durationSeconds ?? 0)
+    : soundTrackDurationSeconds;
+  const progressRatio = browserTrack
+    ? browserTrack.progressRatio
+    : seekPreviewRatio === null
+      ? liveProgressRatio
+      : seekPreviewRatio;
+  const elapsedSeconds = browserTrack
+    ? browserTrack.elapsedSeconds
+    : Math.round(progressRatio * durationSeconds);
+  const trackControlsDisabled = Boolean(browserTrack) || loading || !actions;
 
   useEffect(() => {
     usePlayerStore.getState().setPlaybackElapsedSeconds(elapsedSeconds);
@@ -99,12 +133,14 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
   return useMemo(
     () => ({
       playerState,
-      currentTrack,
+      currentTrack: displayTrack,
       currentQueueItem,
       currentQueueItemId,
       isPlaying,
-      isPaused: state === PlayerStateStateEnum.Paused,
-      isStopped: state === PlayerStateStateEnum.Stopped,
+      isPaused: isBrowserTrack ? false : state === PlayerStateStateEnum.Paused,
+      isStopped: isBrowserTrack
+        ? false
+        : state === PlayerStateStateEnum.Stopped,
       isMuted,
       videoState,
       volume,
@@ -114,18 +150,31 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
       durationSeconds,
       elapsedSeconds,
       progressRatio,
-      elapsedLabel: formatClock(elapsedSeconds),
-      durationLabel: trackDuration ? formatDuration(trackDuration) : "0:00",
-      remainingLabel: formatClock(
-        Math.max(durationSeconds - elapsedSeconds, 0)
-      ),
+      elapsedLabel: browserTrack
+        ? browserTrack.elapsedLabel
+        : formatClock(elapsedSeconds),
+      durationLabel: browserTrack
+        ? browserTrack.durationLabel
+        : trackDuration
+          ? formatDuration(trackDuration)
+          : "0:00",
+      remainingLabel: browserTrack
+        ? browserTrack.hasDuration
+          ? formatClock(Math.max(durationSeconds - elapsedSeconds, 0))
+          : ""
+        : formatClock(Math.max(durationSeconds - elapsedSeconds, 0)),
+      isBrowserTrack,
+      browserTrack,
+      trackControlsDisabled,
     }),
     [
       playerState,
-      currentTrack,
+      displayTrack,
       currentQueueItem,
       currentQueueItemId,
       isPlaying,
+      isBrowserTrack,
+      browserTrack,
       state,
       isMuted,
       videoState,
@@ -135,7 +184,9 @@ export const usePlayerTransport = (): PlayerTransportSnapshot => {
       durationSeconds,
       elapsedSeconds,
       progressRatio,
+      seekPreviewRatio,
       trackDuration,
+      trackControlsDisabled,
     ]
   );
 };

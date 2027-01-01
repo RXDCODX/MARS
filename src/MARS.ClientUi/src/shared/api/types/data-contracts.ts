@@ -1386,6 +1386,23 @@ export interface BaseTrackInfo {
   title: string;
 }
 
+export type BrowserTrackSource = "youtube" | "yandex-music" | "soundcloud";
+
+export interface BrowserTrack {
+  source: BrowserTrackSource;
+  title: string;
+  artist?: string | null;
+  album?: string | null;
+  artworkUrl?: string | null;
+  url?: string | null;
+  /** @format double */
+  durationSeconds?: number | null;
+  /** @format double */
+  positionSeconds: number;
+  /** @format date-time */
+  reportedAtUtc: string;
+}
+
 export interface PlayerState {
   /** @format uuid */
   id: string;
@@ -1406,6 +1423,7 @@ export interface PlayerState {
   /** @format float */
   volume: number;
   currentQueueItem?: QueueItem;
+  browserTrack?: BrowserTrack | null;
 }
 
 export interface QueueItem {
@@ -2390,6 +2408,7 @@ export interface PlayerStateHubDto {
   volume: number;
   /** @format int64 */
   volumeRevision: number;
+  browserTrack?: BrowserTrack | null;
 }
 
 export interface PlayerStateSnapshot {
@@ -2411,6 +2430,7 @@ export interface PlayerStateSnapshot {
   volume: number;
   /** @format int64 */
   volumeRevision: number;
+  browserTrack?: BrowserTrack | null;
 }
 
 export interface PredictionEvent {

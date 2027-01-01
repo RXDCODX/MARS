@@ -8,14 +8,19 @@ import { PlayerStateStateEnum } from "@/shared/api";
 import { usePlayerStore } from "../../stores/usePlayerStore";
 
 function PlayerControlsComponent() {
-  const { isPlaying, isStopped, loading, actions } = usePlayerStore(
-    useShallow(state => ({
-      isPlaying: state.playerState?.state === PlayerStateStateEnum.Playing,
-      isStopped: state.playerState?.state === PlayerStateStateEnum.Stopped,
-      loading: state.loading,
-      actions: state.actions,
-    }))
-  );
+  const { isPlaying, isStopped, loading, actions, isBrowserTrack } =
+    usePlayerStore(
+      useShallow(state => ({
+        isPlaying: state.playerState?.state === PlayerStateStateEnum.Playing,
+        isStopped: state.playerState?.state === PlayerStateStateEnum.Stopped,
+        loading: state.loading,
+        actions: state.actions,
+        isBrowserTrack:
+          Boolean(state.playerState?.browserTrack) &&
+          !state.playerState?.currentQueueItem,
+      }))
+    );
+  const controlsDisabled = loading || !actions || isBrowserTrack;
 
   const handleTogglePlayPause = useCallback(() => {
     if (actions?.handleTogglePlayPause) {
@@ -43,20 +48,20 @@ function PlayerControlsComponent() {
     >
       <Button
         onClick={handleTogglePlayPause}
-        disabled={loading || !actions}
-        type={isPlaying ? "default" : "primary"}
+        disabled={controlsDisabled}
+        type={isPlaying || isBrowserTrack ? "default" : "primary"}
         size="large"
         style={{ flex: 1, height: 50 }}
-        title={isPlaying ? "Пауза" : "Воспроизвести"}
+        title={isPlaying || isBrowserTrack ? "Пауза" : "Воспроизвести"}
       >
-        {isPlaying ? <Pause size={20} /> : <Play size={20} />}
+        {isPlaying || isBrowserTrack ? <Pause size={20} /> : <Play size={20} />}
       </Button>
       <Button
         onClick={handleStop}
-        disabled={loading || !actions}
+        disabled={controlsDisabled}
         type="default"
         size="large"
-        danger={isStopped}
+        danger={isStopped && !isBrowserTrack}
         style={{ flex: 1, height: 50 }}
         title="Стоп"
       >
@@ -64,7 +69,7 @@ function PlayerControlsComponent() {
       </Button>
       <Button
         onClick={handleSkip}
-        disabled={loading || !actions}
+        disabled={controlsDisabled}
         type="primary"
         size="large"
         style={{ flex: 1, height: 50 }}

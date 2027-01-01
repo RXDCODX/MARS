@@ -9,16 +9,20 @@ import { usePlayerStore } from "../../stores/usePlayerStore";
 import styles from "./VolumeControls.module.scss";
 
 function VolumeControlsComponent() {
-  const { volume, isMuted, videoState, loading, actions } = usePlayerStore(
-    useShallow(state => ({
-      volume: state.volume,
-      isMuted: state.playerState?.isMuted ?? false,
-      videoState:
-        state.playerState?.videoState ?? PlayerStateVideoStateEnum.Video,
-      loading: state.loading,
-      actions: state.actions,
-    }))
-  );
+  const { volume, isMuted, videoState, loading, actions, isBrowserTrack } =
+    usePlayerStore(
+      useShallow(state => ({
+        volume: state.volume,
+        isMuted: state.playerState?.isMuted ?? false,
+        videoState:
+          state.playerState?.videoState ?? PlayerStateVideoStateEnum.Video,
+        loading: state.loading,
+        actions: state.actions,
+        isBrowserTrack:
+          Boolean(state.playerState?.browserTrack) &&
+          !state.playerState?.currentQueueItem,
+      }))
+    );
 
   const handleMute = useCallback(() => {
     if (actions?.handleMute) {
@@ -98,7 +102,7 @@ function VolumeControlsComponent() {
       </Button>
       <Button
         onClick={handleToggleVideoState}
-        disabled={loading || !actions}
+        disabled={loading || !actions || isBrowserTrack}
         type={videoButtonType}
         aria-label="Переключить режим отображения"
         title="Переключить режим отображения"

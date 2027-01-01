@@ -2,6 +2,7 @@ import { CustomMarquee } from "../../components/CustomMarquee";
 
 import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
+import { BrowserTrackBadge } from "../../../shared";
 import { RequesterInline } from "../../components/RequesterInline";
 
 import styles from "./TickerOverlay.module.scss";
@@ -40,12 +41,16 @@ export function TickerOverlay() {
             <CustomMarquee speed={70} trailingGapCount={4}>
               <span className={styles.item}>
                 <span className={styles.requester}>
-                  <RequesterInline
-                    requester={info.requester}
-                    avatarUrl={info.requesterAvatarUrl}
-                    color={info.requesterColor}
-                    avatarSize="1em"
-                  />
+                  {info.isBrowserTrack && info.browserTrack ? (
+                    <BrowserTrackBadge view={info.browserTrack} />
+                  ) : (
+                    <RequesterInline
+                      requester={info.requester}
+                      avatarUrl={info.requesterAvatarUrl}
+                      color={info.requesterColor}
+                      avatarSize="1em"
+                    />
+                  )}
                 </span>
                 <span className={styles.separator} aria-hidden="true">
                   ●
@@ -57,18 +62,28 @@ export function TickerOverlay() {
                   ●
                 </span>
                 <span className={styles.time}>
-                  {info.elapsedLabel} / {info.durationLabel}
+                  {info.browserTrack
+                    ? info.browserTrack.timeLabel
+                    : info.hasDuration
+                      ? `${info.elapsedLabel} / ${info.durationLabel}`
+                      : info.elapsedLabel}
                 </span>
               </span>
             </CustomMarquee>
           </div>
 
-          <OverlayProgress
-            ratio={info.progressRatio}
-            thickness={5}
-            valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
-            className={styles.progress}
-          />
+          {info.hasDuration && (
+            <OverlayProgress
+              ratio={info.progressRatio}
+              thickness={5}
+              valueText={
+                info.browserTrack
+                  ? info.browserTrack.timeLabel
+                  : `${info.elapsedLabel} из ${info.durationLabel}`
+              }
+              className={styles.progress}
+            />
+          )}
         </>
       )}
     </div>

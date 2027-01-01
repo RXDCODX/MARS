@@ -16,6 +16,7 @@ import { useCallback, useMemo } from "react";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { assetUrl } from "@/shared/utils/publicAsset";
 
+import { BrowserTrackBadge } from "../../../shared";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import { RequesterInline } from "../../components/RequesterInline";
@@ -70,7 +71,8 @@ export function SoundRequestPlayerDeck() {
   const waitFor = useQueueWaitLabels();
   const seekHandlers = useSeekableProgress(
     transport.durationSeconds,
-    () => transport.progressRatio
+    () => transport.progressRatio,
+    transport.isBrowserTrack
   );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
@@ -97,9 +99,16 @@ export function SoundRequestPlayerDeck() {
     progressRatio,
     elapsedSeconds,
     durationSeconds,
+    isBrowserTrack,
+    browserTrack,
+    trackControlsDisabled,
   } = transport;
 
   const controlsDisabled = loading || !actions;
+  const progressAriaText =
+    browserTrack && !browserTrack.hasDuration
+      ? elapsedLabel
+      : `${elapsedLabel} из ${durationLabel}`;
   const nextTrack = queueSnapshot.upNext[0];
   const waveform = useMemo(
     () => buildWaveform(currentTrack?.id ?? "empty"),
@@ -186,13 +195,14 @@ export function SoundRequestPlayerDeck() {
               className={styles.ring}
               viewBox="0 0 200 200"
               role="progressbar"
-              tabIndex={0}
+              tabIndex={isBrowserTrack ? -1 : 0}
+              aria-disabled={isBrowserTrack || undefined}
               {...seekHandlers}
               aria-label="Прогресс трека"
               aria-valuemin={0}
               aria-valuemax={durationSeconds}
               aria-valuenow={elapsedSeconds}
-              aria-valuetext={`${elapsedLabel} из ${durationLabel}`}
+              aria-valuetext={progressAriaText}
             >
               <circle
                 className={styles.ringTrack}
@@ -229,14 +239,23 @@ export function SoundRequestPlayerDeck() {
               {currentTrack?.trackName ?? "Нет трека"}
             </h1>
             <p className={styles.subtitle}>
-              {currentTrack
-                ? getAuthorsString(currentTrack.authors)
-                : "Добавьте трек в очередь"}
+              {browserTrack
+                ? browserTrack.subtitle
+                : currentTrack
+                  ? getAuthorsString(currentTrack.authors)
+                  : "Добавьте трек в очередь"}
             </p>
-            <TrackPlatformBadge
-              track={currentTrack}
-              className={styles.platformBadge}
-            />
+            {browserTrack ? (
+              <BrowserTrackBadge
+                view={browserTrack}
+                className={styles.platformBadge}
+              />
+            ) : (
+              <TrackPlatformBadge
+                track={currentTrack}
+                className={styles.platformBadge}
+              />
+            )}
             <p className={styles.requester}>
               {currentQueueItem ? (
                 <RequesterInline
@@ -244,6 +263,8 @@ export function SoundRequestPlayerDeck() {
                   twitchId={currentQueueItem.requestedByTwitchId}
                   waitLabel={waitFor(currentQueueItem)}
                 />
+              ) : browserTrack ? (
+                browserTrack.badgeLabel
               ) : (
                 "REQ —"
               )}
@@ -255,7 +276,7 @@ export function SoundRequestPlayerDeck() {
               type="button"
               className={styles.padButton}
               onClick={() => actions?.handlePlayPrevious()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Предыдущий трек"
               title="Предыдущий трек"
             >
@@ -265,7 +286,7 @@ export function SoundRequestPlayerDeck() {
               type="button"
               className={`${styles.padButton} ${styles.padPrimary}`}
               onClick={() => actions?.handleTogglePlayPause()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label={isPlaying ? "Пауза" : "Воспроизвести"}
               title={isPlaying ? "Пауза" : "Воспроизвести"}
             >
@@ -279,7 +300,7 @@ export function SoundRequestPlayerDeck() {
               type="button"
               className={styles.padButton}
               onClick={() => actions?.handleStop()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Остановить"
               title="Остановить"
             >
@@ -289,7 +310,7 @@ export function SoundRequestPlayerDeck() {
               type="button"
               className={styles.padButton}
               onClick={() => actions?.handleSkip()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Следующий трек"
               title="Следующий трек"
             >
@@ -388,7 +409,7 @@ export function SoundRequestPlayerDeck() {
                 type="button"
                 className={styles.cueButton}
                 onClick={() => actions?.handleSkip()}
-                disabled={controlsDisabled || !nextTrack}
+                disabled={trackControlsDisabled || !nextTrack}
               >
                 <SkipForward size={15} aria-hidden="true" />
                 Skip
@@ -456,7 +477,7 @@ export function SoundRequestPlayerDeck() {
               type="button"
               className={styles.modeButton}
               onClick={() => actions?.handleToggleVideoState()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label={`Режим показа: ${videoStateLabel}. Переключить`}
             >
               {videoState === PlayerStateVideoStateEnum.NoVideo ? (

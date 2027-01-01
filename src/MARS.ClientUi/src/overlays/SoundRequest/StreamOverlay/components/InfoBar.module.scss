@@ -34,6 +34,23 @@
   z-index: 1;
 }
 
+.browserBadge {
+  color: #fff;
+  font-size: 2.4rem;
+  margin-right: 24px;
+}
+
+.browserProgress {
+  flex-shrink: 0;
+  min-width: 170px;
+  text-align: right;
+  font-size: 2rem;
+  font-weight: 700;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  text-shadow: rgb(0 0 0) 1px 1px 0;
+}
+
 .avatar {
   width: 90px;
   height: 90px;
@@ -231,6 +248,16 @@
     height: 64px;
   }
 
+  .browserBadge {
+    font-size: 1.6rem;
+    margin-right: 14px;
+  }
+
+  .browserProgress {
+    min-width: 110px;
+    font-size: 1.3rem;
+  }
+
   .userName {
     font-size: 3.8rem;
   }
@@ -335,6 +362,16 @@
     width: 28px;
     height: 28px;
     border-width: 2px;
+  }
+
+  .browserBadge {
+    font-size: 0.95rem;
+    margin-right: 8px;
+  }
+
+  .browserProgress {
+    min-width: 70px;
+    font-size: 0.85rem;
   }
 
   .userName {
