@@ -525,15 +525,23 @@ const SteamPage: React.FC = () => {
                   >
                     Пересылать приглашения из ЛС
                   </span>
-                  <Switch
-                    aria-labelledby="steam-forward-invites-label"
-                    checked={settings?.forwardLobbyInvites ?? true}
-                    disabled={savingSettings}
-                    loading={savingSettings}
-                    onChange={isForwarding =>
-                      void handleForwardLobbyInvitesChange(isForwarding)
+                  <Tooltip
+                    title={
+                      settings === null ? "Настройки не загружены" : undefined
                     }
-                  />
+                  >
+                    <span>
+                      <Switch
+                        aria-labelledby="steam-forward-invites-label"
+                        checked={settings?.forwardLobbyInvites ?? false}
+                        disabled={savingSettings || settings === null}
+                        loading={savingSettings}
+                        onChange={isForwarding =>
+                          void handleForwardLobbyInvitesChange(isForwarding)
+                        }
+                      />
+                    </span>
+                  </Tooltip>
                 </Space>
                 <Button
                   type="primary"
