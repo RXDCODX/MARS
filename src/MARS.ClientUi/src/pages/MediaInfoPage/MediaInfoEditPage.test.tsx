@@ -304,8 +304,9 @@ describe("MediaInfoEditPage (макет, навигация, дубли)", () =>
     await screen.findByTestId("input-display-name");
 
     const skip = screen.getByRole("link", { name: "Перейти к форме" });
-    expect(skip).toHaveAttribute("href", "#media-info-form");
-    expect(document.querySelector("#media-info-form")).toBeTruthy();
+    expect(skip).toHaveAttribute("href", "#media-info-section-basic");
+    const target = document.querySelector("#media-info-section-basic");
+    expect(target).toHaveAttribute("tabindex", "-1");
   });
 
   it("генерация reward id заполняет поле UUID-ом, очистка сбрасывает стоимость", async () => {
@@ -665,6 +666,27 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     expect(
       await screen.findByText("Ошибка: Запись заблокирована")
     ).toBeTruthy();
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
+  });
+
+  it("при невалидном поле закрывает модалку, показывает ошибку и фокусирует поле", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    const displayName = screen.getByTestId("input-display-name");
+    await user.clear(displayName);
+    await user.click(screen.getByTestId("button-launch-alert"));
+    const dialog = await dialogWithTitle("Есть несохранённые изменения");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Сохранить и запустить" })
+    );
+
+    expect(await screen.findByText("Укажи отображаемое имя")).toBeTruthy();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(displayName);
+    });
+    expect(api.update).not.toHaveBeenCalled();
     expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
   });
 

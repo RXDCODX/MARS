@@ -1,7 +1,7 @@
 import "./MediaInfoPage.scss";
 
 import { Button, message, Modal, notification } from "antd";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import { StateBlock } from "@/components/ui";
@@ -63,6 +63,7 @@ export const MediaInfoEditPage: React.FC = () => {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [launchOpen, setLaunchOpen] = useState(false);
+  const pendingFocusRef = useRef<string | null>(null);
 
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
   const mediaAlertsApi = useMemo(() => new MediaAlerts(), []);
@@ -175,7 +176,11 @@ export const MediaInfoEditPage: React.FC = () => {
   const handleFileSelected = useCallback(
     (file: File | null) => {
       setSelectedFile(file);
-      clearFieldErrors(["fileInfo.fileName", "fileInfo.extension"]);
+      clearFieldErrors([
+        "fileInfo.fileName",
+        "fileInfo.extension",
+        "metaInfo.displayName",
+      ]);
       setPreviewUrl(previousPreview => {
         if (previousPreview) {
           URL.revokeObjectURL(previousPreview);
@@ -307,13 +312,25 @@ export const MediaInfoEditPage: React.FC = () => {
   }, [alert, dirty, launchAlert, launchingAlert]);
 
   const handleSaveAndLaunch = useCallback(async () => {
-    setLaunchOpen(false);
-    const saved = await saveAlert();
+    if (!alert) {
+      return;
+    }
 
+    setLaunchOpen(false);
+    const errors = validateMediaInfo(alert);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      pendingFocusRef.current =
+        mediaInfoRequiredFields.find(field => errors[field.path])?.testId ??
+        null;
+      return;
+    }
+
+    const saved = await saveAlert();
     if (saved) {
       await launchAlert(saved);
     }
-  }, [launchAlert, saveAlert]);
+  }, [alert, launchAlert, saveAlert]);
 
   const handleBack = useCallback(() => {
     if (dirty) {
@@ -400,7 +417,7 @@ export const MediaInfoEditPage: React.FC = () => {
       className="media-info-page media-info-edit-page"
       data-testid="media-info-edit-page"
     >
-      <a className="skip-link" href="#media-info-form">
+      <a className="skip-link" href="#media-info-section-basic">
         Перейти к форме
       </a>
 
@@ -558,6 +575,12 @@ export const MediaInfoEditPage: React.FC = () => {
         className="media-info-dialog"
         open={launchOpen}
         title="Есть несохранённые изменения"
+        afterClose={() => {
+          if (pendingFocusRef.current) {
+            focusElementById(pendingFocusRef.current);
+            pendingFocusRef.current = null;
+          }
+        }}
         onCancel={() => setLaunchOpen(false)}
         footer={
           <>

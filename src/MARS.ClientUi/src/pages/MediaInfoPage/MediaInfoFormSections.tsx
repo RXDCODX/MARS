@@ -83,6 +83,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
       className="form-section-card"
       id={mediaInfoSectionIds.basic}
       aria-labelledby={`${mediaInfoSectionIds.basic}-title`}
+      tabIndex={-1}
     >
       <div className="section-heading">
         <h2 id={`${mediaInfoSectionIds.basic}-title`}>Основные данные</h2>
