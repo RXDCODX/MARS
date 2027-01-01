@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SteamKit2;
 using SteamKit2.Internal;
 
@@ -14,8 +16,11 @@ namespace MARS.Steam.Infrastructure.Steam;
 /// — <see cref="ClientMsgHandler"/>: SteamKit2 отдаёт сырые пакеты только через
 /// них.
 /// </remarks>
-internal sealed class SteamCallbackProbe : ClientMsgHandler
+internal sealed class SteamCallbackProbe(ILogger? logger = null) : ClientMsgHandler
 {
+    private const int DiagnosticPreviewBytes = 300;
+    private readonly ILogger _logger = logger ?? NullLogger.Instance;
+
     public event Action<CMsgClientPersonaState>? PersonaStateReceived;
 
     public event Action<CMsgClientMMSLobbyData>? LobbyDataReceived;
@@ -24,6 +29,9 @@ internal sealed class SteamCallbackProbe : ClientMsgHandler
 
     public override void HandleMsg(IPacketMsg packetMsg)
     {
+        // temporary diagnostic: снять после выяснения формата приглашения
+        LogIncomingMessage(packetMsg);
+
         switch (packetMsg.MsgType)
         {
             case EMsg.ClientPersonaState:
@@ -46,6 +54,37 @@ internal sealed class SteamCallbackProbe : ClientMsgHandler
                 );
 
                 break;
+        }
+    }
+
+    // temporary diagnostic: снять после выяснения формата приглашения
+    private void LogIncomingMessage(IPacketMsg packetMsg)
+    {
+        try
+        {
+            var data = packetMsg.GetData() ?? [];
+            var previewLength = Math.Min(data.Length, DiagnosticPreviewBytes);
+            var preview =
+                previewLength == 0 ? string.Empty : Convert.ToBase64String(data, 0, previewLength);
+
+            _logger.LogInformation(
+                "Steam packet: {MsgType} ({MsgTypeCode}), isProto={IsProto}, payload {Length} bytes, preview(base64, {PreviewLength} bytes)={Preview}",
+                packetMsg.MsgType,
+                (int)packetMsg.MsgType,
+                packetMsg.IsProto,
+                data.Length,
+                previewLength,
+                preview
+            );
+        }
+        catch (Exception ex)
+        {
+            // temporary diagnostic: снять после выяснения формата приглашения
+            _logger.LogDebug(
+                ex,
+                "Не удалось прочитать входящий пакет Steam {MsgType}",
+                packetMsg.MsgType
+            );
         }
     }
 }

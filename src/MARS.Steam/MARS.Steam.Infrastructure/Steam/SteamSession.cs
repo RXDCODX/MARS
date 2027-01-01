@@ -758,7 +758,8 @@ public sealed class SteamSession
     /// </remarks>
     internal SteamCallbackProbe AttachHandlers(SteamClient client)
     {
-        var probe = new SteamCallbackProbe();
+        // temporary diagnostic: снять после выяснения формата приглашения
+        var probe = new SteamCallbackProbe(_logger);
         probe.PersonaStateReceived += OnPersonaState;
         probe.LobbyDataReceived += OnLobbyData;
         probe.InviteToGameReceived += OnInviteToGame;
