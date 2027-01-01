@@ -355,12 +355,9 @@ public class UserscriptTemplateTests
             "  // __NAME__ __VERSION__ __BASE_URL__ __HOST__ __SCRIPT_REVISION__ __MARS_BODY__\n"
             + "  var marker = '__NAMESPACE__';\n"
             + "  return;\n";
-        var script = UserscriptTemplate.BuildUserscript(
-            "https://mars.example.com/",
-            "Production",
-            content,
-            7
-        );
+        var script = UserscriptTemplate
+            .BuildUserscript("https://mars.example.com/", "Production", content, 7)
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
 
         Assert.Contains("@version      2.1.0.7", script, StringComparison.Ordinal);
         Assert.Contains("var scriptRevision = 7;", script, StringComparison.Ordinal);
