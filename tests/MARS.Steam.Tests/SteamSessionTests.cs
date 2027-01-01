@@ -424,18 +424,29 @@ public sealed class SteamSessionTests
     }
 
     [Fact]
-    public void UnrecognizedInviteGameIsLoggedOnDebugWithoutThrowing()
+    public void UnrecognizedInviteGameIsLoggedOnDebugWithoutRawText()
     {
         var logger = new RecordingLogger<SteamSession>();
         var session = new SteamSession(logger);
+        const string rawText = "секретное приватное сообщение пользователя";
 
-        session.OnFriendMessage(EChatEntryType.InviteGame, SteamId, "непонятный формат");
+        session.OnFriendMessage(EChatEntryType.InviteGame, SteamId, rawText);
 
         Assert.Empty(session.TakePendingInvites());
         Assert.Contains(logger.Levels, level => level == LogLevel.Debug);
         Assert.Contains(
             logger.Messages,
-            message => message.Contains("непонятный формат", StringComparison.Ordinal)
+            message =>
+                message.Contains("76561197960287930", StringComparison.Ordinal)
+                && message.Contains("InviteGame", StringComparison.Ordinal)
+                && message.Contains(
+                    rawText.Length.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    StringComparison.Ordinal
+                )
+        );
+        Assert.DoesNotContain(
+            logger.Messages,
+            message => message.Contains(rawText, StringComparison.Ordinal)
         );
     }
 

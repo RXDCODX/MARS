@@ -116,6 +116,7 @@ public sealed class SteamSession
     internal void OnFriendMessage(EChatEntryType entryType, ulong senderSteamId, string? message)
     {
         var sender = senderSteamId.ToString(CultureInfo.InvariantCulture);
+        var length = message?.Length ?? 0;
 
         try
         {
@@ -137,11 +138,9 @@ public sealed class SteamSession
                     }
                     else
                     {
-                        _logger.LogDebug(
-                            "Нераспознанное приглашение в лобби Steam от {Sender}: {Text}",
-                            sender,
-                            message
-                        );
+                        // Сырой текст ЛС — приватный контент и бывает большим:
+                        // в журнал только метаданные сообщения.
+                        LogUnrecognizedMessage(sender, entryType, length);
                     }
 
                     break;
@@ -172,9 +171,23 @@ public sealed class SteamSession
         catch (Exception ex)
         {
             // Ошибка разбора одного сообщения не должна ронять поток колбэков Steam.
-            _logger.LogDebug(ex, "Ошибка обработки сообщения Steam от {Sender}", sender);
+            _logger.LogDebug(
+                ex,
+                "Ошибка обработки сообщения Steam от {Sender}: тип {EntryType}, длина {Length}",
+                sender,
+                entryType,
+                length
+            );
         }
     }
+
+    private void LogUnrecognizedMessage(string sender, EChatEntryType entryType, int length) =>
+        _logger.LogDebug(
+            "Нераспознанное сообщение Steam от {Sender}: тип {EntryType}, длина {Length}",
+            sender,
+            entryType,
+            length
+        );
 
     public async Task<SteamLogonResult> LogOnAsync(
         string? accountName,

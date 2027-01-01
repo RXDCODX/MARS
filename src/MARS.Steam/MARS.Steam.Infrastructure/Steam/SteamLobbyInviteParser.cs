@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -9,6 +10,8 @@ namespace MARS.Steam.Infrastructure.Steam;
 /// </summary>
 internal static partial class SteamLobbyInviteParser
 {
+    private const int MaxNumericIdLength = 20;
+
     public static bool TryParseInviteGame(
         string? message,
         out int appId,
@@ -30,27 +33,17 @@ internal static partial class SteamLobbyInviteParser
             var attributes = tag.Groups["attrs"].Value;
             var appIdMatch = AppIdAttribute().Match(attributes);
             var lobbyIdMatch = LobbyIdAttribute().Match(attributes);
+            var appIdValue = appIdMatch.Success ? appIdMatch.Groups["value"].Value : null;
+            var lobbyIdValue = lobbyIdMatch.Success ? lobbyIdMatch.Groups["value"].Value : null;
 
             if (
-                appIdMatch.Success
-                && lobbyIdMatch.Success
-                && int.TryParse(
-                    appIdMatch.Groups["value"].Value,
-                    NumberStyles.None,
-                    CultureInfo.InvariantCulture,
-                    out var parsedAppId
-                )
-                && parsedAppId > 0
+                TryParseAppId(appIdValue, out var parsedAppId)
+                && TryParseLobbyId(lobbyIdValue, out var parsedLobbyId)
             )
             {
                 appId = parsedAppId;
-                lobbyId = lobbyIdMatch.Groups["value"].Value;
-
-                var link = JoinLobbyLink().Match(message);
-                ownerSteamId64 =
-                    link.Success && link.Groups["owner"].Success
-                        ? link.Groups["owner"].Value
-                        : null;
+                lobbyId = parsedLobbyId;
+                ownerSteamId64 = TryGetMatchingOwner(message, parsedAppId, parsedLobbyId);
 
                 return true;
             }
@@ -75,26 +68,70 @@ internal static partial class SteamLobbyInviteParser
 
         var link = JoinLobbyLink().Match(message);
 
+        if (!link.Success)
+        {
+            return false;
+        }
+
         if (
-            !link.Success
-            || !int.TryParse(
-                link.Groups["appid"].Value,
-                NumberStyles.None,
-                CultureInfo.InvariantCulture,
-                out var parsedAppId
-            )
-            || parsedAppId <= 0
+            !TryParseAppId(link.Groups["appid"].Value, out var parsedAppId)
+            || !TryParseLobbyId(link.Groups["lobbyid"].Value, out var parsedLobbyId)
         )
         {
             return false;
         }
 
         appId = parsedAppId;
-        lobbyId = link.Groups["lobbyid"].Value;
+        lobbyId = parsedLobbyId;
         ownerSteamId64 = link.Groups["owner"].Success ? link.Groups["owner"].Value : null;
 
         return true;
     }
+
+    private static string? TryGetMatchingOwner(string message, int appId, string lobbyId)
+    {
+        var link = JoinLobbyLink().Match(message);
+
+        if (
+            !link.Success
+            || !TryParseAppId(link.Groups["appid"].Value, out var linkAppId)
+            || !TryParseLobbyId(link.Groups["lobbyid"].Value, out var linkLobbyId)
+            || linkAppId != appId
+            || !string.Equals(linkLobbyId, lobbyId, StringComparison.Ordinal)
+            || !link.Groups["owner"].Success
+        )
+        {
+            return null;
+        }
+
+        return link.Groups["owner"].Value;
+    }
+
+    private static bool TryParseAppId(string? value, out int appId)
+    {
+        appId = 0;
+
+        return IsValidDigits(value)
+            && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out appId)
+            && appId > 0;
+    }
+
+    private static bool TryParseLobbyId(string? value, out string lobbyId)
+    {
+        lobbyId = string.Empty;
+
+        if (!IsValidDigits(value) || !value.Any(character => character != '0'))
+        {
+            return false;
+        }
+
+        lobbyId = value;
+
+        return true;
+    }
+
+    private static bool IsValidDigits([NotNullWhen(true)] string? value) =>
+        value is { Length: >= 1 and <= MaxNumericIdLength } && value.All(char.IsAsciiDigit);
 
     private static void Reset(out int appId, out string lobbyId, out string? ownerSteamId64)
     {

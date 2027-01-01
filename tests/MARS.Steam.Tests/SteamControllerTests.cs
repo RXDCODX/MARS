@@ -282,6 +282,35 @@ public sealed class SteamControllerTests
         Assert.False(loaded.Result?.ForwardLobbyInvites);
     }
 
+    [Fact]
+    public async Task UpdateSettingsRejectsMissingFieldAndAcceptsValidBody()
+    {
+        var controller = Controller();
+        var options = new System.Text.Json.JsonSerializerOptions(
+            System.Text.Json.JsonSerializerDefaults.Web
+        );
+
+        var empty = System.Text.Json.JsonSerializer.Deserialize<SteamSettingsRequest>(
+            "{}",
+            options
+        )!;
+        var rejected = ReadValue<SteamSettingsDto>(await controller.UpdateSettings(empty, Token));
+
+        Assert.False(rejected.Success);
+        Assert.Equal("Не указано поле forwardLobbyInvites.", rejected.ErrorMessage);
+        Assert.True(_serviceSettings.Settings.ForwardLobbyInvites);
+
+        var valid = System.Text.Json.JsonSerializer.Deserialize<SteamSettingsRequest>(
+            "{\"forwardLobbyInvites\":false}",
+            options
+        )!;
+        var updated = ReadValue<SteamSettingsDto>(await controller.UpdateSettings(valid, Token));
+
+        Assert.True(updated.Success);
+        Assert.False(updated.Result?.ForwardLobbyInvites);
+        Assert.False(_serviceSettings.Settings.ForwardLobbyInvites);
+    }
+
     private SteamController Controller() =>
         new(
             new SteamSettingsService(
