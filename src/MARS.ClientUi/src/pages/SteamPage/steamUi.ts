@@ -8,6 +8,7 @@ import type {
   SteamAccountDto,
   SteamLoginStatusDto,
   SteamStreamerDto,
+  SteamTargetCheckDto,
   SteamTargetDto,
 } from "@/shared/api/steam";
 
@@ -81,6 +82,46 @@ export function describeTargetStatus(status: string | undefined): TargetStatus {
   }
 
   return { text: status, color: "default" };
+}
+
+export interface TargetCheck {
+  color: "success" | "error" | "default";
+  text: string;
+  tooltip: string;
+}
+
+const TARGET_CHECK_TOOLTIPS: Record<string, string> = {
+  ok: "Цель в сети, presence приходит, игра отслеживается",
+  "account-offline":
+    "Войдите Steam-аккаунтом бота: без подключения presence недоступен",
+  "not-friend":
+    "Цель должна быть в друзьях у бот-аккаунта Steam: без дружбы Steam не отдаёт presence",
+  "presence-missing":
+    "Steam ещё не прислал данные о цели после входа бота — проверьте дружбу и подключение аккаунта",
+  "target-offline":
+    "В Steam-статусе «Невидимка» или офлайн Steam не сообщает друзьям игру и лобби — включите обычный статус",
+  "untracked-game":
+    "Добавьте appid этой игры в настройки цели, иначе её лобби не отслеживаются",
+};
+
+/**
+ * Подпись проверки готовности цели.
+ *
+ * Текст приходит с сервера, а подсказка собирает понятное пояснение по коду
+ * причины; незнакомый код показывает сообщение сервера как есть.
+ */
+export function describeTargetCheck(
+  check: SteamTargetCheckDto | undefined
+): TargetCheck {
+  if (!check) {
+    return { color: "default", text: "Нет данных", tooltip: "Нет данных" };
+  }
+
+  return {
+    color: check.isOk ? "success" : "error",
+    text: check.message,
+    tooltip: TARGET_CHECK_TOOLTIPS[check.code] ?? check.message,
+  };
 }
 
 export interface TargetRoute {

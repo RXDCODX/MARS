@@ -27,6 +27,8 @@ vi.mock("@/shared/api/steam", () => ({
     deleteTarget: vi.fn(),
     inviteTarget: vi.fn(),
     getState: vi.fn(),
+    getSettings: vi.fn(),
+    updateSettings: vi.fn(),
   },
 }));
 
@@ -89,6 +91,7 @@ const resetStore = () => {
     qrChallengeUrl: null,
     qrStatus: null,
     loginStatus: null,
+    settings: null,
   });
 };
 
@@ -99,6 +102,7 @@ describe("useSteamStore", () => {
     api.getAccount.mockResolvedValue(null);
     api.listStreamers.mockResolvedValue([]);
     api.getState.mockResolvedValue([]);
+    api.getSettings.mockResolvedValue({ forwardLobbyInvites: true });
   });
 
   it("загружает аккаунт, стримеров и состояние целей", async () => {
@@ -115,6 +119,41 @@ describe("useSteamStore", () => {
     expect(store.targetStates[10]).toEqual(state);
     expect(store.isLoading).toBe(false);
     expect(store.error).toBeNull();
+  });
+
+  it("загружает настройки пересылки приглашений", async () => {
+    api.getSettings.mockResolvedValue({ forwardLobbyInvites: false });
+
+    await useSteamStore.getState().load();
+
+    expect(useSteamStore.getState().settings).toEqual({
+      forwardLobbyInvites: false,
+    });
+  });
+
+  it("сбой загрузки настроек не ломает загрузку страницы", async () => {
+    api.getSettings.mockRejectedValue(new Error("настройки недоступны"));
+    api.getAccount.mockResolvedValue(account);
+
+    await expect(useSteamStore.getState().load()).resolves.toBeUndefined();
+
+    expect(useSteamStore.getState().settings).toBeNull();
+    expect(useSteamStore.getState().account).toEqual(account);
+    expect(useSteamStore.getState().isLoading).toBe(false);
+  });
+
+  it("сохраняет настройки и возвращает ответ сервиса", async () => {
+    const updated = { forwardLobbyInvites: false };
+    api.updateSettings.mockResolvedValue(updated);
+
+    await expect(
+      useSteamStore.getState().updateSettings({ forwardLobbyInvites: false })
+    ).resolves.toEqual(updated);
+
+    expect(api.updateSettings).toHaveBeenCalledWith({
+      forwardLobbyInvites: false,
+    });
+    expect(useSteamStore.getState().settings).toEqual(updated);
   });
 
   it("закрывает пустые цели стримера пустым массивом", async () => {

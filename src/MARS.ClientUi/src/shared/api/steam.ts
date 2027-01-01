@@ -111,6 +111,13 @@ export interface SteamTargetRequest {
   sendNonJoinableLobbies: boolean;
 }
 
+/** Результат проверки цели: код причины и текст с сервера. */
+export interface SteamTargetCheckDto {
+  isOk: boolean;
+  code: string;
+  message: string;
+}
+
 /** Живое состояние цели: `status` приходит текстом сервиса. */
 export interface SteamTargetStateDto {
   targetId: number;
@@ -119,7 +126,16 @@ export interface SteamTargetStateDto {
   appId: number | null;
   lobbyId: string | null;
   status: string;
+  check?: SteamTargetCheckDto;
   updatedAtUtc: string;
+}
+
+export interface SteamSettingsDto {
+  forwardLobbyInvites: boolean;
+}
+
+export interface SteamSettingsRequest {
+  forwardLobbyInvites: boolean;
 }
 
 /** Снимок, который хаб присылает на подключении. */
@@ -314,6 +330,33 @@ export class SteamApi extends HttpClient<unknown> {
       await this.request<OperationResult<string>, unknown>({
         path: `/api/Steam/targets/${id}/invite-friend`,
         method: "POST",
+        format: "json",
+        ...parameters,
+      })
+    );
+
+  getSettings = async (
+    parameters: RequestParameters = {}
+  ): Promise<SteamSettingsDto> =>
+    unwrap(
+      await this.request<OperationResult<SteamSettingsDto>, unknown>({
+        path: `/api/Steam/settings`,
+        method: "GET",
+        format: "json",
+        ...parameters,
+      })
+    );
+
+  updateSettings = async (
+    data: SteamSettingsRequest,
+    parameters: RequestParameters = {}
+  ): Promise<SteamSettingsDto> =>
+    unwrap(
+      await this.request<OperationResult<SteamSettingsDto>, unknown>({
+        path: `/api/Steam/settings`,
+        method: "PUT",
+        body: data,
+        type: ContentType.Json,
         format: "json",
         ...parameters,
       })
