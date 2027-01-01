@@ -63,7 +63,7 @@ public sealed class MediaCookiesIntegrationTests
             loader,
             StringComparison.Ordinal
         );
-        Assert.Contains("@version      2.0.0.0", loader, StringComparison.Ordinal);
+        Assert.Contains("@version      2.1.0.0", loader, StringComparison.Ordinal);
         Assert.Contains(
             "@updateURL    https://mars.example.com/api/YouTube/cookies/userscript.user.js",
             loader,
@@ -76,7 +76,7 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.Contains("GM_cookie", loader, StringComparison.Ordinal);
         Assert.Contains("providerRoots", loader, StringComparison.Ordinal);
-        Assert.Contains("var loaderVersion = '2.0.0';", loader, StringComparison.Ordinal);
+        Assert.Contains("var loaderVersion = '2.1.0';", loader, StringComparison.Ordinal);
         Assert.Contains("var scriptRevision = 0;", loader, StringComparison.Ordinal);
         Assert.Contains(UserscriptTemplateConstants.DefaultBody, loader, StringComparison.Ordinal);
         Assert.DoesNotContain("new Function", loader, StringComparison.Ordinal);
@@ -300,7 +300,7 @@ public sealed class MediaCookiesIntegrationTests
         );
         Assert.Equal(HttpStatusCode.OK, customLoaderResponse.StatusCode);
         var customLoader = await customLoaderResponse.Content.ReadAsStringAsync(cancellationToken);
-        Assert.Contains("@version      2.0.0.1", customLoader, StringComparison.Ordinal);
+        Assert.Contains("@version      2.1.0.1", customLoader, StringComparison.Ordinal);
         Assert.Contains("var scriptRevision = 1;", customLoader, StringComparison.Ordinal);
         Assert.Contains("console.log('v1');", customLoader, StringComparison.Ordinal);
 

@@ -112,7 +112,7 @@ public class YouTubeCookiesPublicControllerTests
             result.Content,
             StringComparison.Ordinal
         );
-        Assert.Contains("@version      2.0.0.0", result.Content, StringComparison.Ordinal);
+        Assert.Contains("@version      2.1.0.0", result.Content, StringComparison.Ordinal);
         Assert.Contains(
             UserscriptTemplateConstants.DefaultBody,
             result.Content,
@@ -151,7 +151,7 @@ public class YouTubeCookiesPublicControllerTests
 
         Assert.Equal(1, userscripts.ActiveCalls);
         Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
-        Assert.Contains("@version      2.0.0.7", result.Content, StringComparison.Ordinal);
+        Assert.Contains("@version      2.1.0.7", result.Content, StringComparison.Ordinal);
         Assert.Contains("var scriptRevision = 7;", result.Content, StringComparison.Ordinal);
         Assert.Contains("const marker = '__NAME__';", result.Content, StringComparison.Ordinal);
         Assert.DoesNotContain(
@@ -179,7 +179,7 @@ public class YouTubeCookiesPublicControllerTests
         Assert.Equal(1, userscripts.ActiveCalls);
         Assert.Equal("application/javascript; charset=utf-8", result.ContentType);
         Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
-        Assert.Contains("@version      2.0.0.0", result.Content, StringComparison.Ordinal);
+        Assert.Contains("@version      2.1.0.0", result.Content, StringComparison.Ordinal);
         Assert.Contains("var scriptRevision = 0;", result.Content, StringComparison.Ordinal);
         Assert.Contains(
             UserscriptTemplateConstants.DefaultBody,

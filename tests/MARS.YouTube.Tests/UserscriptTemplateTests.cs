@@ -74,6 +74,127 @@ public class UserscriptTemplateTests
     }
 
     [Fact]
+    public void DefaultBodyImplementsBrowserTrackReporterContract()
+    {
+        var body = UserscriptTemplateConstants.DefaultBody;
+
+        Assert.Contains(
+            "var trackEndpoint = '/api/SoundRequest/userscript/browser-track';",
+            body,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "var winnerStorageKey = 'mars_browser_track_winner';",
+            body,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "var tabStorageKey = 'mars_browser_track_tab_id';",
+            body,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("var keepaliveMs = 10000;", body, StringComparison.Ordinal);
+        Assert.Contains("var reconcileMs = 1500;", body, StringComparison.Ordinal);
+        Assert.Contains("var reportTimeoutMs = 5000;", body, StringComparison.Ordinal);
+        Assert.Contains("timeout: reportTimeoutMs", body, StringComparison.Ordinal);
+        Assert.Contains("navigator.mediaSession", body, StringComparison.Ordinal);
+        Assert.Contains("playbackSite === 'youtube'", body, StringComparison.Ordinal);
+        Assert.Contains("playbackSite === 'yandex-music'", body, StringComparison.Ordinal);
+        Assert.Contains("playbackSite === 'soundcloud'", body, StringComparison.Ordinal);
+        Assert.Contains("'.title.ytmusic-player-bar'", body, StringComparison.Ordinal);
+        Assert.Contains("'.byline.ytmusic-player-bar'", body, StringComparison.Ordinal);
+        Assert.Contains("api.getCurrentTrack", body, StringComparison.Ordinal);
+        Assert.Contains("unsafeWindow", body, StringComparison.Ordinal);
+        Assert.Contains("'.playbackSoundBadge__titleLink'", body, StringComparison.Ordinal);
+        Assert.Contains("'.playbackSoundBadge__lightLink'", body, StringComparison.Ordinal);
+        Assert.Contains("'.playControl.playing'", body, StringComparison.Ordinal);
+        Assert.Contains("'.playbackTimeline__timePassed'", body, StringComparison.Ordinal);
+        Assert.Contains("'.playbackTimeline__duration'", body, StringComparison.Ordinal);
+        Assert.Contains("source: snapshot.source", body, StringComparison.Ordinal);
+        Assert.Contains("artist: snapshot.artist", body, StringComparison.Ordinal);
+        Assert.Contains("album: snapshot.album", body, StringComparison.Ordinal);
+        Assert.Contains("artworkUrl: snapshot.artworkUrl", body, StringComparison.Ordinal);
+        Assert.Contains("url: snapshot.url", body, StringComparison.Ordinal);
+        Assert.Contains(
+            "durationSeconds: snapshot.durationSeconds",
+            body,
+            StringComparison.Ordinal
+        );
+        Assert.Contains(
+            "positionSeconds: normalizePosition(snapshot.positionSeconds)",
+            body,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("playing: true", body, StringComparison.Ordinal);
+        Assert.Contains("playing: false", body, StringComparison.Ordinal);
+        Assert.Contains("tabId: tabId", body, StringComparison.Ordinal);
+        Assert.Contains("startedAt: startedAt", body, StringComparison.Ordinal);
+        Assert.Contains("document.addEventListener('seeked'", body, StringComparison.Ordinal);
+        Assert.Contains("document.addEventListener('ended'", body, StringComparison.Ordinal);
+        Assert.Contains("document.addEventListener('pause'", body, StringComparison.Ordinal);
+        Assert.Contains("window.addEventListener('pagehide'", body, StringComparison.Ordinal);
+        Assert.Contains("window.addEventListener('beforeunload'", body, StringComparison.Ordinal);
+        Assert.Contains("GM_xmlhttpRequest", body, StringComparison.Ordinal);
+        Assert.Contains("GM_getValue", body, StringComparison.Ordinal);
+        Assert.Contains("GM_setValue", body, StringComparison.Ordinal);
+        Assert.Contains("__marsCookieSyncStart = function ()", body, StringComparison.Ordinal);
+        Assert.Contains("if (__marsCookieSyncActive)", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("console.log", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("new Function", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("eval", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UserscriptPreambleDecouplesTrackReporterFromGmCookieAndAddsSoundCloud()
+    {
+        var script = UserscriptTemplate.BuildUserscript(
+            "https://mars.example.com/",
+            "Production",
+            UserscriptTemplateConstants.DefaultBody,
+            0
+        );
+
+        Assert.Contains(
+            "@match        https://*.soundcloud.com/*",
+            script,
+            StringComparison.Ordinal
+        );
+        Assert.Contains("var bodySupportsTrackReporter = true;", script, StringComparison.Ordinal);
+        Assert.Contains("var playbackSite = null;", script, StringComparison.Ordinal);
+        Assert.Contains("function detectCookieProvider()", script, StringComparison.Ordinal);
+        Assert.Contains("function detectPlaybackSite()", script, StringComparison.Ordinal);
+        Assert.Contains("playbackSite = detectPlaybackSite();", script, StringComparison.Ordinal);
+        Assert.Contains("function hasGmCookieApi()", script, StringComparison.Ordinal);
+        Assert.Contains("function startCookieFeatures()", script, StringComparison.Ordinal);
+        Assert.Contains("var __marsCookieSyncActive = false;", script, StringComparison.Ordinal);
+        Assert.Contains("var __marsCookieSyncStart = null;", script, StringComparison.Ordinal);
+        Assert.Contains("if (!provider) return;", script, StringComparison.Ordinal);
+        Assert.Contains("if (bodySupportsTrackReporter) {", script, StringComparison.Ordinal);
+        Assert.Contains("__marsCookieSyncStart();", script, StringComparison.Ordinal);
+        Assert.Contains("__marsRunBody();", script, StringComparison.Ordinal);
+        Assert.Contains("startCookieFeatures();", script, StringComparison.Ordinal);
+        Assert.DoesNotContain("__HAS_TRACK_REPORTER__", script, StringComparison.Ordinal);
+
+        var grants = Regex
+            .Matches(script, @"// @grant\s+(\S+)")
+            .Select(match => match.Groups[1].Value)
+            .ToArray();
+        Assert.Equal(
+            new[]
+            {
+                "GM_cookie",
+                "GM_xmlhttpRequest",
+                "GM_getValue",
+                "GM_setValue",
+                "GM_notification",
+                "GM_registerMenuCommand",
+                "unsafeWindow",
+            },
+            grants
+        );
+    }
+
+    [Fact]
     public void CapabilityKeysMatchConstantsAndDefaultBody()
     {
         var expected = new[]
@@ -139,7 +260,7 @@ public class UserscriptTemplateTests
             0
         );
 
-        Assert.Contains("@version      2.0.0.0", script, StringComparison.Ordinal);
+        Assert.Contains("@version      2.1.0.0", script, StringComparison.Ordinal);
         Assert.Contains(
             "@name         MARS Cookies Sync Loader (prod · mars.example.com)",
             script,
@@ -193,7 +314,7 @@ public class UserscriptTemplateTests
             script,
             StringComparison.Ordinal
         );
-        Assert.Contains("var loaderVersion = '2.0.0';", script, StringComparison.Ordinal);
+        Assert.Contains("var loaderVersion = '2.1.0';", script, StringComparison.Ordinal);
         Assert.Contains("var scriptRevision = 0;", script, StringComparison.Ordinal);
         Assert.Contains("providerRoots", script, StringComparison.Ordinal);
         Assert.Contains("yandex-music", script, StringComparison.Ordinal);
@@ -241,9 +362,10 @@ public class UserscriptTemplateTests
             7
         );
 
-        Assert.Contains("@version      2.0.0.7", script, StringComparison.Ordinal);
+        Assert.Contains("@version      2.1.0.7", script, StringComparison.Ordinal);
         Assert.Contains("var scriptRevision = 7;", script, StringComparison.Ordinal);
-        Assert.Contains("var loaderVersion = '2.0.0';", script, StringComparison.Ordinal);
+        Assert.Contains("var loaderVersion = '2.1.0';", script, StringComparison.Ordinal);
+        Assert.Contains("var bodySupportsTrackReporter = false;", script, StringComparison.Ordinal);
         Assert.Contains(
             "// @name         MARS Cookies Sync Loader (prod · mars.example.com)",
             script,
