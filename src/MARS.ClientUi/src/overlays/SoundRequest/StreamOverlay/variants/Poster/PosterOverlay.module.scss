@@ -1,0 +1,106 @@
+/* «Poster»: цветные плитки с типографикой, прижатые к левому нижнему углу. */
+@use "../player/card" as card;
+
+$yellow: #ffe14d;
+$ink: #0b0b0b;
+
+.root {
+  @include card.root;
+}
+
+.video {
+  @include card.video-layer;
+}
+
+.poster {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: min(100%, 88cqw);
+}
+
+.titleBlock {
+  max-width: 100%;
+  padding: clamp(8px, 2.6cqw, 40px) clamp(10px, 3.4cqw, 48px);
+  background: $yellow;
+  color: $ink;
+  box-sizing: border-box;
+}
+
+.title {
+  @include card.clamp-lines(3);
+
+  font-size: clamp(18px, min(5.6cqw, 6.4cqh), 84px);
+  font-weight: 800;
+  line-height: 0.98;
+  letter-spacing: -0.015em;
+  color: $ink;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  max-width: 100%;
+}
+
+.artistBlock {
+  @include card.ellipsis;
+
+  max-width: 100%;
+  padding: clamp(6px, 1.8cqw, 22px) clamp(10px, 3.4cqw, 48px);
+  background: $ink;
+  color: #fafafa;
+  font-size: clamp(10px, min(2.8cqw, 3.2cqh), 34px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  box-sizing: border-box;
+}
+
+.requesterBlock {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(6px, 1.8cqw, 22px) clamp(10px, 3.4cqw, 48px);
+  border-left: 1px solid rgb(255 255 255 / 20%);
+  background: $ink;
+  color: #d4d4d4;
+  font-size: clamp(9px, min(2.4cqw, 2.8cqh), 28px);
+  box-sizing: border-box;
+}
+
+.requesterLabel {
+  flex-shrink: 0;
+  color: rgb(250 250 250 / 60%);
+}
+
+.progressBlock {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 2cqw, 20px);
+  width: 100%;
+  min-width: clamp(180px, 44cqw, 520px);
+  padding: clamp(6px, 1.8cqw, 22px) clamp(10px, 3.4cqw, 48px);
+  background: $ink;
+  box-sizing: border-box;
+}
+
+.progress {
+  flex: 1;
+  min-width: 0;
+  background: rgb(255 255 255 / 18%);
+  color: $yellow;
+}
+
+.time {
+  @include card.time;
+
+  font-size: clamp(9px, min(2.3cqw, 2.7cqh), 26px);
+  color: #fafafa;
+}

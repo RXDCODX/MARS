@@ -3,13 +3,16 @@ import type { ComponentType } from "react";
 /** Варианты оформления оверлея для OBS. */
 export type StreamOverlayVariantId =
   | "classic"
-  | "lower-third"
-  | "corner-card"
-  | "ticker"
-  | "header-bar"
-  | "split-panel"
-  | "blur-stage"
-  | "minimal-chip";
+  | "vinyl"
+  | "cassette"
+  | "polaroid"
+  | "neon"
+  | "pixel"
+  | "terminal"
+  | "poster";
+
+/** Что показывает вариант в режиме видео: живой кадр или обложку вместо него. */
+export type StreamOverlayMedia = "video" | "artwork";
 
 export interface StreamOverlayVariantDefinition {
   id: StreamOverlayVariantId;
@@ -17,6 +20,7 @@ export interface StreamOverlayVariantDefinition {
   hint: string;
   /** Цвет метки в переключателе. */
   accent: string;
+  media: StreamOverlayMedia;
   component: ComponentType;
 }
 

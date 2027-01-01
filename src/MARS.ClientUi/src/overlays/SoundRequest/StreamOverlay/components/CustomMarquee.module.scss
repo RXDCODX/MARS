@@ -41,3 +41,9 @@
 .customMarqueeContainer:first-child {
   animation-delay: 0s;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .customMarqueeContent {
+    animation: none;
+  }
+}

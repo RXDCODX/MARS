@@ -1,0 +1,149 @@
+/* «Neon»: неоновые дужки по углам кадра и светящаяся вывеска с треком. */
+@use "../player/card" as card;
+
+$cyan: #22d3ee;
+$pink: #ff2d95;
+
+.root {
+  @include card.root;
+}
+
+.video {
+  @include card.video-layer;
+}
+
+.frame {
+  position: absolute;
+  inset: clamp(8px, 3cqw, 40px);
+  z-index: 1;
+  pointer-events: none;
+  animation: neon-pulse 2.6s ease-in-out infinite alternate;
+}
+
+.corner {
+  position: absolute;
+  width: clamp(18px, 6cqw, 96px);
+  height: clamp(18px, 6cqw, 96px);
+  border: 0 solid $cyan;
+  filter: drop-shadow(0 0 8px rgb(34 211 238 / 85%))
+    drop-shadow(0 0 18px rgb(255 45 149 / 45%));
+}
+
+.topLeft {
+  top: 0;
+  left: 0;
+  border-top-width: clamp(2px, 0.9cqw, 6px);
+  border-left-width: clamp(2px, 0.9cqw, 6px);
+}
+
+.topRight {
+  top: 0;
+  right: 0;
+  border-top-width: clamp(2px, 0.9cqw, 6px);
+  border-right-width: clamp(2px, 0.9cqw, 6px);
+}
+
+.bottomLeft {
+  bottom: 0;
+  left: 0;
+  border-bottom-width: clamp(2px, 0.9cqw, 6px);
+  border-left-width: clamp(2px, 0.9cqw, 6px);
+}
+
+.bottomRight {
+  right: 0;
+  bottom: 0;
+  border-right-width: clamp(2px, 0.9cqw, 6px);
+  border-bottom-width: clamp(2px, 0.9cqw, 6px);
+}
+
+.plate {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(4px, 1.4cqw, 18px);
+  padding: clamp(10px, 4cqw, 56px) clamp(12px, 4.4cqw, 64px);
+  background: linear-gradient(
+    to top,
+    rgb(4 6 15 / 88%),
+    rgb(4 6 15 / 58%) 62%,
+    transparent
+  );
+  color: #e9fbff;
+}
+
+.titleRow {
+  height: clamp(22px, min(6.2cqw, 6.8cqh), 58px);
+}
+
+.title {
+  font-size: clamp(14px, min(4.8cqw, 5.2cqh), 46px);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  color: #f0fdff;
+  text-transform: uppercase;
+  text-shadow:
+    0 0 6px $cyan,
+    0 0 18px rgb(34 211 238 / 75%),
+    0 0 34px rgb(255 45 149 / 45%);
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: clamp(4px, 1.5cqw, 18px);
+  min-width: 0;
+  color: #d8ecf5;
+}
+
+.artist {
+  @include card.ellipsis;
+
+  max-width: 100%;
+  font-size: clamp(11px, min(2.9cqw, 3.4cqh), 32px);
+  font-weight: 600;
+}
+
+.requester {
+  @include card.ellipsis;
+
+  max-width: 100%;
+  font-size: clamp(10px, min(2.6cqw, 3.1cqh), 28px);
+  color: rgb(216 236 245 / 80%);
+}
+
+.time {
+  @include card.time;
+
+  margin-left: auto;
+  font-size: clamp(10px, min(2.4cqw, 2.8cqh), 26px);
+  color: rgb(216 236 245 / 80%);
+}
+
+.progress {
+  background: rgb(255 255 255 / 16%);
+  color: $cyan;
+  filter: drop-shadow(0 0 6px rgb(34 211 238 / 70%));
+}
+
+@keyframes neon-pulse {
+  from {
+    opacity: 0.82;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .frame {
+    animation: none;
+  }
+}
