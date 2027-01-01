@@ -164,6 +164,7 @@ dotnet csharpier format . && dotnet csharpier check .
 | `frontend-type-check` | Проверка и сборка UI хранилища (npm) |
 | `mars-clientui-frontend` | Правила работы с `src/MARS.ClientUi` (React/Vite/TS) и обязательное использование frontend-скиллов |
 | `build-for-good-ux` | UX-состояния, обратная связь и доступность |
+| `obs-widget-design` | Компоненты для OBS-виджетов: весь кадр источника, адаптивность к растяжению, крупный шрифт |
 | `make-no-mistake` | Финальная самопроверка по отдельному запросу |
 | `graphify` | Запросы к графу знаний репозитория |
 | `webapp-testing` | Скриншоты UI-изменений и проверка интерфейса в реальном браузере (Playwright); skill устанавливается глобально, в репозитории его нет |
