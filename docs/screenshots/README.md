@@ -15,7 +15,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `sr-overlay-skins/`          | Скины оверлея SoundRequest StreamOverlay: старые варианты до и новые vinyl/cassette/polaroid/neon/pixel/terminal/poster в 400×400, 1920×1080, 1000×300 и над ярким фоном, состояния без видео и только аудио                     |
 | `sr-player/`                 | Варианты оформления плеера SR и их состояния, модалка «Заказать трек» и аудио-заглушка YouTube-трека                                                                                                                       |
 | `sr-state-driven-player/`    | Пульт и primary-оверлей SR: свой media-движок, пауза/продолжение без перезагрузки буфера, перемотка и прогресс без рывков                                          |
-| `sound-request-browser-track/` | Плеер и primary-оверлей SoundRequest с треком из браузера при пустом SoundRequest: пустой плеер до, YouTube и SoundCloud после, бейдж «Браузер» и прогресс Corner Card |
+| `sound-request-browser-track/` | Плеер и primary-оверлей SoundRequest (Vinyl) с треком из браузера при пустом SoundRequest: пустой плеер до, YouTube и SoundCloud после, бейдж «Браузер» и прогресс |
 | `storybook-emoji-particles/` | Storybook-история EmojiParticlesEffect с эмодзи 7TV, BTTV, FFZ и Twitch                                                                                            |
 | `soundcloud-support/`        | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                                  |
 | `steam-friend-invite/`       | Страница `/steam`: кнопка «Пригласить» у цели «Не в друзьях», состояние загрузки и тосты успеха/ошибки                                                              |
