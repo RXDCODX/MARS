@@ -60,7 +60,24 @@ public static class SoundRequestHubMapper
                     RequestedByDisplayName = state.CurrentQueueItem.RequestedByDisplayName,
                     RequestedAt = state.CurrentQueueItem.RequestedAt,
                 },
+            BrowserTrack = ToHubBrowserTrack(state.BrowserTrack),
         };
+
+    private static BrowserTrackSnapshot? ToHubBrowserTrack(BrowserTrackSnapshot? track) =>
+        track is null
+            ? null
+            : new BrowserTrackSnapshot
+            {
+                Source = track.Source,
+                Title = track.Title,
+                Artist = track.Artist,
+                Album = track.Album,
+                ArtworkUrl = track.ArtworkUrl,
+                Url = track.Url,
+                DurationSeconds = track.DurationSeconds,
+                PositionSeconds = track.PositionSeconds,
+                ReportedAtUtc = track.ReportedAtUtc,
+            };
 
     /// <summary>Трек из proto в форму хаба.</summary>
     public static TrackInfoHubDto? ToHubTrack(TrackInfo? track) =>

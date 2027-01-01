@@ -1386,6 +1386,20 @@ export interface BaseTrackInfo {
   title: string;
 }
 
+export interface BrowserTrackInfo {
+  source: string;
+  title: string;
+  artist?: string;
+  album?: string;
+  artworkUrl?: string;
+  url?: string;
+  /** @format double */
+  durationSeconds?: number;
+  /** @format double */
+  positionSeconds: number;
+  reportedAtUtc: string;
+}
+
 export interface PlayerState {
   /** @format uuid */
   id: string;
@@ -1406,6 +1420,7 @@ export interface PlayerState {
   /** @format float */
   volume: number;
   currentQueueItem?: QueueItem;
+  browserTrack?: BrowserTrackInfo;
 }
 
 export interface QueueItem {
@@ -2117,6 +2132,20 @@ export interface AllRefundEvent {
   user?: TwitchUserDto;
 }
 
+export interface BrowserTrackSnapshot {
+  album?: string;
+  artist?: string;
+  artworkUrl?: string;
+  /** @format double */
+  durationSeconds?: number;
+  /** @format double */
+  positionSeconds: number;
+  reportedAtUtc: string;
+  source: string;
+  title: string;
+  url?: string;
+}
+
 export interface CancellationToken {
   canBeCanceled: boolean;
   isCancellationRequested: boolean;
@@ -2376,6 +2405,7 @@ export interface NewMessageEvent {
 }
 
 export interface PlayerStateHubDto {
+  browserTrack?: BrowserTrackSnapshot;
   currentQueueItem?: QueueItemHubDto;
   currentQueueItemId?: string;
   currentTrackProgress?: string;
@@ -2393,6 +2423,7 @@ export interface PlayerStateHubDto {
 }
 
 export interface PlayerStateSnapshot {
+  browserTrack?: BrowserTrackSnapshot;
   currentQueueItem?: QueueItemSnapshot;
   currentQueueItemId: string;
   /** @format int64 */

@@ -1,3 +1,4 @@
+import { BrowserTrackBadge } from "../../../shared";
 import { RequesterInline } from "../../components/RequesterInline";
 import { OverlayArtwork, OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
@@ -34,22 +35,36 @@ export function PolaroidOverlay() {
             <span className={styles.title}>{info.title}</span>
             <span className={styles.artist}>{info.authors}</span>
             <span className={styles.requester}>
-              заказал{" "}
-              <RequesterInline
-                requester={info.requester}
-                avatarUrl={info.requesterAvatarUrl}
-                color={info.requesterColor}
-              />
+              {info.isBrowserTrack && info.browserTrack ? (
+                <BrowserTrackBadge view={info.browserTrack} />
+              ) : (
+                <>
+                  заказал{" "}
+                  <RequesterInline
+                    requester={info.requester}
+                    avatarUrl={info.requesterAvatarUrl}
+                    color={info.requesterColor}
+                  />
+                </>
+              )}
             </span>
             <span className={styles.progressRow}>
-              <OverlayProgress
-                className={styles.progress}
-                ratio={info.progressRatio}
-                thickness={4}
-                valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
-              />
+              {info.hasDuration && (
+                <OverlayProgress
+                  className={styles.progress}
+                  ratio={info.progressRatio}
+                  thickness={4}
+                  valueText={
+                    info.browserTrack
+                      ? info.browserTrack.timeLabel
+                      : `${info.elapsedLabel} из ${info.durationLabel}`
+                  }
+                />
+              )}
               <span className={styles.time}>
-                {info.elapsedLabel} / {info.durationLabel}
+                {info.browserTrack
+                  ? info.browserTrack.timeLabel
+                  : `${info.elapsedLabel} / ${info.durationLabel}`}
               </span>
             </span>
           </figcaption>

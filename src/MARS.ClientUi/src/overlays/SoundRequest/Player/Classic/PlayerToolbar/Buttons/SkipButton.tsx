@@ -7,10 +7,13 @@ import { usePlayerStore } from "../../../stores/usePlayerStore";
 import styles from "../../SoundRequestPlayerClassic.module.scss";
 
 function SkipButtonComponent() {
-  const { loading, actions } = usePlayerStore(
+  const { loading, actions, isBrowserTrack } = usePlayerStore(
     useShallow(state => ({
       loading: state.loading,
       actions: state.actions,
+      isBrowserTrack:
+        Boolean(state.playerState?.browserTrack) &&
+        !state.playerState?.currentQueueItem,
     }))
   );
 
@@ -25,7 +28,7 @@ function SkipButtonComponent() {
       type="default"
       className={styles.tbBtn}
       onClick={handleClick}
-      disabled={loading || !actions}
+      disabled={loading || !actions || isBrowserTrack}
       title="Следующий"
       data-testid="button-skip"
     >

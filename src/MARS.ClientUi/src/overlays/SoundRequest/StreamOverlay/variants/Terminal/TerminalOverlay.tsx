@@ -1,3 +1,4 @@
+import { BrowserTrackBadge } from "../../../shared";
 import { CustomMarquee } from "../../components/CustomMarquee";
 import { RequesterInline } from "../../components/RequesterInline";
 import { OverlayVideo } from "../player";
@@ -55,11 +56,15 @@ export function TerminalOverlay() {
           <div className={styles.line}>
             <span className={styles.key}>requested_by:</span>
             <span className={styles.value}>
-              <RequesterInline
-                requester={info.requester}
-                avatarUrl={info.requesterAvatarUrl}
-                color={info.requesterColor}
-              />
+              {info.isBrowserTrack && info.browserTrack ? (
+                <BrowserTrackBadge view={info.browserTrack} />
+              ) : (
+                <RequesterInline
+                  requester={info.requester}
+                  avatarUrl={info.requesterAvatarUrl}
+                  color={info.requesterColor}
+                />
+              )}
             </span>
           </div>
 
@@ -70,11 +75,17 @@ export function TerminalOverlay() {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={percent}
-            aria-valuetext={`${info.elapsedLabel} из ${info.durationLabel}`}
+            aria-valuetext={
+              info.browserTrack
+                ? info.browserTrack.timeLabel
+                : `${info.elapsedLabel} из ${info.durationLabel}`
+            }
           >
-            <span className={styles.bar}>[{bar}]</span>
+            {info.hasDuration && <span className={styles.bar}>[{bar}]</span>}
             <span className={styles.time}>
-              {info.elapsedLabel}/{info.durationLabel}
+              {info.browserTrack
+                ? info.browserTrack.timeLabel
+                : `${info.elapsedLabel}/${info.durationLabel}`}
             </span>
           </div>
         </div>

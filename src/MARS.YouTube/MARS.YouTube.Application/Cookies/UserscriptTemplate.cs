@@ -10,6 +10,7 @@ namespace MARS.YouTube.Application.Cookies;
 public static class UserscriptTemplate
 {
     private const string BodyPlaceholder = "__MARS_BODY__";
+    private const string TrackReportEndpoint = "/api/SoundRequest/userscript/browser-track";
 
     private const string UserscriptTemplateText = """
 // ==UserScript==
@@ -26,6 +27,7 @@ public static class UserscriptTemplate
 // @match        https://*.yandex.kz/*
 // @match        https://*.yandex.by/*
 // @match        https://*.yandex.ua/*
+// @match        https://*.soundcloud.com/*
 // @grant        GM_cookie
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -48,20 +50,44 @@ public static class UserscriptTemplate
   };
   var hostname = String(location.hostname || '').toLowerCase();
   var provider = null;
+  var playbackSite = null;
   var scriptRevision = __SCRIPT_REVISION__;
   var yandexMusicHosts = ['music.yandex.ru', 'music.yandex.com', 'music.yandex.kz', 'music.yandex.by', 'music.yandex.ua'];
+  var bodySupportsTrackReporter = __HAS_TRACK_REPORTER__;
+  var __marsCookieSyncActive = false;
+  var __marsCookieSyncStart = null;
 
   function matchesRoot(host, root) {
     return host === root || host.slice(-(root.length + 1)) === '.' + root;
   }
 
-  if (matchesRoot(hostname, 'youtube.com')) {
-    provider = 'youtube';
-  } else if (yandexMusicHosts.indexOf(hostname) !== -1) {
-    provider = 'yandex-music';
+  function detectCookieProvider() {
+    if (matchesRoot(hostname, 'youtube.com')) {
+      return 'youtube';
+    }
+    if (yandexMusicHosts.indexOf(hostname) !== -1) {
+      return 'yandex-music';
+    }
+    return null;
   }
 
-  if (!provider) {
+  function detectPlaybackSite() {
+    if (matchesRoot(hostname, 'youtube.com')) {
+      return 'youtube';
+    }
+    if (yandexMusicHosts.indexOf(hostname) !== -1) {
+      return 'yandex-music';
+    }
+    if (matchesRoot(hostname, 'soundcloud.com')) {
+      return 'soundcloud';
+    }
+    return null;
+  }
+
+  provider = detectCookieProvider();
+  playbackSite = detectPlaybackSite();
+
+  if (!provider && !playbackSite) {
     return;
   }
 
@@ -73,6 +99,7 @@ public static class UserscriptTemplate
   }
 
   function reportClientLog(level, action, message) {
+    if (!provider) return;
     try {
       if (typeof GM_xmlhttpRequest !== 'function') {
         return;
@@ -100,6 +127,7 @@ public static class UserscriptTemplate
   var lastHeartbeatAt = 0;
 
   function sendHeartbeat(reason) {
+    if (!provider) return;
     try {
       if (typeof GM_xmlhttpRequest !== 'function') {
         return;
@@ -124,20 +152,6 @@ public static class UserscriptTemplate
     } catch (e) {}
   }
 
-  sendHeartbeat('startup');
-  try {
-    setInterval(function () {
-      sendHeartbeat('interval');
-    }, heartbeatIntervalMs);
-  } catch (e) {}
-  try {
-    window.addEventListener('focus', function () {
-      if (Date.now() - lastHeartbeatAt >= heartbeatIntervalMs) {
-        sendHeartbeat('focus');
-      }
-    });
-  } catch (e) {}
-
   function notify(text) {
     try {
       if (typeof GM_notification === 'function') {
@@ -150,23 +164,63 @@ public static class UserscriptTemplate
     } catch (e) {}
   }
 
-  var started = false;
+  var gmCookieUnavailableReported = false;
 
   function reportGmCookieUnavailable(reason) {
-    if (started) {
+    if (gmCookieUnavailableReported) {
       return;
     }
-    started = true;
+    gmCookieUnavailableReported = true;
     reportClientLog('error', 'gm-cookie-unavailable', reason);
     notify('MARS: GM_cookie недоступен или запрещён. Скрипт синхронизации cookies не запущен.');
+  }
+
+  function hasGmCookieApi() {
+    return !(typeof GM_cookie === 'undefined' || !GM_cookie || typeof GM_cookie.list !== 'function');
   }
 
   function __marsRunBody() {
 __MARS_BODY__
   }
 
+  var cookieFeaturesStarted = false;
+
+  function startCookieFeatures() {
+    if (cookieFeaturesStarted) {
+      return;
+    }
+    cookieFeaturesStarted = true;
+    __marsCookieSyncActive = true;
+    sendHeartbeat('startup');
+    try {
+      setInterval(function () {
+        sendHeartbeat('interval');
+      }, heartbeatIntervalMs);
+    } catch (e) {}
+    try {
+      window.addEventListener('focus', function () {
+        if (Date.now() - lastHeartbeatAt >= heartbeatIntervalMs) {
+          sendHeartbeat('focus');
+        }
+      });
+    } catch (e) {}
+    if (typeof __marsCookieSyncStart === 'function') {
+      __marsCookieSyncStart();
+    } else {
+      __marsRunBody();
+    }
+  }
+
   function start() {
-    if (typeof GM_cookie === 'undefined' || !GM_cookie || typeof GM_cookie.list !== 'function') {
+    if (bodySupportsTrackReporter) {
+      try {
+        __marsRunBody();
+      } catch (e) {}
+    }
+    if (!provider) {
+      return;
+    }
+    if (!hasGmCookieApi()) {
       reportGmCookieUnavailable('GM_cookie API недоступен');
       return;
     }
@@ -189,8 +243,7 @@ __MARS_BODY__
           reportGmCookieUnavailable('GM_cookie запрещён: ' + String(error));
           return;
         }
-        started = true;
-        __marsRunBody();
+        startCookieFeatures();
       });
     } catch (e) {
       if (!settled) {
@@ -233,6 +286,7 @@ __MARS_BODY__
         var baseUrlJson = JsonSerializer.Serialize(normalizedBaseUrl);
         var revisionText = revision.ToString(CultureInfo.InvariantCulture);
         var metadataVersion = $"{LoaderVersion}.{revisionText}";
+        var hasTrackReporter = content.Contains(TrackReportEndpoint, StringComparison.Ordinal);
 
         var template = UserscriptTemplateText
             .Replace("__NAME__", name, StringComparison.Ordinal)
@@ -242,7 +296,12 @@ __MARS_BODY__
             .Replace("__BASE_URL_JSON__", baseUrlJson, StringComparison.Ordinal)
             .Replace("__BASE_URL__", normalizedBaseUrl, StringComparison.Ordinal)
             .Replace("__LOADER_VERSION__", LoaderVersion, StringComparison.Ordinal)
-            .Replace("__SCRIPT_REVISION__", revisionText, StringComparison.Ordinal);
+            .Replace("__SCRIPT_REVISION__", revisionText, StringComparison.Ordinal)
+            .Replace(
+                "__HAS_TRACK_REPORTER__",
+                hasTrackReporter ? "true" : "false",
+                StringComparison.Ordinal
+            );
 
         // Тело вставляем после подстановок, чтобы его маркеры и текст не искажались.
         var bodyIndex = template.IndexOf(BodyPlaceholder, StringComparison.Ordinal);

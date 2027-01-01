@@ -25,7 +25,8 @@ public class MainPlayer(
     IMarsSchemaReady<MediaDbContext> schemaReady,
     IBusinessActivityLogger businessActivity,
     ILogger<MainPlayer> logger,
-    IYouTubeMediaCache? youTubeCache = null
+    IYouTubeMediaCache? youTubeCache = null,
+    BrowserTrackPresentation? browserTrackPresentation = null
 ) : IPlayerController, IHostedService
 {
     private const int MaxHistoryEntries = 1000;
@@ -48,7 +49,10 @@ public class MainPlayer(
         // Подписываемся на изменения состояния для рассылки подписчикам gRPC
         stateManager.StateChanged += async (state, excludeSubscriberId) =>
         {
-            await notifier.NotifyPlayerStateChangedAsync(state, excludeSubscriberId);
+            var published = browserTrackPresentation is null
+                ? state
+                : await browserTrackPresentation.EnrichAsync(state);
+            await notifier.NotifyPlayerStateChangedAsync(published, excludeSubscriberId);
         };
 
         // Relay track lifecycle events reported by the player page

@@ -461,4 +461,72 @@ describe("useSoundRequestPlayer", () => {
     await flush();
     expect(console.error).toHaveBeenCalled();
   });
+
+  it("проводит browserTrack через REST-снимок, SignalR и обновления состояния", async () => {
+    const browserTrack = {
+      source: "yandex-music",
+      title: "Browser Song",
+      artist: "Browser Artist",
+      album: "Browser Album",
+      artworkUrl: "https://example.test/art.jpg",
+      url: "https://music.yandex.ru/album/1/track/2",
+      durationSeconds: 180,
+      positionSeconds: 12,
+      reportedAtUtc: "2026-01-01T12:00:00.000Z",
+    };
+    mocks.stateList.mockResolvedValueOnce(
+      ok(
+        makePlayerState({
+          currentQueueItem: undefined,
+          currentQueueItemId: undefined,
+          state: PlayerStateStateEnum.Stopped,
+          browserTrack,
+        })
+      )
+    );
+
+    const { result } = renderHook(() => useSoundRequestPlayer());
+    await flush();
+    await waitFor(() =>
+      expect(usePlayerStore.getState().playerState?.browserTrack).toEqual(
+        browserTrack
+      )
+    );
+
+    // Локальное обновление (mute) отправляет состояние с тем же browserTrack.
+    await act(async () => {
+      await result.current.handleMute();
+    });
+    expect(mocks.send).toHaveBeenCalledWith(
+      "FrontStateChange",
+      expect.objectContaining({ browserTrack })
+    );
+
+    // SignalR обновляет трек браузера.
+    const updatedTrack = { ...browserTrack, title: "Fresh Browser Song" };
+    act(() => {
+      mocks.handlers.current?.PlayerStateChange(
+        makePlayerState({
+          currentQueueItem: undefined,
+          currentQueueItemId: undefined,
+          browserTrack: updatedTrack,
+        }) as never
+      );
+    });
+    expect(usePlayerStore.getState().playerState?.browserTrack).toEqual(
+      updatedTrack
+    );
+
+    // SignalR с null очищает трек браузера.
+    act(() => {
+      mocks.handlers.current?.PlayerStateChange(
+        makePlayerState({
+          currentQueueItem: undefined,
+          currentQueueItemId: undefined,
+          browserTrack: null,
+        }) as never
+      );
+    });
+    expect(usePlayerStore.getState().playerState?.browserTrack).toBeNull();
+  });
 });

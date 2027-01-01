@@ -218,6 +218,21 @@ export class SoundRequest<
    * No description
    *
    * @tags SoundRequest
+   * @name SoundRequestUserscriptBrowserTrackCreate
+   * @request POST:/api/SoundRequest/userscript/browser-track
+   * @response `200` `OperationResult` OK
+   */
+  soundRequestUserscriptBrowserTrackCreate = (params: RequestParams = {}) =>
+    this.request<OperationResult, any>({
+      path: `/api/SoundRequest/userscript/browser-track`,
+      method: "POST",
+      format: "json",
+      ...params,
+    });
+  /**
+   * No description
+   *
+   * @tags SoundRequest
    * @name SoundRequestQueueReorderCreate
    * @request POST:/api/SoundRequest/queue/reorder
    * @response `200` `OperationResult<string>` OK

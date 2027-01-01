@@ -43,6 +43,28 @@ public static class SoundRequestPayloadMapper
             PausedByMute = state.PausedByMute,
             Volume = state.Volume,
             CurrentQueueItem = ToPayload(state.CurrentQueueItem),
+            BrowserTrack = ToBrowserTrackPayload(state.BrowserTrack),
+        };
+    }
+
+    public static BrowserTrackSnapshot? ToBrowserTrackPayload(BrowserTrackInfo? track)
+    {
+        if (track is null)
+        {
+            return null;
+        }
+
+        return new BrowserTrackSnapshot
+        {
+            Source = track.Source,
+            Title = track.Title,
+            Artist = track.Artist,
+            Album = track.Album,
+            ArtworkUrl = track.ArtworkUrl,
+            Url = track.Url,
+            DurationSeconds = track.DurationSeconds,
+            PositionSeconds = track.PositionSeconds,
+            ReportedAtUtc = track.ReportedAtUtc,
         };
     }
 

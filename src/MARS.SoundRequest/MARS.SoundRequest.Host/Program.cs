@@ -83,6 +83,10 @@ public class Program
         builder.Services.AddYtDlpYouTube();
 
         // Services
+        builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
+        builder.Services.AddSingleton<BrowserTrackStore>();
+        builder.Services.AddSingleton<BrowserTrackPresentation>();
+        builder.Services.AddSingleton<BrowserTrackStateService>();
         builder.Services.AddSingleton<StateManager>();
         // Команды клиента: gRPC-сервис и хаб вызывают один и тот же код. Пока логика
         // жила в gRPC-сервисе, браузер до неё не дотягивался — пульт плеера и
@@ -135,6 +139,7 @@ public class Program
         // Hosted services: сначала подписчик событий кеша, затем плеер (сверяет
         // текущий трек на старте), затем воркер окна кеша.
         builder.Services.AddSingleton<IHostedService>(sp => sp.GetRequiredService<MainPlayer>());
+        builder.Services.AddHostedService<BrowserTrackExpiryWorker>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<YouTubeCacheWindowWorker>());
 
         builder.Services.AddControllers();

@@ -9,11 +9,14 @@ import { usePlayerStore } from "../../../stores/usePlayerStore";
 import styles from "../../SoundRequestPlayerClassic.module.scss";
 
 function PlayPauseButtonComponent() {
-  const { isPlaying, loading, actions } = usePlayerStore(
+  const { isPlaying, loading, actions, isBrowserTrack } = usePlayerStore(
     useShallow(state => ({
       isPlaying: state.playerState?.state === PlayerStateStateEnum.Playing,
       loading: state.loading,
       actions: state.actions,
+      isBrowserTrack:
+        Boolean(state.playerState?.browserTrack) &&
+        !state.playerState?.currentQueueItem,
     }))
   );
 
@@ -25,15 +28,21 @@ function PlayPauseButtonComponent() {
 
   return (
     <Button
-      type={isPlaying ? "default" : "primary"}
-      danger={isPlaying}
+      type={isPlaying || isBrowserTrack ? "default" : "primary"}
+      danger={isPlaying || isBrowserTrack}
       className={styles.tbBtn}
       onClick={handleClick}
-      disabled={loading || !actions}
-      title={isPlaying ? "Пауза" : "Воспроизвести"}
+      disabled={loading || !actions || isBrowserTrack}
+      title={
+        isBrowserTrack
+          ? "Управление треком браузера недоступно"
+          : isPlaying
+            ? "Пауза"
+            : "Воспроизвести"
+      }
       data-testid="button-play-pause"
     >
-      {isPlaying ? <Pause /> : <Play />}
+      {isPlaying || isBrowserTrack ? <Pause /> : <Play />}
     </Button>
   );
 }

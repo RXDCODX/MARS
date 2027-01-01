@@ -16,6 +16,7 @@ import { useCallback, useMemo } from "react";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { assetUrl } from "@/shared/utils/publicAsset";
 
+import { BrowserTrackBadge } from "../../../shared";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import { RequesterInline } from "../../components/RequesterInline";
@@ -47,7 +48,8 @@ export function SoundRequestPlayerBento() {
   const waitFor = useQueueWaitLabels();
   const seekHandlers = useSeekableProgress(
     transport.durationSeconds,
-    () => transport.progressRatio
+    () => transport.progressRatio,
+    transport.isBrowserTrack
   );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
@@ -74,9 +76,16 @@ export function SoundRequestPlayerBento() {
     progressRatio,
     elapsedSeconds,
     durationSeconds,
+    isBrowserTrack,
+    browserTrack,
+    trackControlsDisabled,
   } = transport;
 
   const controlsDisabled = loading || !actions;
+  const progressAriaText =
+    browserTrack && !browserTrack.hasDuration
+      ? elapsedLabel
+      : `${elapsedLabel} из ${durationLabel}`;
 
   const handleVolumeChange = useCallback(
     (value: number) => {
@@ -154,6 +163,8 @@ export function SoundRequestPlayerBento() {
                   twitchId={currentQueueItem.requestedByTwitchId}
                   waitLabel={waitFor(currentQueueItem)}
                 />
+              ) : browserTrack ? (
+                browserTrack.badgeLabel
               ) : (
                 "нет заказа"
               )}
@@ -171,14 +182,23 @@ export function SoundRequestPlayerBento() {
             {currentTrack?.trackName ?? "Очередь пуста"}
           </h1>
           <p className={styles.authors}>
-            {currentTrack
-              ? getAuthorsString(currentTrack.authors)
-              : "Добавьте первый трек, чтобы начать эфир"}
+            {browserTrack
+              ? browserTrack.subtitle
+              : currentTrack
+                ? getAuthorsString(currentTrack.authors)
+                : "Добавьте первый трек, чтобы начать эфир"}
           </p>
-          <TrackPlatformBadge
-            track={currentTrack}
-            className={styles.platformBadge}
-          />
+          {browserTrack ? (
+            <BrowserTrackBadge
+              view={browserTrack}
+              className={styles.platformBadge}
+            />
+          ) : (
+            <TrackPlatformBadge
+              track={currentTrack}
+              className={styles.platformBadge}
+            />
+          )}
 
           <dl className={styles.nowMeta}>
             <div>
@@ -190,6 +210,8 @@ export function SoundRequestPlayerBento() {
                     twitchId={currentQueueItem.requestedByTwitchId}
                     waitLabel={waitFor(currentQueueItem)}
                   />
+                ) : browserTrack ? (
+                  browserTrack.badgeLabel
                 ) : (
                   "—"
                 )}
@@ -222,13 +244,14 @@ export function SoundRequestPlayerBento() {
             <div
               className={styles.timelineTrack}
               role="progressbar"
-              tabIndex={0}
+              tabIndex={isBrowserTrack ? -1 : 0}
+              aria-disabled={isBrowserTrack || undefined}
               {...seekHandlers}
               aria-label="Прогресс трека"
               aria-valuemin={0}
               aria-valuemax={durationSeconds}
               aria-valuenow={elapsedSeconds}
-              aria-valuetext={`${elapsedLabel} из ${durationLabel}`}
+              aria-valuetext={progressAriaText}
             >
               <span
                 className={styles.timelineFill}
@@ -243,7 +266,7 @@ export function SoundRequestPlayerBento() {
               type="button"
               className={styles.transportButton}
               onClick={() => actions?.handlePlayPrevious()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Предыдущий трек"
               title="Предыдущий трек"
             >
@@ -253,7 +276,7 @@ export function SoundRequestPlayerBento() {
               type="button"
               className={styles.playButton}
               onClick={() => actions?.handleTogglePlayPause()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label={isPlaying ? "Пауза" : "Воспроизвести"}
               title={isPlaying ? "Пауза" : "Воспроизвести"}
             >
@@ -267,7 +290,7 @@ export function SoundRequestPlayerBento() {
               type="button"
               className={styles.transportButton}
               onClick={() => actions?.handleStop()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Остановить"
               title="Остановить"
             >
@@ -277,7 +300,7 @@ export function SoundRequestPlayerBento() {
               type="button"
               className={styles.transportButton}
               onClick={() => actions?.handleSkip()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Следующий трек"
               title="Следующий трек"
             >
@@ -336,7 +359,7 @@ export function SoundRequestPlayerBento() {
                     videoState === mode.value ? styles.segmentActive : ""
                   }`}
                   onClick={() => actions?.handleSetVideoState(mode.value)}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-pressed={videoState === mode.value}
                   title={mode.label}
                 >
@@ -506,7 +529,9 @@ export function SoundRequestPlayerBento() {
               type="button"
               className={styles.iconButton}
               onClick={() => actions?.handleSkip()}
-              disabled={controlsDisabled || queueSnapshot.queuedCount === 0}
+              disabled={
+                trackControlsDisabled || queueSnapshot.queuedCount === 0
+              }
               aria-label="Следующий трек"
               title="Следующий трек"
             >

@@ -1,3 +1,4 @@
+import { BrowserTrackBadge } from "../../../shared";
 import { CustomMarquee } from "../../components/CustomMarquee";
 import { RequesterInline } from "../../components/RequesterInline";
 import { OverlayProgress, OverlayVideo } from "../player";
@@ -43,24 +44,38 @@ export function NeonOverlay() {
             <div className={styles.metaRow}>
               <span className={styles.artist}>{info.authors}</span>
               <span className={styles.requester}>
-                заказал{" "}
-                <RequesterInline
-                  requester={info.requester}
-                  avatarUrl={info.requesterAvatarUrl}
-                  color={info.requesterColor}
-                />
+                {info.isBrowserTrack && info.browserTrack ? (
+                  <BrowserTrackBadge view={info.browserTrack} />
+                ) : (
+                  <>
+                    заказал{" "}
+                    <RequesterInline
+                      requester={info.requester}
+                      avatarUrl={info.requesterAvatarUrl}
+                      color={info.requesterColor}
+                    />
+                  </>
+                )}
               </span>
               <span className={styles.time}>
-                {info.elapsedLabel} / {info.durationLabel}
+                {info.browserTrack
+                  ? info.browserTrack.timeLabel
+                  : `${info.elapsedLabel} / ${info.durationLabel}`}
               </span>
             </div>
 
-            <OverlayProgress
-              className={styles.progress}
-              ratio={info.progressRatio}
-              thickness={5}
-              valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
-            />
+            {info.hasDuration && (
+              <OverlayProgress
+                className={styles.progress}
+                ratio={info.progressRatio}
+                thickness={5}
+                valueText={
+                  info.browserTrack
+                    ? info.browserTrack.timeLabel
+                    : `${info.elapsedLabel} из ${info.durationLabel}`
+                }
+              />
+            )}
           </div>
         </>
       )}

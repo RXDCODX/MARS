@@ -1,3 +1,4 @@
+import { BrowserTrackBadge } from "../../../shared";
 import { RequesterInline } from "../../components/RequesterInline";
 import { OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
@@ -39,35 +40,49 @@ export function PixelOverlay() {
             <span className={styles.title}>{info.title}</span>
             <span className={styles.artist}>{info.authors}</span>
             <span className={styles.requester}>
-              заказал{" "}
-              <RequesterInline
-                requester={info.requester}
-                avatarUrl={info.requesterAvatarUrl}
-                color={info.requesterColor}
-              />
+              {info.isBrowserTrack && info.browserTrack ? (
+                <BrowserTrackBadge view={info.browserTrack} />
+              ) : (
+                <>
+                  заказал{" "}
+                  <RequesterInline
+                    requester={info.requester}
+                    avatarUrl={info.requesterAvatarUrl}
+                    color={info.requesterColor}
+                  />
+                </>
+              )}
             </span>
 
             <div className={styles.progressRow}>
-              <div
-                className={styles.segments}
-                role="progressbar"
-                aria-label="Прогресс трека"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percent}
-                aria-valuetext={`${info.elapsedLabel} из ${info.durationLabel}`}
-              >
-                {Array.from({ length: SEGMENTS }, (_, index) => (
-                  <span
-                    key={index}
-                    className={
-                      index < filled ? styles.segmentOn : styles.segment
-                    }
-                  />
-                ))}
-              </div>
+              {info.hasDuration && (
+                <div
+                  className={styles.segments}
+                  role="progressbar"
+                  aria-label="Прогресс трека"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={percent}
+                  aria-valuetext={
+                    info.browserTrack
+                      ? info.browserTrack.timeLabel
+                      : `${info.elapsedLabel} из ${info.durationLabel}`
+                  }
+                >
+                  {Array.from({ length: SEGMENTS }, (_, index) => (
+                    <span
+                      key={index}
+                      className={
+                        index < filled ? styles.segmentOn : styles.segment
+                      }
+                    />
+                  ))}
+                </div>
+              )}
               <span className={styles.time}>
-                {info.elapsedLabel}/{info.durationLabel}
+                {info.browserTrack
+                  ? info.browserTrack.timeLabel
+                  : `${info.elapsedLabel}/${info.durationLabel}`}
               </span>
             </div>
           </div>

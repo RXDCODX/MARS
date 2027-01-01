@@ -34,4 +34,8 @@ public class PlayerState
 
     [ForeignKey(nameof(CurrentQueueItemId))]
     public QueueItem? CurrentQueueItem { get; set; }
+
+    /// <summary>Вычисляется при отдаче состояния и в БД не хранится.</summary>
+    [NotMapped]
+    public BrowserTrackInfo? BrowserTrack { get; set; }
 }

@@ -5481,6 +5481,35 @@
         }
       }
     },
+    "/api/SoundRequest/userscript/browser-track": {
+      "post": {
+        "tags": [
+          "SoundRequest"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/SoundRequest/queue/reorder": {
       "post": {
         "tags": [
@@ -14870,6 +14899,52 @@
         },
         "additionalProperties": false
       },
+      "BrowserTrackInfo": {
+        "required": [
+          "positionSeconds",
+          "reportedAtUtc",
+          "source",
+          "title"
+        ],
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "artist": {
+            "type": "string",
+            "nullable": true
+          },
+          "album": {
+            "type": "string",
+            "nullable": true
+          },
+          "artworkUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "url": {
+            "type": "string",
+            "nullable": true
+          },
+          "durationSeconds": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "positionSeconds": {
+            "type": "number",
+            "format": "double"
+          },
+          "reportedAtUtc": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "SoundRequest_YouTubeCacheStatusDtoOperationResult": {
         "required": [
           "statusCode",
@@ -15481,6 +15556,14 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/QueueItem"
+              }
+            ],
+            "nullable": true
+          },
+          "browserTrack": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/BrowserTrackInfo"
               }
             ],
             "nullable": true

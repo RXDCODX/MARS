@@ -1,11 +1,18 @@
 import { Music2 } from "lucide-react";
 
+import type { BrowserTrackInfo } from "@/shared/api";
 import { PlayerStateStateEnum, PlayerStateVideoStateEnum } from "@/shared/api";
 import { useInjectStyles } from "@/shared/hooks/useInjectStyles";
 
+import { useBrowserTrackViewModel } from "../../shared";
 import { CommandCarousel } from "./CommandCarousel";
 import { InfoBar } from "./InfoBar";
 import { isAudioOnlyVideoTrack, isExternalAudioTrack } from "./playerSource";
+import {
+  PrimaryPlayerContext,
+  useIsPrimaryPlayer,
+} from "./PrimaryPlayerContext";
+import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 import styles from "./UnifiedPlayerView.module.scss";
 import { useStreamMediaPlayer } from "./useStreamMediaPlayer";
 import { useUnifiedPlayerViewModel } from "./useUnifiedPlayerViewModel";
@@ -32,15 +39,16 @@ const TRANSPARENT_BACKGROUND_STYLES = `
  * Один постоянный media-элемент остаётся в DOM и скрывается только стилями,
  * поэтому переключение режимов и пауза не перезагружают трек.
  */
-function UnifiedPlayerViewComponent() {
+function SoundRequestPlayerViewComponent() {
   const {
-    currentTrack,
+    currentTrack: viewTrack,
     queueItemId,
     playerState,
     isMainPlayer,
     localVolume,
     videoState,
   } = useUnifiedPlayerViewModel();
+  const currentTrack = viewTrack!;
 
   const { playerContainerRef, playbackInfo } = useStreamMediaPlayer({
     track: currentTrack,
@@ -159,6 +167,71 @@ function UnifiedPlayerViewComponent() {
       )}
     </div>
   );
+}
+
+function BrowserTrackPlayerView({
+  browserTrack,
+  isMainPlayer,
+}: {
+  browserTrack: BrowserTrackInfo;
+  isMainPlayer: boolean;
+}) {
+  const view = useBrowserTrackViewModel(browserTrack);
+
+  useInjectStyles(TRANSPARENT_BACKGROUND_STYLES, "video-screen-transparent-bg");
+
+  if (!view) {
+    return null;
+  }
+
+  return (
+    <div className={styles.videoContainer} data-testid="player-browser-track">
+      <div className={styles.mediaStage}>
+        <div className={styles.audioCover} data-testid="player-browser-cover">
+          {view.artworkUrl ? (
+            <img
+              src={view.artworkUrl}
+              alt=""
+              className={styles.audioCoverImage}
+            />
+          ) : (
+            <span className={styles.audioCoverPlaceholder} aria-hidden="true">
+              <Music2 size={64} />
+            </span>
+          )}
+        </div>
+      </div>
+
+      {isMainPlayer && <InfoBar />}
+    </div>
+  );
+}
+
+function UnifiedPlayerViewComponent() {
+  const isMainPlayer = useIsPrimaryPlayer();
+  const currentTrack = useStreamOverlayStore(
+    state => state.playerState?.currentQueueItem?.track ?? null
+  );
+  const browserTrack = useStreamOverlayStore(
+    state => state.playerState?.browserTrack ?? null
+  );
+
+  if (!currentTrack && browserTrack) {
+    return (
+      <PrimaryPlayerContext.Provider value={isMainPlayer}>
+        <BrowserTrackPlayerView
+          browserTrack={browserTrack}
+          isMainPlayer={isMainPlayer}
+        />
+      </PrimaryPlayerContext.Provider>
+    );
+  }
+
+  if (!currentTrack) {
+    return null;
+  }
+
+  return <SoundRequestPlayerViewComponent />;
 }
 
 export const UnifiedPlayerView = UnifiedPlayerViewComponent;
