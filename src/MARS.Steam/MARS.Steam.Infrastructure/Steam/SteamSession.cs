@@ -66,6 +66,7 @@ public sealed class SteamSession
     private IDisposable? _friendAddedSubscription;
     private IDisposable? _loggedOffSubscription;
     private IDisposable? _friendMsgSubscription;
+    private IDisposable? _chatInviteSubscription;
 
     // Steam выбивает сессию при входе с тем же аккаунтом в другом месте.
     // Причина приходит в LoggedOffCallback, а DisconnectedCallback её не несёт.
@@ -184,6 +185,72 @@ public sealed class SteamSession
                 entryType,
                 length
             );
+        }
+    }
+
+    internal void OnChatInvite(SteamFriends.ChatInviteCallback callback) =>
+        OnChatInvite(
+            callback.ChatRoomType,
+            callback.ChatRoomID.ConvertToUInt64(),
+            callback.PatronID.ConvertToUInt64()
+        );
+
+    internal void OnChatInvite(EChatRoomType chatRoomType, ulong chatRoomId, ulong patronId)
+    {
+        var sender = patronId.ToString(CultureInfo.InvariantCulture);
+        var lobbyId = chatRoomId.ToString(CultureInfo.InvariantCulture);
+
+        try
+        {
+            if (chatRoomType != EChatRoomType.Lobby)
+            {
+                _logger.LogDebug(
+                    "Приглашение в чат Steam от {Sender} пропущено: тип {ChatRoomType}",
+                    sender,
+                    chatRoomType
+                );
+
+                return;
+            }
+
+            if (chatRoomId == 0)
+            {
+                _logger.LogDebug(
+                    "Приглашение в лобби Steam от {Sender} пропущено: нулевой ChatRoomID",
+                    sender
+                );
+
+                return;
+            }
+
+            var snapshot = GetPresenceSnapshot(sender);
+
+            _logger.LogInformation(
+                "Получено приглашение ChatInviteCallback в лобби от {Sender}: lobbyId {LobbyId}, appId {AppId}",
+                sender,
+                lobbyId,
+                snapshot.AppId
+            );
+
+            if (snapshot.AppId == 0)
+            {
+                _logger.LogDebug(
+                    "Приглашение в лобби Steam от {Sender} ({LobbyId}) пропущено: appId неизвестен",
+                    sender,
+                    lobbyId
+                );
+
+                return;
+            }
+
+            _pendingInvites.Enqueue(
+                new SteamIncomingInvite(sender, snapshot.AppId, lobbyId, OwnerSteamId64: null)
+            );
+        }
+        catch (Exception ex)
+        {
+            // Ошибка разбора одного сообщения не должна ронять поток колбэков Steam.
+            _logger.LogDebug(ex, "Ошибка обработки ChatInviteCallback от {Sender}", sender);
         }
     }
 
@@ -307,6 +374,9 @@ public sealed class SteamSession
         );
         _friendMsgSubscription = callbacks.Subscribe<SteamFriends.FriendMsgCallback>(callback =>
             OnFriendMessage(callback.EntryType, callback.Sender.ConvertToUInt64(), callback.Message)
+        );
+        _chatInviteSubscription = callbacks.Subscribe<SteamFriends.ChatInviteCallback>(
+            OnChatInvite
         );
 
         try
@@ -730,6 +800,8 @@ public sealed class SteamSession
         _loggedOffSubscription = null;
         _friendMsgSubscription?.Dispose();
         _friendMsgSubscription = null;
+        _chatInviteSubscription?.Dispose();
+        _chatInviteSubscription = null;
         _pendingInvites.Clear();
 
         foreach (var waiter in LobbyWaiters.Values)
