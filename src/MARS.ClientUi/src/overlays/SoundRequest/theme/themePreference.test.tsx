@@ -234,7 +234,7 @@ describe("тема пульта", () => {
     act(() => {
       hubMock.emit("RootStateChanged", {
         name: "SoundRequestOverlayVariant",
-        value: "split-panel",
+        value: "vinyl",
       });
       hubMock.emit("RootStateChanged", {
         name: "SoundRequestLayout",
@@ -277,33 +277,33 @@ describe("тема оверлея", () => {
 
   it("бэкенд важнее localStorage", async () => {
     localStorage.setItem(OVERLAY_STORAGE_KEY, "classic");
-    transport.setDetail("split-panel");
+    transport.setDetail("vinyl");
 
     const { result } = renderHook(() => useSelectedOverlay());
 
-    await waitFor(() => expect(result.current.variant).toBe("split-panel"));
+    await waitFor(() => expect(result.current.variant).toBe("vinyl"));
   });
 
   it("адрес важнее бэкенда", async () => {
-    history.replaceState(null, "", `/?${OVERLAY_QUERY_KEY}=ticker`);
-    transport.setDetail("split-panel");
+    history.replaceState(null, "", `/?${OVERLAY_QUERY_KEY}=polaroid`);
+    transport.setDetail("vinyl");
 
     const { result } = renderHook(() => useSelectedOverlay());
 
-    expect(result.current.variant).toBe("ticker");
+    expect(result.current.variant).toBe("polaroid");
 
     await act(async () => {
       await Promise.resolve();
       await Promise.resolve();
     });
 
-    expect(result.current.variant).toBe("ticker");
+    expect(result.current.variant).toBe("polaroid");
   });
 
   it("выбор пишется в бэкенд", async () => {
     const { result } = renderHook(() => useSelectedOverlay());
 
-    act(() => result.current.setVariant("minimal-chip"));
+    act(() => result.current.setVariant("poster"));
 
     await waitFor(() =>
       expect(
@@ -311,7 +311,7 @@ describe("тема оверлея", () => {
       ).toEqual(
         expect.objectContaining({
           name: "SoundRequestOverlayVariant",
-          value: "minimal-chip",
+          value: "poster",
         })
       )
     );
@@ -323,13 +323,13 @@ describe("тема оверлея", () => {
     act(() => {
       hubMock.emit("RootStateChanged", {
         name: "SoundRequestOverlayVariant",
-        value: "ticker",
+        value: "neon",
       });
     });
 
-    expect(result.current.variant).toBe("ticker");
+    expect(result.current.variant).toBe("neon");
     expect(new URL(location.href).searchParams.get(OVERLAY_QUERY_KEY)).toBe(
-      "ticker"
+      "neon"
     );
   });
 });

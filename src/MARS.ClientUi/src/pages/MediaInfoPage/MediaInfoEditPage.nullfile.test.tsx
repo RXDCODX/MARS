@@ -1,4 +1,5 @@
 /* eslint-disable unicorn/no-null -- data из API приходит как null */
+/* eslint-disable unicorn/no-top-level-assignment-in-function -- захват пропсов в моке */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,11 +31,16 @@ let capturedPreviewUrl: string | null = null;
 vi.mock("./MediaInfoFormSections", () => ({
   MediaInfoFormSections: (properties: {
     onFileSelected: (file: File | null) => void;
-    previewUrl: string | null;
   }) => {
     capturedOnFileSelected = properties.onFileSelected;
-    capturedPreviewUrl = properties.previewUrl;
     return <div data-testid="form-sections-stub">form</div>;
+  },
+}));
+
+vi.mock("./components", () => ({
+  MediaInfoPreviewCard: (properties: { previewUrl?: string | null }) => {
+    capturedPreviewUrl = properties.previewUrl ?? null;
+    return <div data-testid="preview-stub" />;
   },
 }));
 

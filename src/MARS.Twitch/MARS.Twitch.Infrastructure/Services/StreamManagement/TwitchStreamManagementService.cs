@@ -111,8 +111,8 @@ public class TwitchStreamManagementService(
     }
 
     /// <summary>
-    /// Смена категории трансляции. Категория меняется только при точном
-    /// совпадении названия; иначе возвращаются похожие варианты без изменения.
+    /// Смена категории трансляции. Сначала ищется точное совпадение названия,
+    /// иначе берётся наиболее подходящая категория из поиска Twitch.
     /// </summary>
     public async Task<StreamGameChangeResult> ChangeStreamGameAsync(string newGame)
     {
@@ -137,50 +137,89 @@ public class TwitchStreamManagementService(
 
         try
         {
-            var response = await api.Helix.Games.GetGamesAsync(
+            var accessToken = tokenService.Token.AccessToken;
+            var exactResponse = await api.Helix.Games.GetGamesAsync(
                 gameNames: [query],
-                accessToken: tokenService.Token.AccessToken
+                accessToken: accessToken
             );
-            if (response?.Data is null)
+            if (exactResponse?.Data is null)
             {
                 logger.LogWarning("Twitch не вернул данные о категории для: {GameName}", query);
                 return StreamGameChangeResult.Failed();
             }
 
-            var games = response.Data;
-            var exactMatches = games
-                .Where(game => string.Equals(game.Name, query, StringComparison.OrdinalIgnoreCase))
-                .ToArray();
-            if (exactMatches.Length == 1)
-            {
-                var game = exactMatches[0];
-                await api.Helix.Channels.ModifyChannelInformationAsync(
-                    TwitchConstants.ChannelId,
-                    new ModifyChannelInformationRequest { GameId = game.Id },
-                    tokenService.Token.AccessToken
-                );
+            var exact = exactResponse.Data.FirstOrDefault(game =>
+                string.Equals(game.Name, query, StringComparison.OrdinalIgnoreCase)
+            );
+            (string Id, string Name)? game = exact is null ? null : (exact.Id, exact.Name);
 
-                logger.LogInformation(
-                    "Категория трансляции успешно изменена на: {GameName}",
-                    game.Name
+            if (game is null)
+            {
+                var searchResponse = await api.Helix.Search.SearchCategoriesAsync(
+                    query,
+                    accessToken: accessToken
                 );
-                return StreamGameChangeResult.Changed(game.Name);
+                if (searchResponse?.Games is null)
+                {
+                    logger.LogWarning(
+                        "Twitch не вернул результаты поиска категории для: {GameName}",
+                        query
+                    );
+                    return StreamGameChangeResult.Failed();
+                }
+
+                game = searchResponse
+                    .Games.Where(candidate => !string.IsNullOrWhiteSpace(candidate.Name))
+                    .Select(
+                        (candidate, index) =>
+                            (Game: candidate, Rank: MatchRank(candidate.Name, query), Index: index)
+                    )
+                    .OrderBy(candidate => candidate.Rank)
+                    .ThenBy(candidate => candidate.Index)
+                    .Select(candidate =>
+                        ((string Id, string Name)?)(candidate.Game.Id, candidate.Game.Name)
+                    )
+                    .FirstOrDefault();
             }
 
-            var candidates = games
-                .Select(game => game.Name)
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            return candidates.Length == 0
-                ? StreamGameChangeResult.NotFound()
-                : StreamGameChangeResult.WithCandidates(candidates);
+            if (game is null)
+            {
+                logger.LogWarning("Категория не найдена в Twitch: {GameName}", query);
+                return StreamGameChangeResult.NotFound();
+            }
+
+            await api.Helix.Channels.ModifyChannelInformationAsync(
+                TwitchConstants.ChannelId,
+                new ModifyChannelInformationRequest { GameId = game.Value.Id },
+                accessToken
+            );
+
+            logger.LogInformation(
+                "Категория трансляции успешно изменена на: {GameName}",
+                game.Value.Name
+            );
+            return StreamGameChangeResult.Changed(game.Value.Name);
         }
         catch (Exception ex)
         {
             logger.LogException(ex);
             return StreamGameChangeResult.Failed();
         }
+    }
+
+    private static int MatchRank(string name, string query)
+    {
+        if (string.Equals(name, query, StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+
+        if (name.StartsWith(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+
+        return name.Contains(query, StringComparison.OrdinalIgnoreCase) ? 2 : 3;
     }
 
     /// <summary>

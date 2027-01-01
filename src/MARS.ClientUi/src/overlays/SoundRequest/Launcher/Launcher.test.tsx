@@ -102,9 +102,9 @@ describe("SoundRequestLauncher", () => {
   it("выбор темы оверлея сохраняется и попадает в ссылку на оверлей", () => {
     renderSoundRequestLauncher();
 
-    fireEvent.click(screen.getByTestId("choose-overlay-ticker"));
+    fireEvent.click(screen.getByTestId("choose-overlay-poster"));
 
-    expect(screen.getByTestId("choose-overlay-ticker")).toHaveAttribute(
+    expect(screen.getByTestId("choose-overlay-poster")).toHaveAttribute(
       "aria-pressed",
       "true"
     );
@@ -114,15 +114,15 @@ describe("SoundRequestLauncher", () => {
     );
     expect(screen.getByTestId("link-video-screen")).toHaveAttribute(
       "href",
-      "/sr/player?overlay=ticker&primary"
+      "/sr/player?overlay=poster&primary"
     );
     expect(window.localStorage.getItem("SoundRequestOverlayVariant")).toBe(
-      "ticker"
+      "poster"
     );
     expect(findRootStateWrite(transport, "SoundRequestOverlayVariant")).toEqual(
       expect.objectContaining({
         name: "SoundRequestOverlayVariant",
-        value: "ticker",
+        value: "poster",
       })
     );
   });

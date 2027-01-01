@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Grpc.Core;
@@ -15,8 +14,6 @@ namespace MARS.Commands.Application.Services.Entitys.Commands;
 public class GameCommand(IMarsGrpcClient grpcClient, ILogger<GameCommand>? logger = null)
     : BaseCommand
 {
-    private const int MaxCandidates = 5;
-
     public override string CommandName => "game";
 
     public override string Description => "Показывает или меняет категорию трансляции";
@@ -75,12 +72,6 @@ public class GameCommand(IMarsGrpcClient grpcClient, ILogger<GameCommand>? logge
                     "Не удалось изменить категорию трансляции.",
                     CommandErrorCode.TargetUnreachable
                 );
-            }
-
-            if (result.Candidates.Count > 0)
-            {
-                var candidates = string.Join(", ", result.Candidates.Take(MaxCandidates));
-                return CommandResult.Ok($"Точного совпадения нет. Похожие категории: {candidates}");
             }
 
             return CommandResult.Ok($"Категория не найдена: {newGame}");

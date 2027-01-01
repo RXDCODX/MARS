@@ -76,9 +76,7 @@ describe("StreamOverlay: трек браузера", () => {
       expect(badges[0]).toHaveTextContent("Браузер");
       expect(badges[0]).toHaveTextContent("YouTube");
       expect(await screen.findByText(/Browser Song/)).toBeInTheDocument();
-      if (variantId !== "minimal-chip" && variantId !== "classic") {
-        expect(screen.getByText(/Browser Artist/)).toBeInTheDocument();
-      }
+      expect(screen.getByText(/Browser Artist/)).toBeInTheDocument();
       expect(screen.queryByText(/заказал/)).not.toBeInTheDocument();
     }
   );

@@ -37,30 +37,27 @@ const meta: Meta<typeof StreamOverlayHost> = {
     },
   },
   tags: ["autodocs"],
-  render: () => renderCompact("lower-third"),
+  render: () => renderCompact("vinyl"),
 };
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Classic: Story = { render: () => renderCompact("classic") };
-export const LowerThird: Story = { render: () => renderCompact("lower-third") };
-export const CornerCard: Story = { render: () => renderCompact("corner-card") };
-export const Ticker: Story = { render: () => renderCompact("ticker") };
-export const HeaderBar: Story = { render: () => renderCompact("header-bar") };
-export const SplitPanel: Story = { render: () => renderCompact("split-panel") };
-export const BlurStage: Story = { render: () => renderCompact("blur-stage") };
-export const MinimalChip: Story = {
-  render: () => renderCompact("minimal-chip"),
-};
+export const Vinyl: Story = { render: () => renderCompact("vinyl") };
+export const Cassette: Story = { render: () => renderCompact("cassette") };
+export const Polaroid: Story = { render: () => renderCompact("polaroid") };
+export const Neon: Story = { render: () => renderCompact("neon") };
+export const Pixel: Story = { render: () => renderCompact("pixel") };
+export const Terminal: Story = { render: () => renderCompact("terminal") };
+export const Poster: Story = { render: () => renderCompact("poster") };
 
-/** Без видео: вместо кадра — затемнённая обложка трека, плашка на месте. */
+/** Без видео: вместо кадра — плашка на прозрачном фоне. */
 export const NoVideo: Story = {
-  render: () => renderCompact("lower-third", PlayerStateVideoStateEnum.NoVideo),
+  render: () => renderCompact("neon", PlayerStateVideoStateEnum.NoVideo),
 };
 
 /** Только аудио: кадр полностью прозрачный, в нём нет ни одного элемента. */
 export const AudioOnly: Story = {
-  render: () =>
-    renderCompact("lower-third", PlayerStateVideoStateEnum.AudioOnly),
+  render: () => renderCompact("neon", PlayerStateVideoStateEnum.AudioOnly),
 };

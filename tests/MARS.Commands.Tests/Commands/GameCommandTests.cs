@@ -58,7 +58,7 @@ public class GameCommandTests
     {
         var api = new Mock<ITwitchApi>();
         api.Setup(client => client.ChangeStreamGameAsync("tekken 8", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new StreamGameChangeResult(true, "Tekken 8", [], false));
+            .ReturnsAsync(new StreamGameChangeResult(true, "Tekken 8", false));
 
         var result = await CreateCommand(api)
             .ExecuteAsync(
@@ -71,45 +71,11 @@ public class GameCommandTests
     }
 
     [Fact]
-    public async Task SimilarCategoriesAreShownInOneLineUpToFive()
-    {
-        var api = new Mock<ITwitchApi>();
-        api.Setup(client => client.ChangeStreamGameAsync("mine", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(
-                new StreamGameChangeResult(
-                    false,
-                    null,
-                    [
-                        "Minecraft",
-                        "Minecraft Dungeons",
-                        "Minecraft Legends",
-                        "Mine",
-                        "Miner",
-                        "Лишний",
-                    ],
-                    false
-                )
-            );
-
-        var result = await CreateCommand(api)
-            .ExecuteAsync(
-                new Dictionary<string, object> { ["название_категории"] = "mine" },
-                cancellationToken: Token
-            );
-
-        Assert.True(result.Success);
-        Assert.Equal(
-            "Точного совпадения нет. Похожие категории: Minecraft, Minecraft Dungeons, Minecraft Legends, Mine, Miner",
-            result.Text
-        );
-    }
-
-    [Fact]
     public async Task UnknownCategoryIsReportedAsNotFound()
     {
         var api = new Mock<ITwitchApi>();
         api.Setup(client => client.ChangeStreamGameAsync("Dota", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new StreamGameChangeResult(false, null, [], false));
+            .ReturnsAsync(new StreamGameChangeResult(false, null, false));
 
         var result = await CreateCommand(api)
             .ExecuteAsync(
@@ -126,7 +92,7 @@ public class GameCommandTests
     {
         var api = new Mock<ITwitchApi>();
         api.Setup(client => client.ChangeStreamGameAsync("Tekken 8", It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new StreamGameChangeResult(false, null, [], true));
+            .ReturnsAsync(new StreamGameChangeResult(false, null, true));
 
         var result = await CreateCommand(api)
             .ExecuteAsync(

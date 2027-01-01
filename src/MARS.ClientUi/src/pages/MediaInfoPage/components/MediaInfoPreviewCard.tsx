@@ -3,11 +3,7 @@ import { memo } from "react";
 
 import { ApiMediaInfo, MediaType } from "@/shared/api";
 
-import {
-  formatMediaDuration,
-  formatMediaRewardId,
-  resolveMediaDisplayName,
-} from "../mediaInfoPageHelpers";
+import { resolveMediaDisplayName } from "../mediaInfoPageHelpers";
 
 export interface MediaInfoPreviewCardProps {
   item: ApiMediaInfo;
@@ -83,25 +79,6 @@ export const MediaInfoPreviewCard: React.FC<MediaInfoPreviewCardProps> = ({
             <p>{item.fileInfo.type}</p>
           </div>
         )}
-      </div>
-
-      <div className="preview-meta-grid">
-        <div className="meta-chip">
-          <span>Файл</span>
-          <strong>{item.fileInfo.fileName || "Не указан"}</strong>
-        </div>
-        <div className="meta-chip">
-          <span>Длительность</span>
-          <strong>{formatMediaDuration(item.metaInfo.duration)}</strong>
-        </div>
-        <div className="meta-chip">
-          <span>Reward</span>
-          <strong>{formatMediaRewardId(item.metaInfo.twitchGuid)}</strong>
-        </div>
-        <div className="meta-chip">
-          <span>Баллы</span>
-          <strong>{item.metaInfo.twitchPointsCost}</strong>
-        </div>
       </div>
 
       <div className="preview-description">

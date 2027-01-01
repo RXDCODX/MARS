@@ -1,0 +1,101 @@
+/* «Terminal»: консольная панель поверх видео с ASCII-прогрессом. */
+@use "../player/card" as card;
+
+$lime: #a3e635;
+
+.root {
+  @include card.root;
+}
+
+.video {
+  @include card.video-layer;
+}
+
+.panel {
+  position: absolute;
+  right: clamp(8px, 3.4cqw, 44px);
+  bottom: clamp(8px, 3.4cqw, 44px);
+  left: clamp(8px, 3.4cqw, 44px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2px, 0.9cqw, 10px);
+  padding: clamp(8px, 2.8cqw, 34px);
+  border: 1px solid rgb(163 230 53 / 38%);
+  border-left: clamp(3px, 0.9cqw, 6px) solid $lime;
+  background: rgb(3 7 5 / 84%);
+  box-shadow: 0 14px 38px rgb(0 0 0 / 55%);
+  color: #d9f99d;
+  font-family: card.$mono-stack;
+  box-sizing: border-box;
+}
+
+.prompt {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  font-size: clamp(9px, min(2.2cqw, 2.6cqh), 24px);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #86efac;
+}
+
+.caret {
+  animation: terminal-blink 1s steps(1) infinite;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  min-width: 0;
+  font-size: clamp(10px, min(2.9cqw, 3.4cqh), 30px);
+  line-height: 1.4;
+}
+
+.key {
+  flex-shrink: 0;
+  color: $lime;
+}
+
+.value {
+  display: block;
+  flex: 1;
+  height: 1.4em;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.progressLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8em;
+  font-size: clamp(10px, min(2.7cqw, 3.2cqh), 28px);
+  line-height: 1.4;
+  color: $lime;
+}
+
+.bar,
+.time {
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+@keyframes terminal-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret {
+    animation: none;
+  }
+}

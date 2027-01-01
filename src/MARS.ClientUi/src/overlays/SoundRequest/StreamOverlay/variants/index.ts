@@ -5,6 +5,7 @@ export {
   OVERLAY_REGISTRY,
 } from "./registry";
 export type {
+  StreamOverlayMedia,
   StreamOverlayVariantDefinition,
   StreamOverlayVariantId,
 } from "./types";

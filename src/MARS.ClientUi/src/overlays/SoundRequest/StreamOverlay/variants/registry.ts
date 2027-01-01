@@ -7,45 +7,45 @@ import {
   type StreamOverlayVariantId,
 } from "./types";
 
-const LowerThirdOverlay = lazy(() =>
-  import("./LowerThird/LowerThirdOverlay").then(module => ({
-    default: module.LowerThirdOverlay,
+const VinylOverlay = lazy(() =>
+  import("./Vinyl/VinylOverlay").then(module => ({
+    default: module.VinylOverlay,
   }))
 );
 
-const CornerCardOverlay = lazy(() =>
-  import("./CornerCard/CornerCardOverlay").then(module => ({
-    default: module.CornerCardOverlay,
+const CassetteOverlay = lazy(() =>
+  import("./Cassette/CassetteOverlay").then(module => ({
+    default: module.CassetteOverlay,
   }))
 );
 
-const TickerOverlay = lazy(() =>
-  import("./Ticker/TickerOverlay").then(module => ({
-    default: module.TickerOverlay,
+const PolaroidOverlay = lazy(() =>
+  import("./Polaroid/PolaroidOverlay").then(module => ({
+    default: module.PolaroidOverlay,
   }))
 );
 
-const HeaderBarOverlay = lazy(() =>
-  import("./HeaderBar/HeaderBarOverlay").then(module => ({
-    default: module.HeaderBarOverlay,
+const NeonOverlay = lazy(() =>
+  import("./Neon/NeonOverlay").then(module => ({
+    default: module.NeonOverlay,
   }))
 );
 
-const SplitPanelOverlay = lazy(() =>
-  import("./SplitPanel/SplitPanelOverlay").then(module => ({
-    default: module.SplitPanelOverlay,
+const PixelOverlay = lazy(() =>
+  import("./Pixel/PixelOverlay").then(module => ({
+    default: module.PixelOverlay,
   }))
 );
 
-const BlurStageOverlay = lazy(() =>
-  import("./BlurStage/BlurStageOverlay").then(module => ({
-    default: module.BlurStageOverlay,
+const TerminalOverlay = lazy(() =>
+  import("./Terminal/TerminalOverlay").then(module => ({
+    default: module.TerminalOverlay,
   }))
 );
 
-const MinimalChipOverlay = lazy(() =>
-  import("./MinimalChip/MinimalChipOverlay").then(module => ({
-    default: module.MinimalChipOverlay,
+const PosterOverlay = lazy(() =>
+  import("./Poster/PosterOverlay").then(module => ({
+    default: module.PosterOverlay,
   }))
 );
 
@@ -58,68 +58,76 @@ export const OVERLAY_REGISTRY: Record<
     label: "Classic",
     hint: "Как сейчас: видео и плашка InfoBar снизу",
     accent: "#0d6efd",
+    media: "video",
     component: ClassicOverlay,
   },
-  "lower-third": {
-    id: "lower-third",
-    label: "Lower Third",
-    hint: "Титр во всю ширину снизу, видео на весь кадр",
-    accent: "#22c55e",
-    component: LowerThirdOverlay,
+  vinyl: {
+    id: "vinyl",
+    label: "Vinyl",
+    hint: "Вращающаяся пластинка с обложкой-лейблом и тонармом",
+    accent: "#e11d48",
+    media: "artwork",
+    component: VinylOverlay,
   },
-  "corner-card": {
-    id: "corner-card",
-    label: "Corner Card",
-    hint: "Крупная обложка с кольцом прогресса в правом нижнем углу",
-    accent: "#38bdf8",
-    component: CornerCardOverlay,
+  cassette: {
+    id: "cassette",
+    label: "Cassette",
+    hint: "Ретро-кассета с крутящимися катушками и бумажной этикеткой",
+    accent: "#fb923c",
+    media: "artwork",
+    component: CassetteOverlay,
   },
-  ticker: {
-    id: "ticker",
-    label: "Ticker",
-    hint: "Бегущая строка сверху и толстая линия прогресса снизу",
-    accent: "#ff2d95",
-    component: TickerOverlay,
+  polaroid: {
+    id: "polaroid",
+    label: "Polaroid",
+    hint: "Фото в белой рамке с рукописной подписью",
+    accent: "#f472b6",
+    media: "artwork",
+    component: PolaroidOverlay,
   },
-  "header-bar": {
-    id: "header-bar",
-    label: "Header Bar",
-    hint: "Крупная полоса с треком сверху, видео под ней",
-    accent: "#f59e0b",
-    component: HeaderBarOverlay,
+  neon: {
+    id: "neon",
+    label: "Neon",
+    hint: "Неоновая рамка и светящаяся вывеска поверх видео",
+    accent: "#22d3ee",
+    media: "video",
+    component: NeonOverlay,
   },
-  "split-panel": {
-    id: "split-panel",
-    label: "Split Panel",
-    hint: "Видео сверху, панель с треком и обложкой снизу",
-    accent: "#a78bfa",
-    component: SplitPanelOverlay,
-  },
-  "blur-stage": {
-    id: "blur-stage",
-    label: "Blur Stage",
-    hint: "Видео на весь кадр, подпись на размытой обложке снизу",
-    accent: "#818cf8",
-    component: BlurStageOverlay,
-  },
-  "minimal-chip": {
-    id: "minimal-chip",
-    label: "Minimal Chip",
-    hint: "Чип с треком в углу и толстая линия прогресса",
+  pixel: {
+    id: "pixel",
+    label: "Pixel",
+    hint: "8-бит экран: сканлайны, пиксельный шрифт и сегментный прогресс",
     accent: "#4ade80",
-    component: MinimalChipOverlay,
+    media: "video",
+    component: PixelOverlay,
+  },
+  terminal: {
+    id: "terminal",
+    label: "Terminal",
+    hint: "Консоль с моноширинным текстом и ASCII-прогрессом",
+    accent: "#facc15",
+    media: "video",
+    component: TerminalOverlay,
+  },
+  poster: {
+    id: "poster",
+    label: "Poster",
+    hint: "Крупная типографика на цветных блоках поверх видео",
+    accent: "#a78bfa",
+    media: "video",
+    component: PosterOverlay,
   },
 };
 
 export const OVERLAY_ORDER: StreamOverlayVariantId[] = [
   "classic",
-  "lower-third",
-  "corner-card",
-  "ticker",
-  "header-bar",
-  "split-panel",
-  "blur-stage",
-  "minimal-chip",
+  "vinyl",
+  "cassette",
+  "polaroid",
+  "neon",
+  "pixel",
+  "terminal",
+  "poster",
 ];
 
 export const isStreamOverlayVariantId = (
