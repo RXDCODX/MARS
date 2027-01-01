@@ -729,6 +729,18 @@
     box-shadow: 0 2px 6px rgb(0 0 0 / 30%);
   }
 
+  &:disabled {
+    background: rgb(255 255 255 / 8%);
+    border-color: rgb(255 255 255 / 15%);
+    color: rgb(255 255 255 / 45%);
+    cursor: not-allowed;
+    opacity: 1;
+
+    svg {
+      color: rgb(255 255 255 / 45%);
+    }
+  }
+
   &.stopped {
     background: color-mix(in srgb, var(--bs-danger) 20%, transparent);
     border-color: color-mix(in srgb, var(--bs-danger) 40%, transparent);
