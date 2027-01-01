@@ -727,14 +727,12 @@ public sealed class TwitchControlGrpcService(
         var result = streamManagementService is null
             ? StreamGameChangeResult.Failed()
             : await streamManagementService.ChangeStreamGameAsync(gameName);
-        var response = new ProtoTwitch.ChangeStreamGameResult
+        return new ProtoTwitch.ChangeStreamGameResult
         {
             Success = result.Success,
             GameName = result.GameName ?? string.Empty,
             Failed = result.IsFailure,
         };
-        response.Candidates.AddRange(result.Candidates);
-        return response;
     }
 
     public override async Task<ProtoTwitch.TwitchUser> AddBlacklistedUser(
