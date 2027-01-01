@@ -1,11 +1,19 @@
 import { Button, Flex, Form, Input, InputNumber, Select, Switch } from "antd";
+import {
+  cloneElement,
+  type CSSProperties,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 import { ApiMediaInfo, MediaAlertPriority } from "@/shared/api";
+
+import type { MediaInfoFieldErrors } from "./mediaInfoPageHelpers";
 import {
   mediaInfoFileTypes,
   mediaInfoPriorities,
-  resolveMediaDisplayName,
 } from "./mediaInfoPageHelpers";
+import { mediaInfoSectionIds } from "./mediaInfoSections";
 
 type Properties = {
   formData: ApiMediaInfo;
@@ -14,7 +22,51 @@ type Properties = {
   onClearRewardId: () => void;
   onFileSelected: (file: File | null) => void;
   helpText?: string;
-  previewUrl?: string | null;
+  fieldErrors?: MediaInfoFieldErrors;
+};
+
+interface FormFieldProperties {
+  id: string;
+  label: string;
+  required?: boolean;
+  error?: string;
+  help?: ReactNode;
+  style?: CSSProperties;
+  children: ReactElement;
+}
+
+const FormField: React.FC<FormFieldProperties> = ({
+  id,
+  label,
+  required = false,
+  error,
+  help,
+  style,
+  children,
+}) => {
+  const a11yProps = {
+    id,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": error ? `${id}-error` : undefined,
+    "aria-required": required || undefined,
+  };
+
+  return (
+    <Form.Item
+      label={label}
+      htmlFor={id}
+      layout="vertical"
+      style={style}
+      required={required}
+      validateStatus={error ? "error" : undefined}
+      help={error ? <span id={`${id}-error`}>{error}</span> : help}
+    >
+      {cloneElement(
+        children as unknown as ReactElement<Record<string, unknown>>,
+        a11yProps
+      )}
+    </Form.Item>
+  );
 };
 
 export const MediaInfoFormSections: React.FC<Properties> = ({
@@ -24,21 +76,26 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
   onClearRewardId,
   onFileSelected,
   helpText,
-  previewUrl,
+  fieldErrors = {},
 }) => (
   <Flex vertical gap={18} data-testid="media-info-form-sections">
-    <section className="form-section-card">
+    <section
+      className="form-section-card"
+      id={mediaInfoSectionIds.basic}
+      aria-labelledby={`${mediaInfoSectionIds.basic}-title`}
+    >
       <div className="section-heading">
-        <h2>Основные данные</h2>
+        <h2 id={`${mediaInfoSectionIds.basic}-title`}>Основные данные</h2>
         <p>Название, триггер и сам текст алерта.</p>
       </div>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="input-display-name"
           label="Отображаемое имя"
-          layout="vertical"
-          style={{ flex: 1, minWidth: 200 }}
           required
+          error={fieldErrors["metaInfo.displayName"]}
+          style={{ flex: 1, minWidth: 200 }}
         >
           <Input
             value={formData.metaInfo.displayName}
@@ -48,11 +105,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             placeholder="Например: Welcome clip"
             data-testid="input-display-name"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-trigger-word"
           label="Триггер"
-          layout="vertical"
           style={{ flex: 1, minWidth: 200 }}
         >
           <Input
@@ -63,10 +120,10 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             placeholder="Команда или слово"
             data-testid="input-trigger-word"
           />
-        </Form.Item>
+        </FormField>
       </Flex>
 
-      <Form.Item label="Текст алерта" layout="vertical">
+      <FormField id="input-alert-text" label="Текст алерта">
         <Input.TextArea
           value={formData.textInfo.text ?? ""}
           onChange={event => onChange("textInfo.text", event.target.value)}
@@ -74,12 +131,12 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
           placeholder="Текст, который увидит зритель"
           data-testid="input-alert-text"
         />
-      </Form.Item>
+      </FormField>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="input-text-color"
           label="Цвет текста"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Input
@@ -90,11 +147,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             placeholder="#ffffff"
             data-testid="input-text-color"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-keywords-color"
           label="Цвет ключевых слов"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Input
@@ -105,11 +162,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             placeholder="#f7c948"
             data-testid="input-keywords-color"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-keyword-delimiter"
           label="Разделитель ключевых слов"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Input
@@ -121,13 +178,17 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             maxLength={1}
             data-testid="input-keyword-delimiter"
           />
-        </Form.Item>
+        </FormField>
       </Flex>
     </section>
 
-    <section className="form-section-card reward-card">
+    <section
+      className="form-section-card reward-card"
+      id={mediaInfoSectionIds.reward}
+      aria-labelledby={`${mediaInfoSectionIds.reward}-title`}
+    >
       <div className="section-heading">
-        <h2>Своя награда</h2>
+        <h2 id={`${mediaInfoSectionIds.reward}-title`}>Своя награда</h2>
         <p>Привяжи Twitch reward или сгенерируй новый идентификатор.</p>
       </div>
 
@@ -147,9 +208,9 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
       </div>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="input-reward-id"
           label="Reward ID"
-          layout="vertical"
           style={{ flex: 1, minWidth: 200 }}
         >
           <Input
@@ -163,11 +224,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             placeholder="UUID кастомной награды"
             data-testid="input-reward-id"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-points-cost"
           label="Стоимость"
-          layout="vertical"
           style={{ flex: 1, minWidth: 200 }}
         >
           <InputNumber
@@ -180,14 +241,14 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-points-cost"
           />
-        </Form.Item>
+        </FormField>
       </Flex>
 
       <Flex gap={12} wrap="wrap" className="reward-actions">
         <Button
           type="default"
           onClick={onGenerateRewardId}
-          data-testid="button-generate-reward"
+          data-testid="button-new-reward"
         >
           Сгенерировать новый reward id
         </Button>
@@ -197,17 +258,22 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
       </Flex>
     </section>
 
-    <section className="form-section-card">
+    <section
+      className="form-section-card"
+      id={mediaInfoSectionIds.file}
+      aria-labelledby={`${mediaInfoSectionIds.file}-title`}
+    >
       <div className="section-heading">
-        <h2>Файл</h2>
+        <h2 id={`${mediaInfoSectionIds.file}-title`}>Файл</h2>
       </div>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="input-file-name"
           label="Имя файла"
-          layout="vertical"
-          style={{ flex: 1, minWidth: 200 }}
           required
+          error={fieldErrors["fileInfo.fileName"]}
+          style={{ flex: 1, minWidth: 200 }}
         >
           <Input
             value={formData.fileInfo.fileName}
@@ -216,13 +282,14 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             }
             data-testid="input-file-name"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-file-extension"
           label="Расширение"
-          layout="vertical"
-          style={{ flex: 1, minWidth: 200 }}
           required
+          error={fieldErrors["fileInfo.extension"]}
+          style={{ flex: 1, minWidth: 200 }}
         >
           <Input
             value={formData.fileInfo.extension}
@@ -231,19 +298,24 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             }
             data-testid="input-file-extension"
           />
-        </Form.Item>
+        </FormField>
       </Flex>
 
-      <Form.Item label="Путь к файлу" layout="vertical" required>
+      <FormField
+        id="input-file-path"
+        label="Путь к файлу"
+        required
+        error={fieldErrors["fileInfo.filePath"]}
+      >
         <Input
           value={formData.fileInfo.filePath}
           onChange={event => onChange("fileInfo.filePath", event.target.value)}
           placeholder="/Alerts/uploaded_mems/..."
           data-testid="input-file-path"
         />
-      </Form.Item>
+      </FormField>
 
-      <Form.Item label="Загрузить файл" layout="vertical" help={helpText}>
+      <FormField id="input-file-upload" label="Загрузить файл" help={helpText}>
         <input
           type="file"
           data-testid="input-file-upload"
@@ -258,51 +330,12 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             }
           }}
         />
-      </Form.Item>
-
-      {(previewUrl || formData.fileInfo.filePath) && (
-        <div className="field">
-          <span>Предпросмотр</span>
-          <div>
-            {(() => {
-              const extension = (
-                formData.fileInfo.extension || ""
-              ).toLowerCase();
-              const fp = previewUrl || formData.fileInfo.filePath;
-              if (
-                [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg"].includes(
-                  extension
-                )
-              ) {
-                return (
-                  <img
-                    src={fp}
-                    alt={resolveMediaDisplayName(formData)}
-                    style={{ maxWidth: "100%", borderRadius: 8 }}
-                  />
-                );
-              }
-              if ([".mp3", ".wav", ".ogg"].includes(extension)) {
-                return <audio controls src={fp} />;
-              }
-              if ([".mp4", ".webm", ".mov", ".avi"].includes(extension)) {
-                return <video controls src={fp} style={{ maxWidth: "100%" }} />;
-              }
-
-              return (
-                <div className="muted-line">
-                  Файл: {formData.fileInfo.fileName}
-                </div>
-              );
-            })()}
-          </div>
-        </div>
-      )}
+      </FormField>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="select-file-type"
           label="Тип файла"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Select
@@ -314,11 +347,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             }))}
             data-testid="select-file-type"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="select-local-file"
           label="Локальный файл"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Select
@@ -332,32 +365,24 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             ]}
             data-testid="select-local-file"
           />
-        </Form.Item>
-
-        <Form.Item
-          label="Формат preview"
-          layout="vertical"
-          style={{ flex: 1, minWidth: 160 }}
-        >
-          <Input
-            value={formData.fileInfo.extension}
-            disabled
-            data-testid="input-preview-format"
-          />
-        </Form.Item>
+        </FormField>
       </Flex>
     </section>
 
-    <section className="form-section-card">
+    <section
+      className="form-section-card"
+      id={mediaInfoSectionIds.position}
+      aria-labelledby={`${mediaInfoSectionIds.position}-title`}
+    >
       <div className="section-heading">
-        <h2>Позиция и размер</h2>
+        <h2 id={`${mediaInfoSectionIds.position}-title`}>Позиция и размер</h2>
         <p>Координаты, масштаб и флаги поведения.</p>
       </div>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="input-x-coordinate"
           label="X"
-          layout="vertical"
           style={{ flex: 1, minWidth: 120 }}
         >
           <InputNumber
@@ -370,11 +395,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-x-coordinate"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-y-coordinate"
           label="Y"
-          layout="vertical"
           style={{ flex: 1, minWidth: 120 }}
         >
           <InputNumber
@@ -387,11 +412,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-y-coordinate"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-width"
           label="Ширина"
-          layout="vertical"
           style={{ flex: 1, minWidth: 120 }}
         >
           <InputNumber
@@ -404,11 +429,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-width"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-height"
           label="Высота"
-          layout="vertical"
           style={{ flex: 1, minWidth: 120 }}
         >
           <InputNumber
@@ -421,13 +446,13 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-height"
           />
-        </Form.Item>
+        </FormField>
       </Flex>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="input-rotation"
           label="Поворот"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <InputNumber
@@ -440,11 +465,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-rotation"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="select-random-coordinates"
           label="Рандомные координаты"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Select
@@ -458,11 +483,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             ]}
             data-testid="select-random-coordinates"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="select-proportion"
           label="Пропорционально"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Select
@@ -476,12 +501,13 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             ]}
             data-testid="select-proportion"
           />
-        </Form.Item>
+        </FormField>
       </Flex>
 
       <div className="toggle-grid">
         <label className="toggle-field">
           <Switch
+            aria-label="Рандомный поворот"
             checked={formData.positionInfo.isRotated}
             onChange={checked => onChange("positionInfo.isRotated", checked)}
             data-testid="switch-rotated"
@@ -491,6 +517,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Требует ресайз"
             checked={formData.positionInfo.isResizeRequires}
             onChange={checked =>
               onChange("positionInfo.isResizeRequires", checked)
@@ -502,6 +529,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Центр по горизонтали"
             checked={formData.positionInfo.isHorizontalCenter}
             onChange={checked =>
               onChange("positionInfo.isHorizontalCenter", checked)
@@ -513,6 +541,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Центр по вертикали"
             checked={formData.positionInfo.isVerticallCenter}
             onChange={checked =>
               onChange("positionInfo.isVerticallCenter", checked)
@@ -524,6 +553,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Оригинальный размер"
             checked={formData.positionInfo.isUseOriginalWidthAndHeight}
             onChange={checked =>
               onChange("positionInfo.isUseOriginalWidthAndHeight", checked)
@@ -535,16 +565,20 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
       </div>
     </section>
 
-    <section className="form-section-card">
+    <section
+      className="form-section-card"
+      id={mediaInfoSectionIds.behavior}
+      aria-labelledby={`${mediaInfoSectionIds.behavior}-title`}
+    >
       <div className="section-heading">
-        <h2>Поведение</h2>
+        <h2 id={`${mediaInfoSectionIds.behavior}-title`}>Поведение</h2>
         <p>Длительность, приоритет, громкость и флаги отображения.</p>
       </div>
 
       <Flex gap={14} wrap="wrap">
-        <Form.Item
+        <FormField
+          id="input-duration"
           label="Длительность, сек"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <InputNumber
@@ -559,11 +593,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-duration"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="select-priority"
           label="Приоритет"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <Select
@@ -575,11 +609,11 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             }))}
             data-testid="select-priority"
           />
-        </Form.Item>
+        </FormField>
 
-        <Form.Item
+        <FormField
+          id="input-volume"
           label="Громкость"
-          layout="vertical"
           style={{ flex: 1, minWidth: 160 }}
         >
           <InputNumber
@@ -594,12 +628,13 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
             style={{ width: "100%" }}
             data-testid="input-volume"
           />
-        </Form.Item>
+        </FormField>
       </Flex>
 
       <div className="toggle-grid">
         <label className="toggle-field">
           <Switch
+            aria-label="Зациклить"
             checked={formData.metaInfo.isLooped}
             onChange={checked => onChange("metaInfo.isLooped", checked)}
             data-testid="switch-looped"
@@ -609,6 +644,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Включено"
             checked={formData.metaInfo.isEnabled}
             onChange={checked => onChange("metaInfo.isEnabled", checked)}
             data-testid="switch-enabled"
@@ -618,6 +654,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="VIP"
             checked={formData.metaInfo.vip}
             onChange={checked => onChange("metaInfo.vip", checked)}
             data-testid="switch-vip"
@@ -627,6 +664,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Голосовая активация"
             checked={formData.metaInfo.isVoiceActivationEnabled ?? true}
             onChange={checked =>
               onChange("metaInfo.isVoiceActivationEnabled", checked)
@@ -638,6 +676,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Заморозить OBS"
             checked={formData.metaInfo.isFreezeRequired}
             onChange={checked => onChange("metaInfo.isFreezeRequired", checked)}
             disabled={formData.metaInfo.priority !== MediaAlertPriority.High}
@@ -648,15 +687,20 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
       </div>
     </section>
 
-    <section className="form-section-card">
+    <section
+      className="form-section-card"
+      id={mediaInfoSectionIds.styles}
+      aria-labelledby={`${mediaInfoSectionIds.styles}-title`}
+    >
       <div className="section-heading">
-        <h2>Стили</h2>
+        <h2 id={`${mediaInfoSectionIds.styles}-title`}>Стили</h2>
         <p>Визуальные флаги для рамки и letterbox.</p>
       </div>
 
       <div className="toggle-grid">
         <label className="toggle-field">
           <Switch
+            aria-label="Рамка"
             checked={formData.stylesInfo.isBorder}
             onChange={checked => onChange("stylesInfo.isBorder", checked)}
             data-testid="switch-border"
@@ -666,6 +710,7 @@ export const MediaInfoFormSections: React.FC<Properties> = ({
 
         <label className="toggle-field">
           <Switch
+            aria-label="Letterbox"
             checked={formData.stylesInfo.isShowLetterbox}
             onChange={checked =>
               onChange("stylesInfo.isShowLetterbox", checked)

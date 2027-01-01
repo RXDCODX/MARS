@@ -8,8 +8,11 @@ import {
   formatMediaRewardId,
   getMediaFileBaseName,
   getMediaFileTypeByExtension,
+  mediaInfoRequiredFields,
+  normalizeMediaInfo,
   resolveMediaDisplayName,
   updateMediaInfoValue,
+  validateMediaInfo,
 } from "./mediaInfoPageHelpers";
 
 describe("mediaInfoPageHelpers buildMediaInfoFormData", () => {
@@ -45,8 +48,11 @@ describe("mediaInfoPageHelpers buildMediaInfoFormData", () => {
     const next = applySelectedFileToMediaInfo(base, file);
     expect(next.fileInfo.fileName).toBe("pic.JPG");
     expect(next.fileInfo.extension).toBe(".jpg");
-    const noExt = applySelectedFileToMediaInfo(base, new File(["x"], "noext"));
-    expect(noExt.fileInfo.extension).toBe("");
+    const noExtension = applySelectedFileToMediaInfo(
+      base,
+      new File(["x"], "noext")
+    );
+    expect(noExtension.fileInfo.extension).toBe("");
     const updated = updateMediaInfoValue(base, "metaInfo.displayName", "Имя");
     expect(updated.metaInfo.displayName).toBe("Имя");
   });
@@ -77,6 +83,71 @@ const withFiles = (displayName: string, fileName: string, filePath: string) => {
     },
   };
 };
+
+describe("mediaInfoPageHelpers validateMediaInfo", () => {
+  it("возвращает ошибки для пустых обязательных полей", () => {
+    const errors = validateMediaInfo(createDefaultMediaInfo());
+
+    expect(Object.keys(errors).toSorted((a, b) => a.localeCompare(b))).toEqual(
+      mediaInfoRequiredFields
+        .map(field => field.path)
+        .toSorted((a, b) => a.localeCompare(b))
+    );
+    expect(errors["metaInfo.displayName"]).toBeTruthy();
+    expect(errors["fileInfo.filePath"]).toBeTruthy();
+  });
+
+  it("пропускает заполненные обязательные поля", () => {
+    const item = createDefaultMediaInfo({
+      metaInfo: {
+        ...createDefaultMediaInfo().metaInfo,
+        displayName: "Клип",
+      },
+      fileInfo: {
+        ...createDefaultMediaInfo().fileInfo,
+        fileName: "clip.mp4",
+        extension: ".mp4",
+        filePath: "/Alerts/uploaded_mems/clip.mp4",
+      },
+    });
+
+    expect(validateMediaInfo(item)).toEqual({});
+  });
+
+  it("считает пробелы пустым значением", () => {
+    const item = createDefaultMediaInfo({
+      metaInfo: {
+        ...createDefaultMediaInfo().metaInfo,
+        displayName: " ".repeat(3),
+      },
+    });
+
+    expect(validateMediaInfo(item)["metaInfo.displayName"]).toBeTruthy();
+  });
+});
+
+describe("mediaInfoPageHelpers normalizeMediaInfo", () => {
+  it("включает отсутствующую голосовую активацию", () => {
+    const base = createDefaultMediaInfo();
+    const metaInfo = { ...base.metaInfo };
+    delete (metaInfo as Partial<typeof metaInfo>).isVoiceActivationEnabled;
+
+    expect(
+      normalizeMediaInfo({ ...base, metaInfo }).metaInfo
+        .isVoiceActivationEnabled
+    ).toBe(true);
+  });
+
+  it("сохраняет выключенную голосовую активацию", () => {
+    const base = createDefaultMediaInfo();
+    const normalized = normalizeMediaInfo({
+      ...base,
+      metaInfo: { ...base.metaInfo, isVoiceActivationEnabled: false },
+    });
+
+    expect(normalized.metaInfo.isVoiceActivationEnabled).toBe(false);
+  });
+});
 
 describe("mediaInfoPageHelpers display name", () => {
   it("использует trimmed displayName, если он не пустой", () => {

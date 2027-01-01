@@ -1,6 +1,6 @@
 import "./MediaInfoPage.scss";
 
-import { Alert, Button, Flex } from "antd";
+import { Button, message, Modal, notification } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
@@ -13,21 +13,56 @@ import { MediaInfoPreviewCard } from "./components";
 import { MediaInfoFormSections } from "./MediaInfoFormSections";
 import {
   applySelectedFileToMediaInfo,
+  type MediaInfoFieldErrors,
+  type MediaInfoFieldPath,
+  mediaInfoRequiredFields,
+  normalizeMediaInfo,
   readCreateResult,
   resolveMediaDisplayName,
   updateMediaInfoValue,
+  validateMediaInfo,
 } from "./mediaInfoPageHelpers";
+import { mediaInfoSectionLinks } from "./mediaInfoSections";
+
+const helpText =
+  "Если выбран новый файл, он хранится в памяти клиента до сохранения. Укажи целевой путь внутри Alerts/uploaded_mems/ перед нажатием Сохранить.";
+
+const showSuccessToast = (text: string) => {
+  void message.success(<span role="status">{text}</span>);
+};
+
+const showErrorToast = (text: string) => {
+  notification.error({
+    message: `Ошибка: ${text}`,
+    duration: 0,
+    closable: true,
+  });
+};
+
+const focusElementById = (id: string) => {
+  document.querySelector<HTMLElement>(`#${id}`)?.focus();
+};
+
+const focusFirstInvalidField = (errors: MediaInfoFieldErrors) => {
+  const first = mediaInfoRequiredFields.find(field => errors[field.path]);
+  if (first) {
+    focusElementById(first.testId);
+  }
+};
 
 export const MediaInfoEditPage: React.FC = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const [alert, setAlert] = useState<ApiMediaInfo | null>(null);
+  const [savedAlert, setSavedAlert] = useState<ApiMediaInfo | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [launchingAlert, setLaunchingAlert] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<MediaInfoFieldErrors>({});
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [launchOpen, setLaunchOpen] = useState(false);
 
   const mediaInfoApi = useMemo(() => new MediaInfoApi(), []);
   const mediaAlertsApi = useMemo(() => new MediaAlerts(), []);
@@ -54,19 +89,11 @@ export const MediaInfoEditPage: React.FC = () => {
       return;
     }
 
-    setAlert(
-      loadedAlert
-        ? {
-            ...loadedAlert,
-            metaInfo: {
-              ...loadedAlert.metaInfo,
-              isVoiceActivationEnabled:
-                loadedAlert.metaInfo.isVoiceActivationEnabled ?? true,
-            },
-          }
-        : null
-    );
+    const normalized = loadedAlert ? normalizeMediaInfo(loadedAlert) : null;
+    setAlert(normalized);
+    setSavedAlert(normalized);
     setSelectedFile(null);
+    setFieldErrors({});
     setPreviewUrl(previous => {
       if (previous) {
         URL.revokeObjectURL(previous);
@@ -87,47 +114,84 @@ export const MediaInfoEditPage: React.FC = () => {
     [previewUrl]
   );
 
-  const handleChange = useCallback((path: string, value: unknown) => {
-    setAlert(previous => {
-      if (!previous) {
+  const dirty = useMemo(() => {
+    if (!alert) {
+      return false;
+    }
+
+    if (selectedFile) {
+      return true;
+    }
+
+    return (
+      savedAlert === null ||
+      JSON.stringify(alert) !== JSON.stringify(savedAlert)
+    );
+  }, [alert, savedAlert, selectedFile]);
+
+  useEffect(() => {
+    if (!dirty) {
+      return;
+    }
+
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [dirty]);
+
+  const clearFieldErrors = useCallback((paths: MediaInfoFieldPath[]) => {
+    setFieldErrors(previous => {
+      if (paths.every(path => previous[path] === undefined)) {
         return previous;
       }
 
-      return updateMediaInfoValue(previous, path, value);
+      const next = { ...previous };
+      for (const path of paths) {
+        delete next[path];
+      }
+
+      return next;
     });
   }, []);
 
-  const handleFileSelected = useCallback((file: File | null) => {
-    setSelectedFile(file);
+  const handleChange = useCallback(
+    (path: string, value: unknown) => {
+      setAlert(previous => {
+        if (!previous) {
+          return previous;
+        }
 
-    setAlert(previous => {
-      if (!previous) {
-        return previous;
-      }
+        return updateMediaInfoValue(previous, path, value);
+      });
+      clearFieldErrors([path as MediaInfoFieldPath]);
+    },
+    [clearFieldErrors]
+  );
 
-      if (!file) {
-        setPreviewUrl(previousPreview => {
-          if (previousPreview) {
-            URL.revokeObjectURL(previousPreview);
-          }
-
-          return null;
-        });
-
-        return previous;
-      }
-
+  const handleFileSelected = useCallback(
+    (file: File | null) => {
+      setSelectedFile(file);
+      clearFieldErrors(["fileInfo.fileName", "fileInfo.extension"]);
       setPreviewUrl(previousPreview => {
         if (previousPreview) {
           URL.revokeObjectURL(previousPreview);
         }
 
-        return URL.createObjectURL(file);
+        return file ? URL.createObjectURL(file) : null;
       });
 
-      return applySelectedFileToMediaInfo(previous, file);
-    });
-  }, []);
+      if (file) {
+        setAlert(previous =>
+          previous ? applySelectedFileToMediaInfo(previous, file) : previous
+        );
+      }
+    },
+    [clearFieldErrors]
+  );
 
   const handleGenerateRewardId = useCallback(() => {
     handleChange("metaInfo.twitchGuid", crypto.randomUUID());
@@ -138,104 +202,135 @@ export const MediaInfoEditPage: React.FC = () => {
     handleChange("metaInfo.twitchPointsCost", 0);
   }, [handleChange]);
 
-  const handleSubmit = useCallback(
-    async (event: React.FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
+  const saveAlert = useCallback(async (): Promise<ApiMediaInfo | null> => {
+    if (!alert || !id) {
+      return null;
+    }
 
-      if (!alert || !id) {
-        return;
+    const errors = validateMediaInfo(alert);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      focusFirstInvalidField(errors);
+      return null;
+    }
+
+    setSaving(true);
+
+    try {
+      // Как и на странице создания — через сгенерированный клиент: прямой
+      // `fetch` мимоходил конверт `{ success, result, errorMessage }` и читал
+      // `result.data`, которого на проводе нет. Изменения сохранялись, а
+      // страница показывала «Не удалось сохранить изменения».
+      const response = await mediaInfoApi.mediaInfoApiUpdate(id, {
+        AlertJson: JSON.stringify(alert),
+        File: selectedFile as File,
+      });
+
+      const result = readCreateResult(response.data);
+
+      if (!result.ok) {
+        showErrorToast(result.message);
+        return null;
       }
 
-      if (selectedFile && !alert.fileInfo.filePath.trim()) {
-        setError("Укажи путь к файлу перед сохранением");
-        return;
-      }
+      const current = response.data as { result?: ApiMediaInfo };
+      const saved = normalizeMediaInfo(current.result ?? alert);
 
-      setSaving(true);
-
-      try {
-        // Как и на странице создания — через сгенерированный клиент: прямой
-        // `fetch` мимоходил конверт `{ success, result, errorMessage }` и читал
-        // `result.data`, которого на проводе нет. Изменения сохранялись, а
-        // страница показывала «Не удалось сохранить изменения».
-        const response = await mediaInfoApi.mediaInfoApiUpdate(id, {
-          AlertJson: JSON.stringify(alert),
-          File: selectedFile as File,
-        });
-
-        const result = readCreateResult(response.data);
-
-        if (result.ok) {
-          const saved = (response.data as { result?: ApiMediaInfo }).result;
-
-          if (saved !== undefined) {
-            setAlert(saved);
-          }
-
-          setSelectedFile(null);
-          setSuccess("Изменения сохранены");
-          setError(null);
-        } else {
-          setError(result.message);
+      setAlert(saved);
+      setSavedAlert(saved);
+      setFieldErrors({});
+      setSelectedFile(null);
+      setPreviewUrl(previous => {
+        if (previous) {
+          URL.revokeObjectURL(previous);
         }
-      } catch (saveError) {
-        setError(
-          saveError instanceof Error
-            ? saveError.message
-            : "Не удалось сохранить изменения"
-        );
-      } finally {
-        setSaving(false);
-      }
+
+        return null;
+      });
+      showSuccessToast("Изменения сохранены");
+      return saved;
+    } catch (saveError) {
+      showErrorToast(
+        saveError instanceof Error
+          ? saveError.message
+          : "Не удалось сохранить изменения"
+      );
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  }, [alert, id, mediaInfoApi, selectedFile]);
+
+  const handleSubmit = useCallback(
+    (event: React.FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      void saveAlert();
     },
-    [alert, id, mediaInfoApi, selectedFile]
+    [saveAlert]
   );
 
-  const handleLaunchAlert = useCallback(async () => {
+  const launchAlert = useCallback(
+    async (item: ApiMediaInfo) => {
+      if (!item.fileInfo.filePath?.trim()) {
+        setFieldErrors(previous => ({
+          ...previous,
+          "fileInfo.filePath": "Укажи путь к файлу, чтобы запустить алерт",
+        }));
+        focusElementById("input-file-path");
+        return;
+      }
+
+      setLaunchingAlert(true);
+      try {
+        await mediaAlertsApi.alertsMediaAlertsCreate(item);
+        showSuccessToast("Алерт отправлен в /pyroalerts");
+      } catch (sendError) {
+        showErrorToast(messageOf(sendError, "Не удалось отправить алерт"));
+      } finally {
+        setLaunchingAlert(false);
+      }
+    },
+    [mediaAlertsApi]
+  );
+
+  const handleLaunchClick = useCallback(() => {
     if (!alert || launchingAlert) {
       return;
     }
 
-    if (selectedFile) {
-      setSuccess(null);
-      setError(
-        "Сначала сохраните изменения: новый файл ещё не загружен на сервер"
-      );
+    if (dirty) {
+      setLaunchOpen(true);
       return;
     }
 
-    if (!(alert.fileInfo.filePath?.trim() ?? "")) {
-      setSuccess(null);
-      setError("У медиа не указан путь к файлу");
+    void launchAlert(alert);
+  }, [alert, dirty, launchAlert, launchingAlert]);
+
+  const handleSaveAndLaunch = useCallback(async () => {
+    setLaunchOpen(false);
+    const saved = await saveAlert();
+
+    if (saved) {
+      await launchAlert(saved);
+    }
+  }, [launchAlert, saveAlert]);
+
+  const handleBack = useCallback(() => {
+    if (dirty) {
+      setLeaveOpen(true);
       return;
     }
 
-    setLaunchingAlert(true);
-    try {
-      await mediaAlertsApi.alertsMediaAlertsCreate(alert);
-      setError(null);
-      setSuccess("Алерт отправлен в /pyroalerts");
-    } catch (sendError) {
-      setSuccess(null);
-      setError(messageOf(sendError, "Не удалось отправить алерт"));
-    } finally {
-      setLaunchingAlert(false);
-    }
-  }, [alert, launchingAlert, mediaAlertsApi, selectedFile]);
+    navigate("/media-info");
+  }, [dirty, navigate]);
 
-  const helpText =
-    "Если выбран новый файл, он хранится в памяти клиента до сохранения. Укажи целевой путь внутри Alerts/uploaded_mems/ перед нажатием Сохранить.";
+  const handleLeaveConfirm = useCallback(() => {
+    setLeaveOpen(false);
+    navigate("/media-info");
+  }, [navigate]);
 
-  const handleDelete = useCallback(async () => {
-    if (!alert || !id) {
-      return;
-    }
-
-    const confirmDelete = globalThis.confirm(
-      `Удалить медиа «${resolveMediaDisplayName(alert)}»?`
-    );
-
-    if (!confirmDelete) {
+  const handleDeleteConfirm = useCallback(async () => {
+    if (!alert || !id || saving) {
       return;
     }
 
@@ -244,12 +339,16 @@ export const MediaInfoEditPage: React.FC = () => {
     try {
       const response = await mediaInfoApi.mediaInfoApiDelete(id);
       if (response.data.success) {
+        setDeleteOpen(false);
         navigate("/media-info");
-      } else {
-        setError(response.data.message ?? "Не удалось удалить медиа");
+        return;
       }
+
+      setDeleteOpen(false);
+      showErrorToast(response.data.message ?? "Не удалось удалить медиа");
     } catch (deleteError) {
-      setError(
+      setDeleteOpen(false);
+      showErrorToast(
         deleteError instanceof Error
           ? deleteError.message
           : "Не удалось удалить медиа"
@@ -257,11 +356,7 @@ export const MediaInfoEditPage: React.FC = () => {
     } finally {
       setSaving(false);
     }
-  }, [alert, id, mediaInfoApi, navigate]);
-
-  const handleCancel = useCallback(() => {
-    navigate("/media-info");
-  }, [navigate]);
+  }, [alert, id, mediaInfoApi, navigate, saving]);
 
   if (loading) {
     return (
@@ -286,7 +381,10 @@ export const MediaInfoEditPage: React.FC = () => {
       >
         <StateBlock.Empty description="Алерт не найден">
           <h2>Алерт не найден</h2>
-          <p>Запрашиваемая запись отсутствует или была удалена.</p>
+          <p>
+            {loadErrorText ??
+              "Запрашиваемая запись отсутствует или была удалена."}
+          </p>
           <Link to="/media-info">
             <Button type="primary" data-testid="button-back-to-list-not-found">
               Вернуться к списку
@@ -302,6 +400,10 @@ export const MediaInfoEditPage: React.FC = () => {
       className="media-info-page media-info-edit-page"
       data-testid="media-info-edit-page"
     >
+      <a className="skip-link" href="#media-info-form">
+        Перейти к форме
+      </a>
+
       <header className="media-info-header">
         <div className="header-copy">
           <h1>Карточка медиа-алерта</h1>
@@ -310,56 +412,39 @@ export const MediaInfoEditPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="header-actions">
-          <Button onClick={handleCancel} data-testid="button-back">
-            Назад
-          </Button>
-          <Button
-            onClick={() => void handleLaunchAlert()}
-            loading={launchingAlert}
-            disabled={launchingAlert}
-            data-testid="button-launch-alert"
+        {dirty && (
+          <span
+            className="dirty-indicator"
+            role="status"
+            data-testid="dirty-indicator"
           >
-            Запустить алерт
-          </Button>
-          <Button
-            danger
-            onClick={handleDelete}
-            loading={saving}
-            data-testid="button-delete"
-          >
-            Удалить
-          </Button>
-        </div>
+            Есть несохранённые изменения
+          </span>
+        )}
       </header>
 
-      {(error || loadErrorText) && (
-        <Alert
-          type="error"
-          message={`Ошибка: ${error || loadErrorText}`}
-          closable
-          onClose={() => setError(null)}
-          style={{ marginBottom: 16 }}
-          data-testid="error-alert"
-        />
-      )}
+      <form
+        id="media-info-form"
+        className="editor-form"
+        onSubmit={handleSubmit}
+        noValidate
+      >
+        <div className="editor-layout editor-layout-edit">
+          <aside className="editor-sidebar">
+            <MediaInfoPreviewCard item={alert} previewUrl={previewUrl} />
 
-      {success && (
-        <Alert
-          type="success"
-          message={success}
-          closable
-          onClose={() => setSuccess(null)}
-          style={{ marginBottom: 16 }}
-          data-testid="success-alert"
-        />
-      )}
+            <nav className="section-nav" aria-label="Разделы формы">
+              <ol className="section-nav-list">
+                {mediaInfoSectionLinks.map(link => (
+                  <li key={link.id}>
+                    <a href={`#${link.id}`}>{link.label}</a>
+                  </li>
+                ))}
+              </ol>
+            </nav>
+          </aside>
 
-      <div className="editor-layout">
-        <MediaInfoPreviewCard item={alert} previewUrl={previewUrl} />
-
-        <section className="card-shell editor-shell">
-          <form className="editor-form" onSubmit={handleSubmit}>
+          <section className="card-shell editor-shell">
             <div className="editor-form-header">
               <div>
                 <h2>Редактирование полей</h2>
@@ -368,23 +453,6 @@ export const MediaInfoEditPage: React.FC = () => {
                   карточке.
                 </p>
               </div>
-
-              <Flex gap={12} wrap="wrap" className="editor-form-actions">
-                <Button
-                  onClick={handleGenerateRewardId}
-                  data-testid="button-new-reward"
-                >
-                  Новый reward id
-                </Button>
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  loading={saving}
-                  data-testid="button-save"
-                >
-                  {saving ? "Сохраняем..." : "Сохранить"}
-                </Button>
-              </Flex>
             </div>
 
             <MediaInfoFormSections
@@ -394,30 +462,121 @@ export const MediaInfoEditPage: React.FC = () => {
               onClearRewardId={handleClearRewardId}
               onFileSelected={handleFileSelected}
               helpText={helpText}
-              previewUrl={previewUrl}
+              fieldErrors={fieldErrors}
             />
+          </section>
+        </div>
 
-            <Flex
-              gap={12}
-              wrap="wrap"
-              justify="flex-end"
-              className="editor-footer-actions"
+        <div
+          className="edit-action-bar"
+          role="region"
+          aria-label="Действия с медиа"
+        >
+          <div className="edit-action-bar-group">
+            <Button onClick={handleBack} data-testid="button-back">
+              К списку
+            </Button>
+            <Button
+              danger
+              onClick={() => setDeleteOpen(true)}
+              disabled={saving}
+              data-testid="button-delete"
             >
-              <Button
-                type="primary"
-                htmlType="submit"
-                loading={saving}
-                data-testid="button-save-footer"
-              >
-                {saving ? "Сохраняем..." : "Сохранить изменения"}
-              </Button>
-              <Button onClick={handleCancel} data-testid="button-cancel-edit">
-                К списку
-              </Button>
-            </Flex>
-          </form>
-        </section>
-      </div>
+              Удалить
+            </Button>
+          </div>
+
+          <div className="edit-action-bar-group">
+            <Button
+              onClick={handleLaunchClick}
+              loading={launchingAlert}
+              disabled={launchingAlert || saving}
+              data-testid="button-launch-alert"
+            >
+              Запустить алерт
+            </Button>
+            <Button
+              type="primary"
+              htmlType="submit"
+              loading={saving}
+              data-testid="button-save"
+            >
+              {saving ? "Сохраняем..." : "Сохранить"}
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <Modal
+        className="media-info-dialog"
+        open={deleteOpen}
+        title="Удалить медиа?"
+        onCancel={() => {
+          if (!saving) {
+            setDeleteOpen(false);
+          }
+        }}
+        footer={
+          <>
+            <Button onClick={() => setDeleteOpen(false)} disabled={saving}>
+              Отмена
+            </Button>
+            <Button
+              danger
+              loading={saving}
+              onClick={() => void handleDeleteConfirm()}
+            >
+              Удалить
+            </Button>
+          </>
+        }
+      >
+        <p>
+          Медиа «{resolveMediaDisplayName(alert)}» будет удалено без возможности
+          восстановления.
+        </p>
+      </Modal>
+
+      <Modal
+        className="media-info-dialog"
+        open={leaveOpen}
+        title="Есть несохранённые изменения"
+        onCancel={() => setLeaveOpen(false)}
+        footer={
+          <>
+            <Button onClick={() => setLeaveOpen(false)}>Остаться</Button>
+            <Button danger onClick={handleLeaveConfirm}>
+              Выйти без сохранения
+            </Button>
+          </>
+        }
+      >
+        <p>Изменения не сохранены. Если выйти со страницы, они пропадут.</p>
+      </Modal>
+
+      <Modal
+        className="media-info-dialog"
+        open={launchOpen}
+        title="Есть несохранённые изменения"
+        onCancel={() => setLaunchOpen(false)}
+        footer={
+          <>
+            <Button onClick={() => setLaunchOpen(false)}>Отмена</Button>
+            <Button
+              type="primary"
+              loading={saving}
+              onClick={() => void handleSaveAndLaunch()}
+            >
+              Сохранить и запустить
+            </Button>
+          </>
+        }
+      >
+        <p>
+          Чтобы запустить алерт с актуальными данными, сначала сохраните
+          изменения. После сохранения алерт отправится автоматически.
+        </p>
+      </Modal>
     </div>
   );
 };

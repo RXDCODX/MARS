@@ -1,12 +1,20 @@
 /* eslint-disable unicorn/no-null -- data из API приходит как null */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { message, notification } from "antd";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Providers } from "@/tests/renderWithProviders";
 
 import { createDefaultMediaInfo } from "./mediaInfoPageHelpers";
+import { mediaInfoSectionLinks } from "./mediaInfoSections";
 
 const api = vi.hoisted(() => ({
   detail: vi.fn(),
@@ -40,6 +48,12 @@ const stored = createDefaultMediaInfo({
     ...createDefaultMediaInfo().metaInfo,
     displayName: "Сохранённый алерт",
   },
+  fileInfo: {
+    ...createDefaultMediaInfo().fileInfo,
+    fileName: "alert.png",
+    extension: ".png",
+    filePath: "/Alerts/uploaded_mems/alert.png",
+  },
 });
 
 const renderPage = () =>
@@ -53,9 +67,29 @@ const renderPage = () =>
     </Providers>
   );
 
+const renderWithListRoute = () =>
+  render(
+    <Providers>
+      <MemoryRouter initialEntries={["/media-info/edit/media-1"]}>
+        <Routes>
+          <Route path="/media-info/edit/:id" element={<MediaInfoEditPage />} />
+          <Route path="/media-info" element={<div>Список медиа</div>} />
+        </Routes>
+      </MemoryRouter>
+    </Providers>
+  );
+
+const dialogWithTitle = async (title: string) =>
+  await screen.findByRole("dialog", { name: title });
+
 beforeEach(() => {
   mediaAlertsApi.alertsMediaAlertsCreate.mockReset();
   mediaAlertsApi.alertsMediaAlertsCreate.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  message.destroy();
+  notification.destroy();
 });
 
 describe("MediaInfoEditPage", () => {
@@ -66,7 +100,7 @@ describe("MediaInfoEditPage", () => {
     });
     api.update.mockReset();
     api.update.mockResolvedValue({
-      data: { success: true, result: { ...stored, metaInfo: stored.metaInfo } },
+      data: { success: true, result: stored },
     });
     api.remove.mockReset();
     api.remove.mockResolvedValue({ data: { success: true } });
@@ -139,10 +173,11 @@ describe("MediaInfoEditPage", () => {
     expect(JSON.parse(payload.AlertJson).metaInfo.displayName).toBe(
       "Новое имя"
     );
-    expect(await screen.findByText("Изменения сохранены")).toBeTruthy();
+    const success = await screen.findByText("Изменения сохранены");
+    expect(success).toHaveAttribute("role", "status");
   });
 
-  it("показывает ошибку сохранения", async () => {
+  it("показывает ошибку сохранения уведомлением", async () => {
     api.update.mockResolvedValue({
       data: { success: false, errorMessage: "Запись заблокирована" },
     });
@@ -157,22 +192,15 @@ describe("MediaInfoEditPage", () => {
     ).toBeTruthy();
   });
 
-  it("удаляет запись только после подтверждения", async () => {
-    const confirmMock = vi.spyOn(globalThis, "confirm");
+  it("показывает уведомление, если запрос сохранения упал", async () => {
+    api.update.mockRejectedValue(new Error("Сервис лежит"));
     const user = userEvent.setup();
     renderPage();
     await screen.findByTestId("input-display-name");
 
-    confirmMock.mockReturnValueOnce(false);
-    await user.click(screen.getByRole("button", { name: "Удалить" }));
-    expect(api.remove).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Сохранить" }));
 
-    confirmMock.mockReturnValueOnce(true);
-    await user.click(screen.getByRole("button", { name: "Удалить" }));
-
-    await waitFor(() => {
-      expect(api.remove).toHaveBeenCalledWith("media-1");
-    });
+    expect(await screen.findByText("Ошибка: Сервис лежит")).toBeTruthy();
   });
 
   it("показывает «не найдено», если сервис вернул пустую запись", async () => {
@@ -200,22 +228,7 @@ describe("MediaInfoEditPage", () => {
   });
 });
 
-describe("MediaInfoEditPage (навигация, файл, reward, ошибки)", () => {
-  const renderWithListRoute = () =>
-    render(
-      <Providers>
-        <MemoryRouter initialEntries={["/media-info/edit/media-1"]}>
-          <Routes>
-            <Route
-              path="/media-info/edit/:id"
-              element={<MediaInfoEditPage />}
-            />
-            <Route path="/media-info" element={<div>Список медиа</div>} />
-          </Routes>
-        </MemoryRouter>
-      </Providers>
-    );
-
+describe("MediaInfoEditPage (макет, навигация, дубли)", () => {
   beforeEach(() => {
     api.detail.mockReset();
     api.detail.mockResolvedValue({
@@ -223,7 +236,7 @@ describe("MediaInfoEditPage (навигация, файл, reward, ошибки)
     });
     api.update.mockReset();
     api.update.mockResolvedValue({
-      data: { success: true, result: { ...stored, metaInfo: stored.metaInfo } },
+      data: { success: true, result: stored },
     });
     api.remove.mockReset();
     api.remove.mockResolvedValue({ data: { success: true } });
@@ -234,19 +247,65 @@ describe("MediaInfoEditPage (навигация, файл, reward, ошибки)
     vi.unstubAllGlobals();
   });
 
-  it("кнопки «Назад» и «К списку» ведут на страницу списка", async () => {
+  it("«К списку» ведёт на страницу списка, если правок нет", async () => {
     const user = userEvent.setup();
-    const first = renderWithListRoute();
+    renderWithListRoute();
     await screen.findByTestId("input-display-name");
 
     await user.click(screen.getByTestId("button-back"));
     expect(await screen.findByText("Список медиа")).toBeTruthy();
-    first.unmount();
+  });
 
-    renderWithListRoute();
+  it("оставляет по одному источнику каждого действия и предпросмотра", async () => {
+    renderPage();
     await screen.findByTestId("input-display-name");
-    await user.click(screen.getByTestId("button-cancel-edit"));
-    expect(await screen.findByText("Список медиа")).toBeTruthy();
+
+    expect(screen.queryByTestId("button-save-footer")).toBeNull();
+    expect(screen.queryByTestId("button-cancel-edit")).toBeNull();
+    expect(screen.queryByTestId("input-preview-format")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Сохранить" })).toHaveLength(
+      1
+    );
+    expect(
+      screen.getByRole("button", { name: "Сгенерировать новый reward id" })
+    ).toBeTruthy();
+    expect(document.querySelectorAll(".preview-card")).toHaveLength(1);
+    expect(document.querySelector(".meta-chip")).toBeNull();
+    expect(screen.queryByText("Формат preview")).toBeNull();
+  });
+
+  it("кнопки действий собраны в липкой панели", async () => {
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    const bar = screen.getByRole("region", { name: "Действия с медиа" });
+    expect(within(bar).getByTestId("button-back")).toBeTruthy();
+    expect(within(bar).getByTestId("button-delete")).toBeTruthy();
+    expect(within(bar).getByTestId("button-launch-alert")).toBeTruthy();
+    expect(within(bar).getByTestId("button-save")).toBeTruthy();
+    expect(within(bar).queryByText("Назад")).toBeNull();
+  });
+
+  it("оглавление ссылается на все секции формы", async () => {
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    const nav = screen.getByRole("navigation", { name: "Разделы формы" });
+    for (const link of mediaInfoSectionLinks) {
+      expect(
+        within(nav).getByRole("link", { name: link.label })
+      ).toHaveAttribute("href", `#${link.id}`);
+      expect(document.querySelector(`#${link.id}`)).toBeTruthy();
+    }
+  });
+
+  it("skip-link ведёт к форме", async () => {
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    const skip = screen.getByRole("link", { name: "Перейти к форме" });
+    expect(skip).toHaveAttribute("href", "#media-info-form");
+    expect(document.querySelector("#media-info-form")).toBeTruthy();
   });
 
   it("генерация reward id заполняет поле UUID-ом, очистка сбрасывает стоимость", async () => {
@@ -274,7 +333,7 @@ describe("MediaInfoEditPage (навигация, файл, reward, ошибки)
     expect(screen.getByText("Награда не привязана")).toBeTruthy();
   });
 
-  it("выбранный файл без пути блокирует сохранение, с путём — уходит в update", async () => {
+  it("выбранный файл без пути блокирует сохранение inline-ошибкой", async () => {
     const user = userEvent.setup();
     vi.stubGlobal("URL", {
       ...URL,
@@ -289,19 +348,28 @@ describe("MediaInfoEditPage (навигация, файл, reward, ошибки)
       target: { files: [file] },
     });
 
-    await user.clear(screen.getByTestId("input-file-path"));
+    const pathInput = screen.getByTestId("input-file-path");
+    await user.clear(pathInput);
     await user.click(screen.getByTestId("button-save"));
 
-    expect(
-      await screen.findByText("Ошибка: Укажи путь к файлу перед сохранением")
-    ).toBeTruthy();
+    const error = await screen.findByText("Укажи путь к файлу");
+    expect(error).toHaveAttribute("id", "input-file-path-error");
+    expect(pathInput).toHaveAttribute("aria-invalid", "true");
+    expect(pathInput).toHaveAttribute(
+      "aria-describedby",
+      "input-file-path-error"
+    );
+    expect(document.activeElement).toBe(pathInput);
     expect(api.update).not.toHaveBeenCalled();
 
     await user.type(
       screen.getByTestId("input-file-path"),
       "/Alerts/uploaded_mems/sound.mp3"
     );
-    await user.click(screen.getByTestId("button-save-footer"));
+    await waitFor(() => {
+      expect(screen.queryByText("Укажи путь к файлу")).toBeNull();
+    });
+    await user.click(screen.getByTestId("button-save"));
 
     await waitFor(() => {
       expect(api.update).toHaveBeenCalledTimes(1);
@@ -310,65 +378,24 @@ describe("MediaInfoEditPage (навигация, файл, reward, ошибки)
     expect(payload.File).toBe(file);
   });
 
-  it("падение update показывает текст ошибки, закрытие alert её убирает", async () => {
-    api.update.mockRejectedValue(new Error("Сервис лежит"));
+  it("пустое отображаемое имя не проходит сохранение и фокусирует поле", async () => {
     const user = userEvent.setup();
-    renderWithListRoute();
+    renderPage();
     await screen.findByTestId("input-display-name");
 
+    const displayName = screen.getByTestId("input-display-name");
+    await user.clear(displayName);
     await user.click(screen.getByTestId("button-save"));
-    const alert = await screen.findByTestId("error-alert");
-    expect(alert).toHaveTextContent("Ошибка: Сервис лежит");
 
-    await user.click(alert.querySelector("button") as HTMLElement);
+    expect(await screen.findByText("Укажи отображаемое имя")).toBeTruthy();
+    expect(displayName).toHaveAttribute("aria-invalid", "true");
+    expect(document.activeElement).toBe(displayName);
+    expect(api.update).not.toHaveBeenCalled();
+
+    await user.type(displayName, "Имя");
     await waitFor(() => {
-      expect(screen.queryByTestId("error-alert")).toBeNull();
+      expect(screen.queryByText("Укажи отображаемое имя")).toBeNull();
     });
-  });
-
-  it("success-alert можно закрыть", async () => {
-    const user = userEvent.setup();
-    renderWithListRoute();
-    await screen.findByTestId("input-display-name");
-
-    await user.click(screen.getByTestId("button-save"));
-    const alert = await screen.findByTestId("success-alert");
-    expect(alert).toHaveTextContent("Изменения сохранены");
-
-    await user.click(alert.querySelector("button") as HTMLElement);
-    await waitFor(() => {
-      expect(screen.queryByTestId("success-alert")).toBeNull();
-    });
-  });
-
-  it("отказ удаления и падение удаления показывают ошибку", async () => {
-    const user = userEvent.setup();
-    const confirmMock = vi.spyOn(globalThis, "confirm").mockReturnValue(true);
-    renderWithListRoute();
-    await screen.findByTestId("input-display-name");
-
-    api.remove.mockResolvedValueOnce({
-      data: { success: false, message: "Нельзя удалить" },
-    });
-    await user.click(screen.getByTestId("button-delete"));
-    expect(await screen.findByText("Ошибка: Нельзя удалить")).toBeTruthy();
-
-    api.remove.mockRejectedValueOnce(new Error("Удаление упало"));
-    await user.click(screen.getByTestId("button-delete"));
-    expect(await screen.findByText("Ошибка: Удаление упало")).toBeTruthy();
-    confirmMock.mockRestore();
-  });
-
-  it("detail с success=false показывает «не найдено»", async () => {
-    api.detail.mockResolvedValue({
-      data: { success: false, message: "Нет такой записи" },
-    });
-
-    renderWithListRoute();
-
-    expect(
-      await screen.findByRole("heading", { name: "Алерт не найден", level: 2 })
-    ).toBeTruthy();
   });
 
   it("правки триггера и текста уходят в payload сохранения", async () => {
@@ -390,21 +417,147 @@ describe("MediaInfoEditPage (навигация, файл, reward, ошибки)
     expect(parsed.textInfo.triggerWord).toContain("!");
     expect(parsed.textInfo.text).toContain("Привет");
   });
+
+  it("detail с success=false показывает «не найдено»", async () => {
+    api.detail.mockResolvedValue({
+      data: { success: false, message: "Нет такой записи" },
+    });
+
+    renderWithListRoute();
+
+    expect(
+      await screen.findByRole("heading", { name: "Алерт не найден", level: 2 })
+    ).toBeTruthy();
+  });
+});
+
+describe("MediaInfoEditPage (несохранённые правки и удаление)", () => {
+  beforeEach(() => {
+    api.detail.mockReset();
+    api.detail.mockResolvedValue({
+      data: { success: true, data: stored },
+    });
+    api.update.mockReset();
+    api.update.mockResolvedValue({
+      data: { success: true, result: stored },
+    });
+    api.remove.mockReset();
+    api.remove.mockResolvedValue({ data: { success: true } });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("показывает индикатор несохранённых изменений и снимает его после сохранения", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    expect(screen.queryByTestId("dirty-indicator")).toBeNull();
+
+    await user.type(screen.getByTestId("input-display-name"), "!");
+    expect(screen.getByTestId("dirty-indicator")).toHaveTextContent(
+      "Есть несохранённые изменения"
+    );
+
+    await user.click(screen.getByTestId("button-save"));
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId("dirty-indicator")).toBeNull();
+    });
+  });
+
+  it("при несохранённых правках предупреждает о закрытии вкладки", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    const cleanEvent = new Event("beforeunload", { cancelable: true });
+    dispatchEvent(cleanEvent);
+    expect(cleanEvent.defaultPrevented).toBe(false);
+
+    await user.type(screen.getByTestId("input-display-name"), "!");
+    const dirtyEvent = new Event("beforeunload", { cancelable: true });
+    dispatchEvent(dirtyEvent);
+    expect(dirtyEvent.defaultPrevented).toBe(true);
+  });
+
+  it("уход с несохранёнными правками требует подтверждения", async () => {
+    const user = userEvent.setup();
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    await user.type(screen.getByTestId("input-display-name"), "!");
+    await user.click(screen.getByTestId("button-back"));
+
+    const dialog = await dialogWithTitle("Есть несохранённые изменения");
+    expect(screen.queryByText("Список медиа")).toBeNull();
+
+    await user.click(within(dialog).getByRole("button", { name: "Остаться" }));
+    expect(screen.queryByText("Список медиа")).toBeNull();
+
+    await user.click(screen.getByTestId("button-back"));
+    const secondDialog = await dialogWithTitle("Есть несохранённые изменения");
+    await user.click(
+      within(secondDialog).getByRole("button", {
+        name: "Выйти без сохранения",
+      })
+    );
+    expect(await screen.findByText("Список медиа")).toBeTruthy();
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it("удаляет запись только после подтверждения в модалке", async () => {
+    const user = userEvent.setup();
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-delete"));
+    const dialog = await dialogWithTitle("Удалить медиа?");
+    expect(api.remove).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Отмена" }));
+    expect(api.remove).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId("button-delete"));
+    const secondDialog = await dialogWithTitle("Удалить медиа?");
+    await user.click(
+      within(secondDialog).getByRole("button", { name: "Удалить" })
+    );
+
+    await waitFor(() => {
+      expect(api.remove).toHaveBeenCalledWith("media-1");
+    });
+    expect(await screen.findByText("Список медиа")).toBeTruthy();
+  });
+
+  it("отказ удаления и падение удаления показывают ошибку", async () => {
+    const user = userEvent.setup();
+    renderWithListRoute();
+    await screen.findByTestId("input-display-name");
+
+    api.remove.mockResolvedValueOnce({
+      data: { success: false, message: "Нельзя удалить" },
+    });
+    await user.click(screen.getByTestId("button-delete"));
+    let dialog = await dialogWithTitle("Удалить медиа?");
+    await user.click(within(dialog).getByRole("button", { name: "Удалить" }));
+    expect(await screen.findByText("Ошибка: Нельзя удалить")).toBeTruthy();
+
+    api.remove.mockRejectedValueOnce(new Error("Удаление упало"));
+    await user.click(screen.getByTestId("button-delete"));
+    dialog = await dialogWithTitle("Удалить медиа?");
+    await user.click(within(dialog).getByRole("button", { name: "Удалить" }));
+    expect(await screen.findByText("Ошибка: Удаление упало")).toBeTruthy();
+  });
 });
 
 describe("MediaInfoEditPage (запуск алерта)", () => {
-  const mediaWithPath = createDefaultMediaInfo({
-    id: "media-1",
-    metaInfo: {
-      ...createDefaultMediaInfo().metaInfo,
-      displayName: "Сохранённый алерт",
-    },
-    fileInfo: {
-      ...createDefaultMediaInfo().fileInfo,
-      fileName: "alert.png",
-      filePath: "/Alerts/uploaded_mems/alert.png",
-    },
-  });
+  const mediaWithPath = stored;
 
   beforeEach(() => {
     api.detail.mockReset();
@@ -424,8 +577,35 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("отправляет текущее состояние формы с несохранёнными правками и не меняет форму", async () => {
+  it("без правок запускает сохранённое состояние сразу", async () => {
     const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    await user.click(screen.getByTestId("button-launch-alert"));
+
+    await waitFor(() => {
+      expect(mediaAlertsApi.alertsMediaAlertsCreate).toHaveBeenCalledTimes(1);
+    });
+    expect(mediaAlertsApi.alertsMediaAlertsCreate.mock.calls[0]![0]).toEqual(
+      mediaWithPath
+    );
+    expect(
+      await screen.findByText("Алерт отправлен в /pyroalerts")
+    ).toBeTruthy();
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it("с несохранёнными правками предлагает сохранить и запустить", async () => {
+    const user = userEvent.setup();
+    const savedWithEdits = {
+      ...stored,
+      metaInfo: { ...stored.metaInfo, displayName: "Новое имя" },
+      textInfo: { ...stored.textInfo, text: "Привет" },
+    };
+    api.update.mockResolvedValue({
+      data: { success: true, result: savedWithEdits },
+    });
     renderPage();
     await screen.findByTestId("input-display-name");
 
@@ -434,6 +614,23 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     await user.type(screen.getByTestId("input-alert-text"), "Привет");
     await user.click(screen.getByTestId("button-launch-alert"));
 
+    const dialog = await dialogWithTitle("Есть несохранённые изменения");
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Отмена" }));
+    expect(api.update).not.toHaveBeenCalled();
+
+    await user.click(screen.getByTestId("button-launch-alert"));
+    const secondDialog = await dialogWithTitle("Есть несохранённые изменения");
+    await user.click(
+      within(secondDialog).getByRole("button", {
+        name: "Сохранить и запустить",
+      })
+    );
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(1);
+    });
     await waitFor(() => {
       expect(mediaAlertsApi.alertsMediaAlertsCreate).toHaveBeenCalledTimes(1);
     });
@@ -444,15 +641,34 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     };
     expect(payload.metaInfo.displayName).toBe("Новое имя");
     expect(payload.textInfo.text).toBe("Привет");
-    expect(
-      await screen.findByText("Алерт отправлен в /pyroalerts")
-    ).toBeTruthy();
     expect(screen.getByTestId("input-display-name")).toHaveValue("Новое имя");
-    expect(screen.getByTestId("input-alert-text")).toHaveValue("Привет");
-    expect(api.update).not.toHaveBeenCalled();
+    await waitFor(() => {
+      expect(screen.queryByTestId("dirty-indicator")).toBeNull();
+    });
   });
 
-  it("блокирует запуск, пока выбран новый несохранённый файл", async () => {
+  it("не запускает алерт, если сохранение перед запуском не удалось", async () => {
+    api.update.mockResolvedValue({
+      data: { success: false, errorMessage: "Запись заблокирована" },
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByTestId("input-display-name");
+
+    await user.type(screen.getByTestId("input-display-name"), "!");
+    await user.click(screen.getByTestId("button-launch-alert"));
+    const dialog = await dialogWithTitle("Есть несохранённые изменения");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Сохранить и запустить" })
+    );
+
+    expect(
+      await screen.findByText("Ошибка: Запись заблокирована")
+    ).toBeTruthy();
+    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
+  });
+
+  it("новый файл сохраняется перед запуском через ту же модалку", async () => {
     const user = userEvent.setup();
     vi.stubGlobal("URL", {
       ...URL,
@@ -468,15 +684,22 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     });
     await user.click(screen.getByTestId("button-launch-alert"));
 
-    expect(
-      await screen.findByText(
-        "Ошибка: Сначала сохраните изменения: новый файл ещё не загружен на сервер"
-      )
-    ).toBeTruthy();
-    expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
+    const dialog = await dialogWithTitle("Есть несохранённые изменения");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Сохранить и запустить" })
+    );
+
+    await waitFor(() => {
+      expect(api.update).toHaveBeenCalledTimes(1);
+    });
+    const payload = api.update.mock.calls[0]![1] as { File: File };
+    expect(payload.File).toBe(file);
+    await waitFor(() => {
+      expect(mediaAlertsApi.alertsMediaAlertsCreate).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it("блокирует запуск без пути к файлу", async () => {
+  it("запуск без пути к файлу показывает inline-ошибку и фокус", async () => {
     api.detail.mockResolvedValue({
       data: {
         success: true,
@@ -501,12 +724,15 @@ describe("MediaInfoEditPage (запуск алерта)", () => {
     await user.click(screen.getByTestId("button-launch-alert"));
 
     expect(
-      await screen.findByText("Ошибка: У медиа не указан путь к файлу")
+      await screen.findByText("Укажи путь к файлу, чтобы запустить алерт")
     ).toBeTruthy();
+    const pathInput = screen.getByTestId("input-file-path");
+    expect(pathInput).toHaveAttribute("aria-invalid", "true");
+    expect(document.activeElement).toBe(pathInput);
     expect(mediaAlertsApi.alertsMediaAlertsCreate).not.toHaveBeenCalled();
   });
 
-  it("ошибка отправки показывается в inline alert", async () => {
+  it("ошибка отправки показывается уведомлением", async () => {
     mediaAlertsApi.alertsMediaAlertsCreate.mockRejectedValueOnce(
       new Error("Сервис недоступен")
     );
