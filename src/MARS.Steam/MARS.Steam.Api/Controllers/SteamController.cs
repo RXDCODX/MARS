@@ -239,7 +239,17 @@ public class SteamController(
         CancellationToken cancellationToken = default
     )
     {
-        var result = await settings.UpdateSettingsAsync(request, cancellationToken);
+        if (request?.ForwardLobbyInvites is not bool forwardLobbyInvites)
+        {
+            return Ok(
+                OperationResult<SteamSettingsDto>.Fail("Не указано поле forwardLobbyInvites.")
+            );
+        }
+
+        var result = await settings.UpdateSettingsAsync(
+            new SteamSettingsRequest(forwardLobbyInvites),
+            cancellationToken
+        );
 
         return Ok(OperationResult<SteamSettingsDto>.Ok(result));
     }

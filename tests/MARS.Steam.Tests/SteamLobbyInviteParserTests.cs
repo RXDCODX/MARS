@@ -76,6 +76,34 @@ public sealed class SteamLobbyInviteParserTests
     }
 
     [Fact]
+    public void InviteGameIgnoresOwnerFromMismatchedJoinLobbyLink()
+    {
+        var wrongLobby = SteamLobbyInviteParser.TryParseInviteGame(
+            "[lobbyinvite appid=\"730\" lobbyid=\"55\"]"
+                + "steam://joinlobby/730/56/76561197960287930[/lobbyinvite]",
+            out var appId,
+            out var lobbyId,
+            out var owner
+        );
+
+        Assert.True(wrongLobby);
+        Assert.Equal(730, appId);
+        Assert.Equal("55", lobbyId);
+        Assert.Null(owner);
+
+        var wrongApp = SteamLobbyInviteParser.TryParseInviteGame(
+            "[lobbyinvite appid=\"730\" lobbyid=\"55\"]"
+                + "steam://joinlobby/731/55/76561197960287930[/lobbyinvite]",
+            out _,
+            out _,
+            out owner
+        );
+
+        Assert.True(wrongApp);
+        Assert.Null(owner);
+    }
+
+    [Fact]
     public void ChatMessageAcceptsJoinLobbyLinkWithoutOwner()
     {
         var parsed = SteamLobbyInviteParser.TryParseChatMessage(
@@ -113,7 +141,15 @@ public sealed class SteamLobbyInviteParserTests
     [InlineData("просто сообщение")]
     [InlineData("[lobbyinvite appid=\"730\"][/lobbyinvite]")]
     [InlineData("[lobbyinvite lobbyid=\"55\"][/lobbyinvite]")]
+    [InlineData("[lobbyinvite appid=\"0\" lobbyid=\"55\"][/lobbyinvite]")]
+    [InlineData("[lobbyinvite appid=\"730\" lobbyid=\"0\"][/lobbyinvite]")]
+    [InlineData("[lobbyinvite appid=\"730\" lobbyid=\"000\"][/lobbyinvite]")]
+    [InlineData("[lobbyinvite appid=\"12345678901\" lobbyid=\"55\"][/lobbyinvite]")]
+    [InlineData("[lobbyinvite appid=\"730\" lobbyid=\"123456789012345678901\"][/lobbyinvite]")]
     [InlineData("steam://joinlobby/abc/55")]
+    [InlineData("steam://joinlobby/0/55")]
+    [InlineData("steam://joinlobby/730/0")]
+    [InlineData("steam://joinlobby/730/123456789012345678901")]
     [InlineData("steam://joinlobby/730/abc")]
     [InlineData("steam://joinlobby/730/55/notowner")]
     public void InviteGameGarbageIsRejected(string? text)
@@ -126,7 +162,11 @@ public sealed class SteamLobbyInviteParserTests
     [InlineData("")]
     [InlineData("просто сообщение")]
     [InlineData("steam://joinlobby/abc/55")]
+    [InlineData("steam://joinlobby/0/55")]
+    [InlineData("steam://joinlobby/730/0")]
     [InlineData("steam://joinlobby/730/")]
+    [InlineData("steam://joinlobby/730/123456789012345678901")]
+    [InlineData("steam://joinlobby/12345678901/55")]
     public void ChatMessageWithoutValidLinkIsRejected(string? text)
     {
         Assert.False(SteamLobbyInviteParser.TryParseChatMessage(text, out _, out _, out _));

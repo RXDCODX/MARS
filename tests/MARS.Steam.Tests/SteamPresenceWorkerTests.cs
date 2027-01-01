@@ -6,6 +6,7 @@ using MARS.Steam.Domain.Entities;
 using MARS.Steam.Infrastructure.Steam;
 using MARS.Steam.Infrastructure.Workers;
 using MARS.Steam.Tests.Fakes;
+using Microsoft.Extensions.Logging;
 
 namespace MARS.Steam.Tests;
 
@@ -346,6 +347,34 @@ public sealed class SteamPresenceWorkerTests
         var batch = Assert.Single(_inviteProcessor.Batches);
         Assert.Single(batch);
         Assert.Empty(_session.PendingInvites);
+    }
+
+    [Fact]
+    public async Task InviteProcessorFailureDoesNotStopTickOrStatePublishing()
+    {
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        _session.PendingInvites.Add(new SteamIncomingInvite("76561197960287930", 730, "55", null));
+        _inviteProcessor.Exception = new InvalidOperationException("БД недоступна");
+
+        await Worker().PollTickAsync(TestContext.Current.CancellationToken);
+
+        var state = Assert.Single(_notifier.States);
+        Assert.Equal(1, state.TargetId);
+        Assert.Contains(_logger.Levels, level => level == LogLevel.Error);
+    }
+
+    [Fact]
+    public async Task InviteProcessorCancellationIsPropagated()
+    {
+        _targets.Items.Add(Target());
+        _session.AddFriend("76561197960287930");
+        _session.PendingInvites.Add(new SteamIncomingInvite("76561197960287930", 730, "55", null));
+        _inviteProcessor.Exception = new OperationCanceledException();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            Worker().PollTickAsync(TestContext.Current.CancellationToken)
+        );
     }
 
     [Fact]

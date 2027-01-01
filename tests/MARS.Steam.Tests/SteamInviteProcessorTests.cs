@@ -31,6 +31,24 @@ public sealed class SteamInviteProcessorTests
     }
 
     [Fact]
+    public async Task IgnoresDisabledTargetOrDisabledStreamer()
+    {
+        var fixture = new Fixture();
+        var disabledTarget = fixture.AddTarget();
+        disabledTarget.IsEnabled = false;
+        var disabledStreamerTarget = fixture.AddTarget(steamId: OtherSteamId);
+        disabledStreamerTarget.Streamer.IsEnabled = false;
+
+        await fixture.ProcessAsync(
+            new SteamIncomingInvite(SteamId, 730, "55", null),
+            new SteamIncomingInvite(OtherSteamId, 730, "56", null)
+        );
+
+        Assert.Empty(fixture.Sender.Messages);
+        Assert.Equal(0, fixture.Lobby.Calls);
+    }
+
+    [Fact]
     public async Task IgnoresUnknownSenderOrUntrackedApp()
     {
         var fixture = new Fixture();

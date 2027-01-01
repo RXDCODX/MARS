@@ -226,8 +226,23 @@ public sealed class SteamPresenceWorker(
         await PublishTargetStatesAsync(enabled, stoppingToken);
     }
 
-    private Task ProcessPendingInvitesAsync(CancellationToken stoppingToken) =>
-        _invites.ProcessAsync(session.TakePendingInvites(), stoppingToken);
+    private async Task ProcessPendingInvitesAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await _invites.ProcessAsync(session.TakePendingInvites(), stoppingToken);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Сбой пересылки приглашений не должен прерывать тик, мешать
+            // публикации состояний и приводить к разрыву здоровой сессии Steam.
+            logger.LogError(ex, "Ошибка обработки приглашений в лобби Steam");
+        }
+    }
 
     private async Task PublishTargetStatesAsync(
         IReadOnlyList<SteamTarget> targetsToPublish,

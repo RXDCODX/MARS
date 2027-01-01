@@ -8,12 +8,19 @@ internal sealed class RecordingInviteProcessor : ISteamInviteProcessor
 {
     public List<IReadOnlyList<SteamIncomingInvite>> Batches { get; } = [];
 
+    public Exception? Exception { get; set; }
+
     public Task ProcessAsync(
         IReadOnlyList<SteamIncomingInvite> invites,
         CancellationToken cancellationToken = default
     )
     {
         Batches.Add(invites);
+
+        if (Exception is not null)
+        {
+            throw Exception;
+        }
 
         return Task.CompletedTask;
     }

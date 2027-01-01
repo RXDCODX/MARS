@@ -41,9 +41,14 @@ public sealed class SteamSettingsService(
         CancellationToken cancellationToken = default
     )
     {
+        if (request.ForwardLobbyInvites is not bool forwardLobbyInvites)
+        {
+            throw new ArgumentException("Не указано поле forwardLobbyInvites.", nameof(request));
+        }
+
         var settings = await serviceSettings.GetAsync(cancellationToken);
 
-        settings.ForwardLobbyInvites = request.ForwardLobbyInvites;
+        settings.ForwardLobbyInvites = forwardLobbyInvites;
         await serviceSettings.SaveAsync(settings, cancellationToken);
 
         businessActivity.Log(
