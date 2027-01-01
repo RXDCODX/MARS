@@ -276,7 +276,6 @@ export const MediaInfoCreatePage: React.FC = () => {
               onClearRewardId={handleClearRewardId}
               onFileSelected={handleFileSelected}
               helpText={helpText}
-              previewUrl={previewUrl}
             />
 
             <Flex

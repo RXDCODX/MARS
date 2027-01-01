@@ -203,6 +203,62 @@ export function updateMediaInfoValue(
   return next as unknown as ApiMediaInfo;
 }
 
+export const mediaInfoRequiredFields = [
+  {
+    path: "metaInfo.displayName",
+    testId: "input-display-name",
+    message: "Укажи отображаемое имя",
+  },
+  {
+    path: "fileInfo.fileName",
+    testId: "input-file-name",
+    message: "Укажи имя файла",
+  },
+  {
+    path: "fileInfo.extension",
+    testId: "input-file-extension",
+    message: "Укажи расширение файла",
+  },
+  {
+    path: "fileInfo.filePath",
+    testId: "input-file-path",
+    message: "Укажи путь к файлу",
+  },
+] as const;
+
+export type MediaInfoFieldPath =
+  (typeof mediaInfoRequiredFields)[number]["path"];
+
+export type MediaInfoFieldErrors = Partial<Record<MediaInfoFieldPath, string>>;
+
+export function validateMediaInfo(item: ApiMediaInfo): MediaInfoFieldErrors {
+  const values: Record<MediaInfoFieldPath, string> = {
+    "metaInfo.displayName": item.metaInfo.displayName ?? "",
+    "fileInfo.fileName": item.fileInfo.fileName ?? "",
+    "fileInfo.extension": item.fileInfo.extension ?? "",
+    "fileInfo.filePath": item.fileInfo.filePath ?? "",
+  };
+  const errors: MediaInfoFieldErrors = {};
+
+  for (const field of mediaInfoRequiredFields) {
+    if (!values[field.path].trim()) {
+      errors[field.path] = field.message;
+    }
+  }
+
+  return errors;
+}
+
+export function normalizeMediaInfo(item: ApiMediaInfo): ApiMediaInfo {
+  return {
+    ...item,
+    metaInfo: {
+      ...item.metaInfo,
+      isVoiceActivationEnabled: item.metaInfo.isVoiceActivationEnabled ?? true,
+    },
+  };
+}
+
 export function formatMediaDuration(seconds: number): string {
   if (seconds < 60) {
     return `${seconds}с`;

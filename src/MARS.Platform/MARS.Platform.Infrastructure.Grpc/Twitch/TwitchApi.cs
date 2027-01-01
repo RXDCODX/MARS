@@ -400,7 +400,6 @@ internal sealed class TwitchApi(GrpcClientFactory clientFactory) : ITwitchApi
         return new StreamGameChangeResult(
             response.Success,
             string.IsNullOrWhiteSpace(response.GameName) ? null : response.GameName,
-            response.Candidates.ToArray(),
             response.Failed
         );
     }

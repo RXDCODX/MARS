@@ -1,0 +1,120 @@
+/* «Pixel»: 8-битный CRT — сканлайны, пиксельный шрифт, сегментный прогресс. */
+@use "../player/card" as card;
+
+$green: #4ade80;
+$night: #05060f;
+
+.root {
+  @include card.root;
+}
+
+.video {
+  @include card.video-layer;
+}
+
+/* Сканлайны старого экрана: статичные, без мерцания. */
+.scanlines {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: repeating-linear-gradient(
+    0deg,
+    rgb(0 0 0 / 24%) 0 1px,
+    transparent 1px 3px
+  );
+  pointer-events: none;
+}
+
+.bezel {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: clamp(10px, 3.4cqw, 48px);
+  box-shadow:
+    inset 0 0 0 clamp(5px, 1.5cqw, 18px) $night,
+    inset 0 0 clamp(14px, 4cqw, 56px) rgb(0 0 0 / 65%);
+  pointer-events: none;
+}
+
+.hud {
+  position: absolute;
+  right: clamp(8px, 3.2cqw, 44px);
+  bottom: clamp(8px, 3.2cqw, 44px);
+  left: clamp(8px, 3.2cqw, 44px);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 1.1cqw, 14px);
+  padding: clamp(8px, 2.8cqw, 32px);
+  border: clamp(2px, 0.8cqw, 5px) solid $green;
+  background: rgb(7 9 24 / 88%);
+  box-shadow:
+    0 0 0 clamp(2px, 0.8cqw, 5px) $night,
+    0 0 clamp(10px, 3cqw, 36px) rgb(74 222 128 / 35%);
+  color: #f8fafc;
+  font-family: card.$pixel-stack;
+  box-sizing: border-box;
+}
+
+.title {
+  @include card.clamp-lines(2);
+
+  font-size: clamp(10px, min(2.9cqw, 3.3cqh), 40px);
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  color: #f8fafc;
+}
+
+.artist {
+  @include card.ellipsis;
+
+  font-size: clamp(8px, min(2.1cqw, 2.4cqh), 28px);
+  line-height: 1.5;
+  color: $green;
+}
+
+.requester {
+  @include card.ellipsis;
+
+  font-size: clamp(8px, min(2cqw, 2.3cqh), 24px);
+  line-height: 1.5;
+  color: rgb(226 232 240 / 78%);
+}
+
+.progressRow {
+  display: flex;
+  align-items: center;
+  gap: clamp(6px, 2cqw, 20px);
+  min-width: 0;
+}
+
+.segments {
+  display: flex;
+  flex: 1;
+  gap: clamp(2px, 0.7cqw, 8px);
+  min-width: 0;
+}
+
+.segment,
+.segmentOn {
+  flex: 1;
+  height: clamp(8px, 2.4cqw, 32px);
+  box-shadow: inset 0 0 0 1px rgb(74 222 128 / 35%);
+}
+
+.segment {
+  background: rgb(74 222 128 / 18%);
+}
+
+.segmentOn {
+  background: $green;
+  box-shadow: 0 0 clamp(4px, 1.2cqw, 14px) rgb(74 222 128 / 60%);
+}
+
+.time {
+  font-size: clamp(8px, min(2cqw, 2.3cqh), 24px);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #f8fafc;
+  white-space: nowrap;
+}

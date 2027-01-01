@@ -1,0 +1,209 @@
+/* «Vinyl»: пластинка с обложкой-лейблом и тонармом. */
+@use "../player/card" as card;
+
+.root {
+  @include card.root;
+}
+
+.stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 3.2cqw, 36px);
+  padding: clamp(10px, 4cqw, 56px);
+  box-sizing: border-box;
+}
+
+.record {
+  position: relative;
+  flex-shrink: 0;
+  width: clamp(150px, min(64cqw, 56cqh), 620px);
+  aspect-ratio: 1;
+
+  /* Блик на пластинке не вращается: отражает свет сцены, а не рисунок бороздок. */
+  &::after {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: conic-gradient(
+      from 30deg,
+      transparent 0 10%,
+      rgb(255 255 255 / 12%) 13%,
+      transparent 22% 55%,
+      rgb(255 255 255 / 8%) 62%,
+      transparent 70%
+    );
+    pointer-events: none;
+    content: "";
+  }
+}
+
+.disc {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle at 50% 50%,
+    #101013 0 2px,
+    #17171c 2px 4px
+  );
+  box-shadow:
+    0 18px 46px rgb(0 0 0 / 55%),
+    inset 0 0 0 2px rgb(255 255 255 / 8%);
+  animation: vinyl-spin 14s linear infinite;
+}
+
+.label {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 42%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #1e293b;
+  color: rgb(255 255 255 / 55%);
+  transform: translate(-50%, -50%);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  svg {
+    width: 46%;
+    height: 46%;
+  }
+}
+
+.spindle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: 5%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #e2e8f0;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 40%);
+  transform: translate(-50%, -50%);
+}
+
+.tonearm {
+  position: absolute;
+  top: -8%;
+  right: -10%;
+  width: 40%;
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pivot {
+  fill: #cbd5e1;
+  stroke: #0f172a;
+  stroke-width: 3;
+}
+
+.arm {
+  fill: none;
+  stroke: #e2e8f0;
+  stroke-linecap: round;
+  stroke-width: 5;
+}
+
+.head {
+  fill: #f8fafc;
+  stroke: #0f172a;
+  stroke-width: 3;
+}
+
+.caption {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(3px, 1.1cqw, 12px);
+  width: min(100%, 640px);
+  min-width: 0;
+  padding: clamp(8px, 2.6cqw, 28px) clamp(10px, 3cqw, 32px);
+  border-radius: clamp(10px, 3cqw, 26px);
+  background: linear-gradient(180deg, rgb(6 8 15 / 76%), rgb(6 8 15 / 58%));
+  backdrop-filter: blur(10px);
+  color: #f8fafc;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.title {
+  @include card.title(18px, min(5.4cqw, 6.2cqh), 60px);
+  @include card.shadow-text;
+  @include card.clamp-lines(2);
+}
+
+.artist {
+  @include card.meta;
+  @include card.shadow-text;
+  @include card.ellipsis;
+
+  font-size: clamp(11px, min(3cqw, 3.4cqh), 32px);
+  color: rgb(226 232 240 / 86%);
+}
+
+.requester {
+  @include card.shadow-text;
+  @include card.ellipsis;
+
+  font-size: clamp(10px, min(2.7cqw, 3.1cqh), 28px);
+  line-height: 1.3;
+  color: rgb(226 232 240 / 76%);
+}
+
+.progress {
+  width: min(100%, 420px);
+  margin-inline: auto;
+  background: rgb(15 23 42 / 72%);
+  color: #fb7185;
+}
+
+.time {
+  @include card.time;
+  @include card.shadow-text;
+
+  font-size: clamp(10px, min(2.6cqw, 3cqh), 26px);
+}
+
+/* Широкий кадр: пластинка слева, подпись справа. */
+@container (orientation: landscape) {
+  .stage {
+    flex-direction: row;
+  }
+
+  .caption {
+    align-items: flex-start;
+    width: auto;
+    max-width: 42cqw;
+    text-align: left;
+  }
+
+  .progress {
+    width: 100%;
+    margin-inline: 0;
+  }
+}
+
+@keyframes vinyl-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc {
+    animation: none;
+  }
+}

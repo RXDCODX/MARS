@@ -48,15 +48,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Classic: Story = { render: () => renderVariant("classic") };
-export const LowerThird: Story = { render: () => renderVariant("lower-third") };
-export const CornerCard: Story = { render: () => renderVariant("corner-card") };
-export const Ticker: Story = { render: () => renderVariant("ticker") };
-export const HeaderBar: Story = { render: () => renderVariant("header-bar") };
-export const SplitPanel: Story = { render: () => renderVariant("split-panel") };
-export const BlurStage: Story = { render: () => renderVariant("blur-stage") };
-export const MinimalChip: Story = {
-  render: () => renderVariant("minimal-chip"),
-};
+export const Vinyl: Story = { render: () => renderVariant("vinyl") };
+export const Cassette: Story = { render: () => renderVariant("cassette") };
+export const Polaroid: Story = { render: () => renderVariant("polaroid") };
+export const Neon: Story = { render: () => renderVariant("neon") };
+export const Pixel: Story = { render: () => renderVariant("pixel") };
+export const Terminal: Story = { render: () => renderVariant("terminal") };
+export const Poster: Story = { render: () => renderVariant("poster") };
 
 /** Реестр и порядок не разошлись — история ловит расхождение. */
 export const RegistrySanity: Story = {

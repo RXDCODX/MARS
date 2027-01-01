@@ -19,13 +19,14 @@ namespace MARS.Twitch.Tests.Services;
 
 /// <summary>
 /// Смена категории на настоящем <see cref="TwitchAPI"/> с подменённым HTTP-слоем:
-/// проверяется поиск игры по имени, точное совпадение, похожие варианты без
-/// изменения категории и запрос PATCH с найденным game_id.
+/// проверяется точное совпадение через Get Games, выбор наиболее подходящей
+/// категории через Search Categories и запрос PATCH с найденным game_id.
 /// </summary>
 public class TwitchStreamManagementServiceGameTests
 {
     private const string GamesUrlPrefix = "https://api.twitch.tv/helix/games";
-    private const string ChannelsUrlPrefix = "https://api.twitch.tv/helix/channels";
+    private const string SearchCategoriesUrlPrefix =
+        "https://api.twitch.tv/helix/search/categories";
     private const string Tekken8Json = """
         {
           "data": [
@@ -38,20 +39,35 @@ public class TwitchStreamManagementServiceGameTests
           ]
         }
         """;
-    private const string SimilarGamesJson = """
+    private const string EmptyGamesJson = """{"data":[]}""";
+    private const string SearchGamesJson = """
         {
           "data": [
             {
               "id": "27471",
               "name": "Minecraft",
-              "box_art_url": "https://static-cdn.jtvnw.net/ttv-boxart/27471.jpg",
-              "igdb_id": "0"
+              "box_art_url": "https://static-cdn.jtvnw.net/ttv-boxart/27471.jpg"
             },
             {
               "id": "1",
               "name": "Minecraft Dungeons",
-              "box_art_url": "https://static-cdn.jtvnw.net/ttv-boxart/1.jpg",
-              "igdb_id": "0"
+              "box_art_url": "https://static-cdn.jtvnw.net/ttv-boxart/1.jpg"
+            }
+          ]
+        }
+        """;
+    private const string UnrelatedFirstSearchJson = """
+        {
+          "data": [
+            {
+              "id": "9",
+              "name": "Portal",
+              "box_art_url": "https://static-cdn.jtvnw.net/ttv-boxart/9.jpg"
+            },
+            {
+              "id": "27471",
+              "name": "Minecraft",
+              "box_art_url": "https://static-cdn.jtvnw.net/ttv-boxart/27471.jpg"
             }
           ]
         }
@@ -75,7 +91,6 @@ public class TwitchStreamManagementServiceGameTests
         Assert.True(result.Success);
         Assert.Equal("Tekken 8", result.GameName);
         Assert.False(result.IsFailure);
-        Assert.Empty(result.Candidates);
 
         var gamesRequest = Assert.Single(
             handler.Requests,
@@ -99,32 +114,86 @@ public class TwitchStreamManagementServiceGameTests
     }
 
     [Fact]
-    public async Task SimilarNamesReturnCandidatesWithoutChangingCategory()
+    public async Task PartialNameSearchesCategoriesAndChangesToPrefixMatch()
     {
-        var handler = new StubHttpHandler((_, _) => (200, SimilarGamesJson));
+        var handler = new StubHttpHandler(
+            (url, _) =>
+                url.StartsWith(GamesUrlPrefix, StringComparison.Ordinal) ? (200, EmptyGamesJson)
+                : url.StartsWith(SearchCategoriesUrlPrefix, StringComparison.Ordinal)
+                    ? (200, SearchGamesJson)
+                : (204, string.Empty)
+        );
         var service = CreateService(handler);
 
-        var result = await service.ChangeStreamGameAsync("mine");
+        var result = await service.ChangeStreamGameAsync("minecraft d");
 
-        Assert.False(result.Success);
+        Assert.True(result.Success);
+        Assert.Equal("Minecraft Dungeons", result.GameName);
         Assert.False(result.IsFailure);
-        Assert.Null(result.GameName);
-        Assert.Equal(["Minecraft", "Minecraft Dungeons"], result.Candidates);
-        Assert.DoesNotContain(handler.Requests, request => request.Method == "PATCH");
+
+        var searchRequest = Assert.Single(
+            handler.Requests,
+            request => request.Url.StartsWith(SearchCategoriesUrlPrefix, StringComparison.Ordinal)
+        );
+        Assert.Contains("query=minecraft%20d", searchRequest.Url, StringComparison.Ordinal);
+        Assert.Equal("access-token", searchRequest.AccessToken);
+
+        var patchRequest = Assert.Single(handler.Requests, request => request.Method == "PATCH");
+        Assert.Contains("\"game_id\":\"1\"", patchRequest.Payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ContainsMatchBeatsEarlierUnrelatedSearchResult()
+    {
+        var handler = new StubHttpHandler(
+            (url, _) =>
+                url.StartsWith(GamesUrlPrefix, StringComparison.Ordinal)
+                    ? (200, EmptyGamesJson)
+                    : (200, UnrelatedFirstSearchJson)
+        );
+        var service = CreateService(handler);
+
+        var result = await service.ChangeStreamGameAsync("craft");
+
+        Assert.True(result.Success);
+        Assert.Equal("Minecraft", result.GameName);
+
+        var patchRequest = Assert.Single(handler.Requests, request => request.Method == "PATCH");
+        Assert.Contains("\"game_id\":\"27471\"", patchRequest.Payload, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SearchWithoutNameMatchTakesFirstTwitchResult()
+    {
+        var handler = new StubHttpHandler(
+            (url, _) =>
+                url.StartsWith(GamesUrlPrefix, StringComparison.Ordinal)
+                    ? (200, EmptyGamesJson)
+                    : (200, SearchGamesJson)
+        );
+        var service = CreateService(handler);
+
+        var result = await service.ChangeStreamGameAsync("куб");
+
+        Assert.True(result.Success);
+        Assert.Equal("Minecraft", result.GameName);
     }
 
     [Fact]
     public async Task UnknownGameIsNotFound()
     {
-        var handler = new StubHttpHandler((_, _) => (200, """{"data":[]}"""));
+        var handler = new StubHttpHandler((_, _) => (200, EmptyGamesJson));
         var service = CreateService(handler);
 
         var result = await service.ChangeStreamGameAsync("Несуществующая игра");
 
         Assert.False(result.Success);
         Assert.False(result.IsFailure);
-        Assert.Empty(result.Candidates);
         Assert.DoesNotContain(handler.Requests, request => request.Method == "PATCH");
+        Assert.Contains(
+            handler.Requests,
+            request => request.Url.StartsWith(SearchCategoriesUrlPrefix, StringComparison.Ordinal)
+        );
     }
 
     [Fact]
