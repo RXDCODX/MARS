@@ -33,6 +33,8 @@ const mocks = vi.hoisted(() => ({
   pollQr: vi.fn(),
   login: vi.fn(),
   deleteAccount: vi.fn(),
+  getSettings: vi.fn(),
+  updateSettings: vi.fn(),
 }));
 
 vi.mock("@/shared/api/steam", () => ({
@@ -52,6 +54,8 @@ vi.mock("@/shared/api/steam", () => ({
     pollQr: mocks.pollQr,
     login: mocks.login,
     deleteAccount: mocks.deleteAccount,
+    getSettings: mocks.getSettings,
+    updateSettings: mocks.updateSettings,
   },
 }));
 
@@ -129,6 +133,7 @@ const resetStore = () => {
     qrChallengeUrl: null,
     qrStatus: null,
     loginStatus: null,
+    settings: null,
   });
 };
 
@@ -143,6 +148,7 @@ describe("SteamPage", () => {
     mocks.getAccount.mockResolvedValue(null);
     mocks.listStreamers.mockResolvedValue([]);
     mocks.getState.mockResolvedValue([]);
+    mocks.getSettings.mockResolvedValue({ forwardLobbyInvites: true });
   });
 
   it("показывает отключённый аккаунт и пустые списки", async () => {
@@ -265,6 +271,8 @@ describe("SteamPage (таблицы, модалки, удаление, обно�
     mocks.updateTarget.mockResolvedValue(target);
     mocks.deleteTarget.mockResolvedValue(undefined);
     mocks.inviteTarget.mockResolvedValue("Запрос в друзья отправлен.");
+    mocks.getSettings.mockResolvedValue({ forwardLobbyInvites: true });
+    mocks.updateSettings.mockResolvedValue({ forwardLobbyInvites: true });
   });
 
   it("повтор после ошибки загрузки восстанавливает страницу", async () => {
@@ -311,8 +319,9 @@ describe("SteamPage (таблицы, модалки, удаление, обно�
     expect(screen.getByText("по умолчанию")).toBeInTheDocument();
     expect(screen.getByText("пропускать")).toBeInTheDocument();
     expect(screen.getByText("выключена")).toBeInTheDocument();
-    // Нет discordUserId у цели по умолчанию (target без него — у streamer.target)
-    expect(screen.getByText("Нет данных")).toBeInTheDocument();
+    // Нет discordUserId у цели по умолчанию (target без него — у streamer.target),
+    // плюс «Нет данных» в колонке проверки.
+    expect(screen.getAllByText("Нет данных").length).toBeGreaterThanOrEqual(1);
   });
 
   it("цель с Discord-маршрутом и статус «не в друзьях» рендерятся", async () => {
@@ -562,6 +571,109 @@ describe("SteamPage (таблицы, модалки, удаление, обно�
       "Не удалось отправить запрос в друзья"
     );
     expect(toastText.closest('[class*="hotToastError"]')).not.toBeNull();
+  });
+
+  it("показывает колонку «Проверка» с зелёной точкой, текстом и подсказкой", async () => {
+    mocks.getState.mockResolvedValue([
+      {
+        ...state,
+        check: {
+          isOk: true,
+          code: "ok",
+          message: "Ничего не мешает",
+        },
+      },
+    ]);
+
+    renderPage();
+
+    expect(
+      await screen.findByRole("columnheader", { name: "Проверка" })
+    ).toBeInTheDocument();
+    const checkText = await screen.findByText("Ничего не мешает");
+    expect(
+      checkText
+        .closest(".ant-badge-status")
+        ?.querySelector(".ant-badge-status-dot")
+    ).toHaveClass("ant-badge-status-success");
+
+    fireEvent.mouseEnter(checkText);
+    expect(
+      await screen.findByText(/Цель в сети, presence приходит/)
+    ).toBeInTheDocument();
+  });
+
+  it("показывает красную проверку и подсказку по коду ошибки", async () => {
+    mocks.getState.mockResolvedValue([
+      {
+        ...state,
+        check: {
+          isOk: false,
+          code: "not-friend",
+          message: "Цель не в друзьях у бота",
+        },
+      },
+    ]);
+
+    renderPage();
+
+    const checkText = await screen.findByText("Цель не в друзьях у бота");
+    expect(
+      checkText
+        .closest(".ant-badge-status")
+        ?.querySelector(".ant-badge-status-dot")
+    ).toHaveClass("ant-badge-status-error");
+
+    fireEvent.mouseEnter(checkText);
+    expect(
+      await screen.findByText(/должна быть в друзьях у бот-аккаунта/)
+    ).toBeInTheDocument();
+  });
+
+  it("переключает пересылку приглашений и показывает тост успеха", async () => {
+    mocks.getSettings.mockResolvedValue({ forwardLobbyInvites: true });
+    mocks.updateSettings.mockResolvedValue({ forwardLobbyInvites: false });
+    renderPage();
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Пересылать приглашения из ЛС",
+    });
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
+
+    fireEvent.click(toggle);
+
+    await waitFor(() => {
+      expect(mocks.updateSettings).toHaveBeenCalledWith({
+        forwardLobbyInvites: false,
+      });
+    });
+    await waitFor(() => {
+      expect(toggle).not.toBeChecked();
+    });
+    expect(
+      await screen.findByText("Пересылка приглашений выключена")
+    ).toBeInTheDocument();
+  });
+
+  it("при ошибке сохранения настроек показывает тост и оставляет переключатель прежним", async () => {
+    mocks.getSettings.mockResolvedValue({ forwardLobbyInvites: true });
+    mocks.updateSettings.mockRejectedValue(new Error("Настройки недоступны"));
+    renderPage();
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Пересылать приглашения из ЛС",
+    });
+    await waitFor(() => {
+      expect(toggle).toBeChecked();
+    });
+
+    fireEvent.click(toggle);
+
+    const toastText = await screen.findByText("Настройки недоступны");
+    expect(toastText.closest('[class*="hotToastError"]')).not.toBeNull();
+    expect(toggle).toBeChecked();
   });
 
   it("блокирует кнопку «Пригласить» на время запроса", async () => {
