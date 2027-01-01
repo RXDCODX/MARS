@@ -5,7 +5,8 @@ namespace MARS.Steam.Infrastructure.Steam;
 
 /// <summary>
 /// Сырые сообщения Steam, которых нет в типизированных колбэках SteamKit2:
-/// persona state с <c>game_lobby_id</c> и rich presence, и ответ с данными лобби.
+/// persona state с <c>game_lobby_id</c> и rich presence, ответ с данными лобби
+/// и приглашение в игру <c>ClientInviteToGame</c>.
 /// </summary>
 /// <remarks>
 /// <c>SteamFriends.PersonaStateCallback</c> не содержит ни id лобби, ни rich
@@ -18,6 +19,8 @@ internal sealed class SteamCallbackProbe : ClientMsgHandler
     public event Action<CMsgClientPersonaState>? PersonaStateReceived;
 
     public event Action<CMsgClientMMSLobbyData>? LobbyDataReceived;
+
+    public event Action<CMsgClientInviteToGame>? InviteToGameReceived;
 
     public override void HandleMsg(IPacketMsg packetMsg)
     {
@@ -33,6 +36,13 @@ internal sealed class SteamCallbackProbe : ClientMsgHandler
             case EMsg.ClientMMSLobbyData:
                 LobbyDataReceived?.Invoke(
                     new ClientMsgProtobuf<CMsgClientMMSLobbyData>(packetMsg).Body
+                );
+
+                break;
+
+            case EMsg.ClientInviteToGame:
+                InviteToGameReceived?.Invoke(
+                    new ClientMsgProtobuf<CMsgClientInviteToGame>(packetMsg).Body
                 );
 
                 break;

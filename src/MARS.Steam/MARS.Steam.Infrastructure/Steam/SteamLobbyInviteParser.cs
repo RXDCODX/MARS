@@ -88,6 +88,37 @@ internal static partial class SteamLobbyInviteParser
         return true;
     }
 
+    /// <summary>
+    /// Разбирает lobbyId из <c>connect_string</c> приглашения Steam:
+    /// <c>+connect_lobby &lt;digits&gt;</c> с возможными доп. аргументами или
+    /// ссылку <c>steam://joinlobby/...</c>.
+    /// </summary>
+    public static bool TryParseConnectString(string? connectString, out string lobbyId)
+    {
+        lobbyId = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(connectString))
+        {
+            return false;
+        }
+
+        var match = ConnectLobbyArgument().Match(connectString);
+
+        if (match.Success)
+        {
+            return TryParseLobbyId(match.Groups["lobbyid"].Value, out lobbyId);
+        }
+
+        if (TryParseChatMessage(connectString, out _, out var linkLobbyId, out _))
+        {
+            lobbyId = linkLobbyId;
+
+            return true;
+        }
+
+        return false;
+    }
+
     private static string? TryGetMatchingOwner(string message, int appId, string lobbyId)
     {
         var link = JoinLobbyLink().Match(message);
@@ -163,4 +194,10 @@ internal static partial class SteamLobbyInviteParser
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
     )]
     private static partial Regex JoinLobbyLink();
+
+    [GeneratedRegex(
+        @"\+connect_lobby\s+(?<lobbyid>\d+)(?=$|\s)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant
+    )]
+    private static partial Regex ConnectLobbyArgument();
 }
