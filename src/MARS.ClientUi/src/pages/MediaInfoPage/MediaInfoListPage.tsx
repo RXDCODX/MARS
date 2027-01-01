@@ -37,6 +37,7 @@ type MediaInfoFilters = {
   priority: string;
   localFile: string;
   rewardState: string;
+  keywords: string;
 };
 
 const defaultFilters: MediaInfoFilters = {
@@ -45,6 +46,7 @@ const defaultFilters: MediaInfoFilters = {
   priority: "",
   localFile: "",
   rewardState: "",
+  keywords: "",
 };
 
 const columnLabels: Record<MediaInfoSortField, string> = {
@@ -151,7 +153,16 @@ export const MediaInfoListPage: React.FC = () => {
         return false;
       }
 
-      return !(filters.rewardState === "unlinked" && rewardId);
+      if (filters.rewardState === "unlinked" && rewardId) {
+        return false;
+      }
+
+      const hasKeyword = (item.textInfo.triggerWord ?? "").trim().length > 0;
+      if (filters.keywords === "present" && !hasKeyword) {
+        return false;
+      }
+
+      return !(filters.keywords === "absent" && hasKeyword);
     });
   }, [filters, items]);
 
@@ -718,6 +729,27 @@ export const MediaInfoListPage: React.FC = () => {
                 { label: "Не привязана", value: "unlinked" },
               ]}
               data-testid="select-reward-filter"
+            />
+          </div>
+
+          <div style={{ flex: 1, minWidth: 150 }}>
+            <Select
+              value={filters.keywords || undefined}
+              onChange={value =>
+                setFilters(previous => ({
+                  ...previous,
+                  keywords: value ?? "",
+                }))
+              }
+              placeholder="Ключевые слова"
+              allowClear
+              style={{ width: "100%" }}
+              options={[
+                { label: "Все", value: "" },
+                { label: "Есть", value: "present" },
+                { label: "Нет", value: "absent" },
+              ]}
+              data-testid="select-keywords-filter"
             />
           </div>
         </Flex>

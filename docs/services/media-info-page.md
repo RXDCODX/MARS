@@ -6,6 +6,10 @@
 
 Маршрут объявлен в `mainSiteRoutes` (`src/MARS.ClientUi/src/routes/config/mainSiteRoutes.tsx`), страница — `MediaInfoListPage`.
 
+### Фильтры
+
+Таблица фильтруется локально по `MediaInfoFilters`: поиск (`metaInfo.displayName`, `fileInfo.fileName`, `fileInfo.filePath`, `textInfo.triggerWord`, `metaInfo.twitchGuid`), тип, приоритет, локальный файл, состояние награды и наличие ключевых слов. Селект «Ключевые слова» (`data-testid="select-keywords-filter"`, значения `present` / `absent`) считает ключевым словом непустой после `trim()` `textInfo.triggerWord`: «Есть» оставляет записи с ключевым словом, «Нет» — с пустым или пробельным. «Сбросить фильтры» возвращает все значения к `defaultFilters`.
+
 ### Колонка «Превью»
 
 Первая колонка таблицы — «Превью» (`key: "thumbnail"`, ширина `118`), без сортировки: в отличие от остальных колонок, её заголовок не является кнопкой `sort-button`. Ячейка содержит `MediaInfoThumbnail` (`components/MediaInfoThumbnail.tsx`) — блок `.media-thumbnail` размером `96×54` (16:9), который обрезает содержимое по границам.
@@ -115,7 +119,7 @@ yarn build
 ./scripts/unix/verify.sh
 ```
 
-Тесты `MediaAlertsControllerTests` проверяют отправку `AlertEvent` с переданным медиа, отказ при `null`-теле и отказ при пустом или пробельном `filePath` без отправки события. Тесты `MediaInfoListPage.test.tsx` покрывают колонку «Превью» по типам, запуск строки (успех, пустой путь, ошибка, блокировка кнопки), переход по двойному клику и игнорирование кликов по интерактивным элементам, а также fallback отображаемого имени; `MediaInfoThumbnail.test.tsx` — внешний URL, ленивое монтирование видео через `IntersectionObserver`, отсутствие `IntersectionObserver`, иконки и fallback при ошибке; `MediaInfoEditPage.test.tsx` — загрузку карточки, сохранение и ошибки через тосты, dirty-индикатор, `beforeunload`, подтверждение ухода и удаления в модалках, запуск без правок и через «Сохранить и запустить» (включая ошибку сохранения, новый файл и невалидное поле), inline-валидацию, оглавление и skip-link, состав липкой панели; `MediaInfoFormSections.test.tsx` — якоря секций, связь подписей с полями, `aria-required`/`aria-invalid`/`aria-describedby` и отсутствие дублей предпросмотра; `httpClients.test.ts` — что сгенерированный `MediaAlerts` делегирует вызов `request` с маршрутом `POST /api/Alerts/media-alerts`. Сквозной показ алерта требует запущенного `MARS.Alerts`, Gateway и подключённого к `/hubs/overlay` оверлея `/pyroalerts`.
+Тесты `MediaAlertsControllerTests` проверяют отправку `AlertEvent` с переданным медиа, отказ при `null`-теле и отказ при пустом или пробельном `filePath` без отправки события. Тесты `MediaInfoListPage.test.tsx` покрывают колонку «Превью» по типам, запуск строки (успех, пустой путь, ошибка, блокировка кнопки), переход по двойному клику и игнорирование кликов по интерактивным элементам, fallback отображаемого имени, а также фильтры-select, включая «Ключевые слова» (есть / нет с учётом пробельного триггера); `MediaInfoThumbnail.test.tsx` — внешний URL, ленивое монтирование видео через `IntersectionObserver`, отсутствие `IntersectionObserver`, иконки и fallback при ошибке; `MediaInfoEditPage.test.tsx` — загрузку карточки, сохранение и ошибки через тосты, dirty-индикатор, `beforeunload`, подтверждение ухода и удаления в модалках, запуск без правок и через «Сохранить и запустить» (включая ошибку сохранения, новый файл и невалидное поле), inline-валидацию, оглавление и skip-link, состав липкой панели; `MediaInfoFormSections.test.tsx` — якоря секций, связь подписей с полями, `aria-required`/`aria-invalid`/`aria-describedby` и отсутствие дублей предпросмотра; `httpClients.test.ts` — что сгенерированный `MediaAlerts` делегирует вызов `request` с маршрутом `POST /api/Alerts/media-alerts`. Сквозной показ алерта требует запущенного `MARS.Alerts`, Gateway и подключённого к `/hubs/overlay` оверлея `/pyroalerts`.
 
 ## Ограничения
 
