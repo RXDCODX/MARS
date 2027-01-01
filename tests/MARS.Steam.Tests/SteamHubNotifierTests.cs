@@ -19,7 +19,12 @@ public sealed class SteamHubNotifierTests
             null,
             null,
             "не в лобби",
-            DateTime.UtcNow
+            DateTime.UtcNow,
+            new SteamTargetCheckDto(
+                true,
+                MARS.Shared.Constants.Steam.SteamTargetCheckConstants.OkCode,
+                MARS.Shared.Constants.Steam.SteamTargetCheckConstants.OkMessage
+            )
         );
         clients.Setup(client => client.TargetStateChanged(state)).Returns(Task.CompletedTask);
         var notifier = Create(clients);

@@ -201,11 +201,13 @@ public sealed class SteamPresenceProcessor(
             return;
         }
 
-        var context = await BuildContextAsync(
-            target,
+        var context = await SteamMessageContextBuilder.BuildAsync(
+            appNames,
             presence.AppId,
             lobbyId,
             details,
+            details?.OwnerSteamId64 ?? target.SteamId64,
+            target.SteamId64,
             cancellationToken
         );
 
@@ -279,7 +281,11 @@ public sealed class SteamPresenceProcessor(
         }
 
         var appId = target.LastAppId ?? 0;
-        var game = await ResolveGameAsync(appId, cancellationToken);
+        var game = await SteamMessageContextBuilder.ResolveGameAsync(
+            appNames,
+            appId,
+            cancellationToken
+        );
 
         var context = new SteamMessageContext(
             game,
@@ -313,60 +319,6 @@ public sealed class SteamPresenceProcessor(
                 Metadata = new Dictionary<string, string?> { ["destination"] = route.Destination },
             }
         );
-    }
-
-    private async Task<SteamMessageContext> BuildContextAsync(
-        SteamTarget target,
-        int appId,
-        string lobbyId,
-        SteamLobbyDetails? details,
-        CancellationToken cancellationToken
-    )
-    {
-        var game = await ResolveGameAsync(appId, cancellationToken);
-
-        var role = details?.OwnerSteamId64 switch
-        {
-            null => string.Empty,
-            var owner when string.Equals(owner, target.SteamId64, StringComparison.Ordinal) =>
-                "владелец",
-            _ => "участник",
-        };
-
-        var status = details?.Joinable switch
-        {
-            true => "открыто",
-            false => "только для приглашённых",
-            null => "неизвестен",
-        };
-
-        return new SteamMessageContext(
-            game,
-            appId.ToString(CultureInfo.InvariantCulture),
-            lobbyId,
-            SteamLobbyLink.Build(appId, lobbyId, details?.OwnerSteamId64 ?? target.SteamId64),
-            role,
-            details is null
-                ? string.Empty
-                : details.MemberCount.ToString(CultureInfo.InvariantCulture),
-            details is null || details.MaxMembers <= 0
-                ? string.Empty
-                : details.MaxMembers.ToString(CultureInfo.InvariantCulture),
-            status
-        );
-    }
-
-    private async Task<string> ResolveGameAsync(int appId, CancellationToken cancellationToken)
-    {
-        if (appId == 0)
-        {
-            return string.Empty;
-        }
-
-        // Справочник не ответил — в сообщении остаётся appid: ссылка важнее
-        // названия игры.
-        return await appNames.ResolveAsync(appId, cancellationToken)
-            ?? appId.ToString(CultureInfo.InvariantCulture);
     }
 
     private async Task SendAsync(

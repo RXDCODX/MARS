@@ -26,6 +26,26 @@ internal sealed class FakeSteamSession : ISteamSession
 
     public IReadOnlyList<SteamPresence> Presences { get; set; } = [];
 
+    public List<SteamIncomingInvite> PendingInvites { get; } = [];
+
+    public IReadOnlyList<SteamIncomingInvite> TakePendingInvites()
+    {
+        var invites = PendingInvites.ToList();
+        PendingInvites.Clear();
+
+        return invites;
+    }
+
+    public Dictionary<string, SteamPresenceSnapshot> PresenceSnapshots { get; } =
+        new(StringComparer.Ordinal);
+
+    public SteamPresenceSnapshot DefaultPresenceSnapshot { get; set; } = new(true, true, 0);
+
+    public SteamPresenceSnapshot GetPresenceSnapshot(string steamId64) =>
+        PresenceSnapshots.TryGetValue(steamId64, out var snapshot)
+            ? snapshot
+            : DefaultPresenceSnapshot;
+
     /// <summary>Сколько раз воркер пытался войти.</summary>
     public int LogOnCalls { get; private set; }
 

@@ -1,6 +1,8 @@
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Infrastructure.Steam;
+using MARS.Steam.Tests.Fakes;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SteamKit2;
 using SteamKit2.Internal;
@@ -148,6 +150,146 @@ public sealed class SteamSessionTests
     }
 
     [Fact]
+    public void FullPersonaStateSetsOnlineAndFullSnapshot()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var state = new CMsgClientPersonaState
+        {
+            status_flags = GameDataFlags | (uint)EClientPersonaStateFlag.Status,
+        };
+        state.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                persona_state = 1,
+                game_played_app_id = 730,
+                game_lobby_id = 55,
+            }
+        );
+
+        session.OnPersonaState(state);
+
+        var snapshot = session.GetPresenceSnapshot(SteamId.ToString());
+
+        Assert.True(snapshot.HasFullState);
+        Assert.True(snapshot.IsOnline);
+        Assert.Equal(730, snapshot.AppId);
+    }
+
+    [Fact]
+    public void StatusOnlyMessageUpdatesOnlineWithoutLosingGame()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var game = new CMsgClientPersonaState { status_flags = GameDataFlags };
+        game.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                game_played_app_id = 730,
+                game_lobby_id = 55,
+            }
+        );
+        session.OnPersonaState(game);
+
+        var status = new CMsgClientPersonaState
+        {
+            status_flags = (uint)EClientPersonaStateFlag.Status,
+        };
+        status.friends.Add(
+            new CMsgClientPersonaState.Friend { friendid = SteamId, persona_state = 1 }
+        );
+        session.OnPersonaState(status);
+
+        var snapshot = session.GetPresenceSnapshot(SteamId.ToString());
+
+        Assert.True(snapshot.HasFullState);
+        Assert.True(snapshot.IsOnline);
+        Assert.Equal(730, snapshot.AppId);
+    }
+
+    [Fact]
+    public void OfflineStatusWithFullStateReportsOffline()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var state = new CMsgClientPersonaState
+        {
+            status_flags = (uint)EClientPersonaStateFlag.Status,
+        };
+        state.friends.Add(
+            new CMsgClientPersonaState.Friend { friendid = SteamId, persona_state = 0 }
+        );
+
+        session.OnPersonaState(state);
+
+        var snapshot = session.GetPresenceSnapshot(SteamId.ToString());
+
+        Assert.True(snapshot.HasFullState);
+        Assert.False(snapshot.IsOnline);
+    }
+
+    [Fact]
+    public void PartialPersonaStateDoesNotMarkFullStateOrOnline()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var partial = new CMsgClientPersonaState
+        {
+            status_flags = (uint)(
+                EClientPersonaStateFlag.Presence
+                | EClientPersonaStateFlag.PlayerName
+                | EClientPersonaStateFlag.GameExtraInfo
+            ),
+        };
+        partial.friends.Add(
+            new CMsgClientPersonaState.Friend { friendid = SteamId, persona_state = 1 }
+        );
+
+        session.OnPersonaState(partial);
+
+        var snapshot = session.GetPresenceSnapshot(SteamId.ToString());
+
+        Assert.False(snapshot.HasFullState);
+        Assert.False(snapshot.IsOnline);
+        Assert.Equal(0, snapshot.AppId);
+    }
+
+    [Fact]
+    public void PartialPersonaStateDoesNotOverwriteOnlineOrFullState()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var full = new CMsgClientPersonaState
+        {
+            status_flags = GameDataFlags | (uint)EClientPersonaStateFlag.Status,
+        };
+        full.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                persona_state = 1,
+                game_played_app_id = 730,
+                game_lobby_id = 55,
+            }
+        );
+        session.OnPersonaState(full);
+
+        var partial = new CMsgClientPersonaState
+        {
+            status_flags = (uint)(
+                EClientPersonaStateFlag.Presence | EClientPersonaStateFlag.GameExtraInfo
+            ),
+        };
+        partial.friends.Add(
+            new CMsgClientPersonaState.Friend { friendid = SteamId, persona_state = 0 }
+        );
+        session.OnPersonaState(partial);
+
+        var snapshot = session.GetPresenceSnapshot(SteamId.ToString());
+
+        Assert.True(snapshot.HasFullState);
+        Assert.True(snapshot.IsOnline);
+        Assert.Equal(730, snapshot.AppId);
+    }
+
+    [Fact]
     public async Task PresenceRequestWithoutConnectionReturnsCache()
     {
         var session = new SteamSession(NullLogger<SteamSession>.Instance);
@@ -231,6 +373,326 @@ public sealed class SteamSessionTests
         session.OnLoggedOff(result);
 
         Assert.Equal(replaced, session.IsSessionReplaced);
+    }
+
+    [Fact]
+    public void ChatInviteLobbyWithKnownPresenceEnqueuesInvite()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        AddFullPresence(session, appId: 1778820, lobbyId: 0);
+
+        session.OnChatInvite(EChatRoomType.Lobby, 109775241030330158, SteamId);
+
+        var invite = Assert.Single(session.TakePendingInvites());
+
+        Assert.Equal("76561197960287930", invite.SenderSteamId64);
+        Assert.Equal(1778820, invite.AppId);
+        Assert.Equal("109775241030330158", invite.LobbyId);
+        Assert.Null(invite.OwnerSteamId64);
+    }
+
+    [Fact]
+    public void ChatInviteAcceptsAppIdWhenCachedLobbyDiffers()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        AddFullPresence(session, appId: 1778820, lobbyId: 55);
+
+        session.OnChatInvite(EChatRoomType.Lobby, 109775241030330158, SteamId);
+
+        var invite = Assert.Single(session.TakePendingInvites());
+
+        Assert.Equal(1778820, invite.AppId);
+        Assert.Equal("109775241030330158", invite.LobbyId);
+    }
+
+    [Fact]
+    public void ChatInviteIgnoresNonLobbyRoomType()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        AddFullPresence(session, appId: 1778820, lobbyId: 55);
+
+        session.OnChatInvite(EChatRoomType.Friend, 109775241030330158, SteamId);
+        session.OnChatInvite(EChatRoomType.MUC, 109775241030330158, SteamId);
+
+        Assert.Empty(session.TakePendingInvites());
+    }
+
+    [Fact]
+    public void ChatInviteWithoutKnownAppIdIsSkipped()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        session.OnChatInvite(EChatRoomType.Lobby, 109775241030330158, SteamId);
+
+        Assert.Empty(session.TakePendingInvites());
+    }
+
+    [Fact]
+    public void ChatInviteWithZeroLobbyIdIsSkipped()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        AddFullPresence(session, appId: 1778820, lobbyId: 55);
+
+        session.OnChatInvite(EChatRoomType.Lobby, 0, SteamId);
+
+        Assert.Empty(session.TakePendingInvites());
+    }
+
+    [Fact]
+    public void ChatInviteLogsInformationWithSenderLobbyAndApp()
+    {
+        var logger = new RecordingLogger<SteamSession>();
+        var session = new SteamSession(logger);
+        AddFullPresence(session, appId: 1778820, lobbyId: 0);
+
+        session.OnChatInvite(EChatRoomType.Lobby, 109775241030330158, SteamId);
+
+        Assert.Contains(logger.Levels, level => level == LogLevel.Information);
+        Assert.Contains(
+            logger.Messages,
+            message =>
+                message.Contains("76561197960287930", StringComparison.Ordinal)
+                && message.Contains("109775241030330158", StringComparison.Ordinal)
+                && message.Contains("1778820", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void FriendInviteGameLogsInformationWithMetadataOnly()
+    {
+        var logger = new RecordingLogger<SteamSession>();
+        var session = new SteamSession(logger);
+        const string rawText =
+            "[lobbyinvite appid=\"1778820\" lobbyid=\"109775241234567890\"]x[/lobbyinvite]";
+
+        session.OnFriendMessage(EChatEntryType.InviteGame, SteamId, rawText);
+
+        Assert.Contains(logger.Levels, level => level == LogLevel.Information);
+        Assert.Contains(
+            logger.Messages,
+            message =>
+                message.Contains("76561197960287930", StringComparison.Ordinal)
+                && message.Contains(
+                    rawText.Length.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    StringComparison.Ordinal
+                )
+        );
+        Assert.DoesNotContain(
+            logger.Messages,
+            message => message.Contains(rawText, StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void InviteToGameWithKnownPresenceEnqueuesInvite()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var state = new CMsgClientPersonaState
+        {
+            status_flags = GameDataFlags | (uint)EClientPersonaStateFlag.Status,
+        };
+        state.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                persona_state = 1,
+                game_played_app_id = 730,
+                game_lobby_id = 55,
+            }
+        );
+        session.OnPersonaState(state);
+
+        session.OnInviteToGame(
+            new CMsgClientInviteToGame
+            {
+                steam_id_dest = 0,
+                steam_id_src = SteamId,
+                connect_string = "+connect_lobby 55",
+            }
+        );
+
+        var invite = Assert.Single(session.TakePendingInvites());
+
+        Assert.Equal("76561197960287930", invite.SenderSteamId64);
+        Assert.Equal(730, invite.AppId);
+        Assert.Equal("55", invite.LobbyId);
+        Assert.Null(invite.OwnerSteamId64);
+    }
+
+    [Fact]
+    public void InviteToGameAcceptsAppIdWhenCachedLobbyDiffers()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        var state = new CMsgClientPersonaState
+        {
+            status_flags = GameDataFlags | (uint)EClientPersonaStateFlag.Status,
+        };
+        state.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                persona_state = 1,
+                game_played_app_id = 730,
+                game_lobby_id = 55,
+            }
+        );
+        session.OnPersonaState(state);
+
+        session.OnInviteToGame(
+            new CMsgClientInviteToGame
+            {
+                steam_id_src = SteamId,
+                connect_string = "+connect_lobby 77",
+            }
+        );
+
+        var invite = Assert.Single(session.TakePendingInvites());
+
+        Assert.Equal(730, invite.AppId);
+        Assert.Equal("77", invite.LobbyId);
+    }
+
+    [Fact]
+    public void InviteToGameWithoutKnownAppIdIsSkipped()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        session.OnInviteToGame(
+            new CMsgClientInviteToGame
+            {
+                steam_id_src = SteamId,
+                connect_string = "+connect_lobby 55",
+            }
+        );
+
+        Assert.Empty(session.TakePendingInvites());
+    }
+
+    [Fact]
+    public void InviteToGameLogsInformationWithoutRawConnectString()
+    {
+        var logger = new RecordingLogger<SteamSession>();
+        var session = new SteamSession(logger);
+        var state = new CMsgClientPersonaState
+        {
+            status_flags = GameDataFlags | (uint)EClientPersonaStateFlag.Status,
+        };
+        state.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                persona_state = 1,
+                game_played_app_id = 730,
+            }
+        );
+        session.OnPersonaState(state);
+
+        session.OnInviteToGame(
+            new CMsgClientInviteToGame
+            {
+                steam_id_src = SteamId,
+                connect_string = "+connect_lobby 55 +secret_arg value",
+            }
+        );
+
+        Assert.Contains(logger.Levels, level => level == LogLevel.Information);
+        Assert.Contains(
+            logger.Messages,
+            message =>
+                message.Contains("76561197960287930", StringComparison.Ordinal)
+                && message.Contains("55", StringComparison.Ordinal)
+                && message.Contains("730", StringComparison.Ordinal)
+        );
+        Assert.DoesNotContain(
+            logger.Messages,
+            message => message.Contains("+connect_lobby 55", StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void FriendInviteGameEnqueuesParsedInvite()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        session.OnFriendMessage(
+            EChatEntryType.InviteGame,
+            SteamId,
+            "[lobbyinvite appid=\"1778820\" lobbyid=\"109775241234567890\"]x[/lobbyinvite]"
+        );
+
+        var invite = Assert.Single(session.TakePendingInvites());
+
+        Assert.Equal("76561197960287930", invite.SenderSteamId64);
+        Assert.Equal(1778820, invite.AppId);
+        Assert.Equal("109775241234567890", invite.LobbyId);
+        Assert.Null(invite.OwnerSteamId64);
+        Assert.Empty(session.TakePendingInvites());
+    }
+
+    [Fact]
+    public void FriendChatMessageWithJoinLobbyLinkEnqueuesInvite()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        session.OnFriendMessage(
+            EChatEntryType.ChatMsg,
+            SteamId,
+            "заходи steam://joinlobby/730/55/76561197960287930"
+        );
+
+        var invite = Assert.Single(session.TakePendingInvites());
+
+        Assert.Equal(730, invite.AppId);
+        Assert.Equal("55", invite.LobbyId);
+        Assert.Equal("76561197960287930", invite.OwnerSteamId64);
+    }
+
+    [Fact]
+    public void FriendChatMessageWithoutLinkIsIgnored()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+
+        session.OnFriendMessage(EChatEntryType.ChatMsg, SteamId, "просто привет");
+
+        Assert.Empty(session.TakePendingInvites());
+    }
+
+    [Fact]
+    public void UnrecognizedInviteGameIsLoggedOnDebugWithoutRawText()
+    {
+        var logger = new RecordingLogger<SteamSession>();
+        var session = new SteamSession(logger);
+        const string rawText = "секретное приватное сообщение пользователя";
+
+        session.OnFriendMessage(EChatEntryType.InviteGame, SteamId, rawText);
+
+        Assert.Empty(session.TakePendingInvites());
+        Assert.Contains(logger.Levels, level => level == LogLevel.Debug);
+        Assert.Contains(
+            logger.Messages,
+            message =>
+                message.Contains("76561197960287930", StringComparison.Ordinal)
+                && message.Contains("InviteGame", StringComparison.Ordinal)
+                && message.Contains(
+                    rawText.Length.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    StringComparison.Ordinal
+                )
+        );
+        Assert.DoesNotContain(
+            logger.Messages,
+            message => message.Contains(rawText, StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public async Task DisconnectClearsPendingInvites()
+    {
+        var session = new SteamSession(NullLogger<SteamSession>.Instance);
+        session.OnFriendMessage(EChatEntryType.InviteGame, SteamId, "steam://joinlobby/730/55");
+
+        await session.DisconnectAsync();
+
+        Assert.Empty(session.TakePendingInvites());
     }
 
     [Fact]
@@ -514,6 +976,24 @@ public sealed class SteamSessionTests
         cancellation.Cancel();
 
         await session.PumpAsync(callbacks, cancellation.Token);
+    }
+
+    private static void AddFullPresence(SteamSession session, uint appId, ulong lobbyId)
+    {
+        var state = new CMsgClientPersonaState
+        {
+            status_flags = GameDataFlags | (uint)EClientPersonaStateFlag.Status,
+        };
+        state.friends.Add(
+            new CMsgClientPersonaState.Friend
+            {
+                friendid = SteamId,
+                persona_state = 1,
+                game_played_app_id = appId,
+                game_lobby_id = lobbyId,
+            }
+        );
+        session.OnPersonaState(state);
     }
 
     private static SteamFriends CreateFriends()

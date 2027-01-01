@@ -222,4 +222,35 @@ public class SteamController(
 
         return Ok(OperationResult<IReadOnlyList<SteamTargetStateDto>>.Ok(states));
     }
+
+    [HttpGet("settings")]
+    public async Task<ActionResult<OperationResult<SteamSettingsDto>>> GetSettings(
+        CancellationToken cancellationToken = default
+    )
+    {
+        var result = await settings.GetSettingsAsync(cancellationToken);
+
+        return Ok(OperationResult<SteamSettingsDto>.Ok(result));
+    }
+
+    [HttpPut("settings")]
+    public async Task<ActionResult<OperationResult<SteamSettingsDto>>> UpdateSettings(
+        [FromBody] SteamSettingsRequest request,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (request?.ForwardLobbyInvites is not bool forwardLobbyInvites)
+        {
+            return Ok(
+                OperationResult<SteamSettingsDto>.Fail("Не указано поле forwardLobbyInvites.")
+            );
+        }
+
+        var result = await settings.UpdateSettingsAsync(
+            new SteamSettingsRequest(forwardLobbyInvites),
+            cancellationToken
+        );
+
+        return Ok(OperationResult<SteamSettingsDto>.Ok(result));
+    }
 }

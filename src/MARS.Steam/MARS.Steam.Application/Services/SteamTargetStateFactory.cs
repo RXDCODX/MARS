@@ -1,3 +1,4 @@
+using System.Globalization;
 using MARS.Shared.Constants.Steam;
 using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
@@ -25,7 +26,8 @@ public sealed class SteamTargetStateFactory(ISteamSession session) : ISteamTarge
             target.LastAppId,
             target.LastLobbyId,
             ResolveStatus(target),
-            target.UpdatedAtUtc
+            target.UpdatedAtUtc,
+            ResolveCheck(target)
         );
 
     private string ResolveStatus(SteamTarget target)
@@ -44,5 +46,61 @@ public sealed class SteamTargetStateFactory(ISteamSession session) : ISteamTarge
         return string.IsNullOrEmpty(target.LastLobbyId)
             ? SteamTargetStatus.NotInLobby
             : SteamTargetStatus.InLobby;
+    }
+
+    private SteamTargetCheckDto ResolveCheck(SteamTarget target)
+    {
+        if (!session.IsConnected)
+        {
+            return new(
+                false,
+                SteamTargetCheckConstants.AccountOfflineCode,
+                SteamTargetCheckConstants.AccountOfflineMessage
+            );
+        }
+
+        if (!session.IsFriend(target.SteamId64))
+        {
+            return new(
+                false,
+                SteamTargetCheckConstants.NotFriendCode,
+                SteamTargetCheckConstants.NotFriendMessage
+            );
+        }
+
+        var snapshot = session.GetPresenceSnapshot(target.SteamId64);
+
+        if (!snapshot.HasFullState)
+        {
+            return new(
+                false,
+                SteamTargetCheckConstants.PresenceMissingCode,
+                SteamTargetCheckConstants.PresenceMissingMessage
+            );
+        }
+
+        if (!snapshot.IsOnline)
+        {
+            return new(
+                false,
+                SteamTargetCheckConstants.TargetOfflineCode,
+                SteamTargetCheckConstants.TargetOfflineMessage
+            );
+        }
+
+        if (snapshot.AppId != 0 && !target.AppIds.Contains(snapshot.AppId))
+        {
+            return new(
+                false,
+                SteamTargetCheckConstants.UntrackedGameCode,
+                string.Format(
+                    CultureInfo.InvariantCulture,
+                    SteamTargetCheckConstants.UntrackedGameMessageFormat,
+                    snapshot.AppId
+                )
+            );
+        }
+
+        return new(true, SteamTargetCheckConstants.OkCode, SteamTargetCheckConstants.OkMessage);
     }
 }

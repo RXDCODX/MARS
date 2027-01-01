@@ -5,6 +5,8 @@ import {
   type SteamAccountDto,
   type SteamCredentialsRequest,
   type SteamLoginStatusDto,
+  type SteamSettingsDto,
+  type SteamSettingsRequest,
   type SteamSnapshotDto,
   type SteamStreamerDto,
   type SteamStreamerRequest,
@@ -18,6 +20,7 @@ interface SteamStoreState {
   account: SteamAccountDto | null;
   streamers: SteamStreamerDto[];
   targetStates: Record<number, SteamTargetStateDto>;
+  settings: SteamSettingsDto | null;
   isLoading: boolean;
   error: string | null;
   qrChallengeUrl: string | null;
@@ -52,6 +55,8 @@ interface SteamStoreState {
   ) => Promise<SteamTargetDto>;
   deleteTarget: (id: number) => Promise<void>;
   inviteTarget: (id: number) => Promise<string>;
+
+  updateSettings: (request: SteamSettingsRequest) => Promise<SteamSettingsDto>;
 }
 
 const toStateMap = (
@@ -88,6 +93,7 @@ export const useSteamStore = create<SteamStoreState>(set => ({
   account: null,
   streamers: [],
   targetStates: {},
+  settings: null,
   isLoading: true,
   error: null,
   qrChallengeUrl: null,
@@ -98,16 +104,19 @@ export const useSteamStore = create<SteamStoreState>(set => ({
     set({ isLoading: true, error: null });
 
     try {
-      const [account, streamers, states] = await Promise.all([
+      const [account, streamers, states, settings] = await Promise.all([
         steamApi.getAccount(),
         steamApi.listStreamers(),
         steamApi.getState(),
+        // Сбой настроек не должен ломать загрузку остальных данных страницы.
+        steamApi.getSettings().catch(() => null),
       ]);
 
       set({
         account,
         streamers: streamers.map(withTargets),
         targetStates: toStateMap(states),
+        settings,
         isLoading: false,
         error: null,
       });
@@ -262,6 +271,13 @@ export const useSteamStore = create<SteamStoreState>(set => ({
   },
 
   inviteTarget: id => steamApi.inviteTarget(id),
+
+  updateSettings: async request => {
+    const updated = await steamApi.updateSettings(request);
+    set({ settings: updated });
+
+    return updated;
+  },
 }));
 
 export const selectStreamers = (state: SteamStoreState) => state.streamers;
