@@ -111,7 +111,6 @@ message ChangeStreamGameRequest {
 message ChangeStreamGameResult {
   bool success = 1;
   string game_name = 2;
-  repeated string candidates = 3;
   bool failed = 4;
 }
 
