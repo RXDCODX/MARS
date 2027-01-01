@@ -1,0 +1,1 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{n as t,t as n}from"./useInjectStyles-BQeDnE5z.js";var r;function i(){return(i=e((()=>{n(),r=({styles:e,id:n})=>(t(e,n),null)})))()}function a(){return(a=e((()=>{i()})))()}export{r as n,i as r,a as t};

@@ -1,0 +1,21 @@
+import{n as e}from"./rolldown-runtime-C0FnF6B9.js";import{a as t}from"./data-contracts-DkIqpk8c.js";import{t as n}from"./api-CKQ6QWNb.js";import{t as r}from"./jsx-runtime-CA2T8_y1.js";import{i,n as a,r as o,t as s}from"./StreamOverlayHost-CH9KkMVM.js";import{n as c,t as l}from"./seedOverlayStore-OSweTTUj.js";var u,d,f,p,m,h,g,_,v,y,b,x,S,C;function w(){return(w=e((()=>{n(),a(),i(),l(),u=r(),d=(e,n=t.Video)=>(window.localStorage.setItem(o,e),c({videoState:n}),(0,u.jsx)(s,{})),f={title:`Stream Components/SoundRequest/StreamOverlay/Compact`,component:s,parameters:{layout:`fullscreen`,docs:{description:{component:`Те же варианты оверлея в реальном кадре OBS-источника: 400×400 в углу сцены. Смотрите историю в окне 400×400 — именно в таком размере виджет попадает в сцену.`}}},tags:[`autodocs`],render:()=>d(`vinyl`)},p={render:()=>d(`classic`)},m={render:()=>d(`vinyl`)},h={render:()=>d(`cassette`)},g={render:()=>d(`polaroid`)},_={render:()=>d(`neon`)},v={render:()=>d(`pixel`)},y={render:()=>d(`terminal`)},b={render:()=>d(`poster`)},x={render:()=>d(`neon`,t.NoVideo)},S={render:()=>d(`neon`,t.AudioOnly)},p.parameters={...p.parameters,docs:{...p.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("classic")
+}`,...p.parameters?.docs?.source}}},m.parameters={...m.parameters,docs:{...m.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("vinyl")
+}`,...m.parameters?.docs?.source}}},h.parameters={...h.parameters,docs:{...h.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("cassette")
+}`,...h.parameters?.docs?.source}}},g.parameters={...g.parameters,docs:{...g.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("polaroid")
+}`,...g.parameters?.docs?.source}}},_.parameters={..._.parameters,docs:{..._.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("neon")
+}`,..._.parameters?.docs?.source}}},v.parameters={...v.parameters,docs:{...v.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("pixel")
+}`,...v.parameters?.docs?.source}}},y.parameters={...y.parameters,docs:{...y.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("terminal")
+}`,...y.parameters?.docs?.source}}},b.parameters={...b.parameters,docs:{...b.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("poster")
+}`,...b.parameters?.docs?.source}}},x.parameters={...x.parameters,docs:{...x.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("neon", PlayerStateVideoStateEnum.NoVideo)
+}`,...x.parameters?.docs?.source},description:{story:`Без видео: вместо кадра — плашка на прозрачном фоне.`,...x.parameters?.docs?.description}}},S.parameters={...S.parameters,docs:{...S.parameters?.docs,source:{originalSource:`{
+  render: () => renderCompact("neon", PlayerStateVideoStateEnum.AudioOnly)
+}`,...S.parameters?.docs?.source},description:{story:`Только аудио: кадр полностью прозрачный, в нём нет ни одного элемента.`,...S.parameters?.docs?.description}}},C=[`Classic`,`Vinyl`,`Cassette`,`Polaroid`,`Neon`,`Pixel`,`Terminal`,`Poster`,`NoVideo`,`AudioOnly`]})))()}w();export{S as AudioOnly,h as Cassette,p as Classic,_ as Neon,x as NoVideo,v as Pixel,g as Polaroid,b as Poster,y as Terminal,m as Vinyl,C as __namedExportsOrder,f as default};
