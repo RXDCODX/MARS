@@ -676,6 +676,20 @@ describe("SteamPage (таблицы, модалки, удаление, обно�
     expect(toggle).toBeChecked();
   });
 
+  it("при сбое загрузки настроек показывает выключенный и недоступный переключатель", async () => {
+    mocks.getSettings.mockRejectedValue(new Error("настройки недоступны"));
+    renderPage();
+
+    const toggle = await screen.findByRole("switch", {
+      name: "Пересылать приглашения из ЛС",
+    });
+
+    await waitFor(() => {
+      expect(toggle).toBeDisabled();
+    });
+    expect(toggle).not.toBeChecked();
+  });
+
   it("блокирует кнопку «Пригласить» на время запроса", async () => {
     mocks.getState.mockResolvedValue([{ ...state, status: "не в друзьях" }]);
     const { promise, resolve } = Promise.withResolvers<string>();
