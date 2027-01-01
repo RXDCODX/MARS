@@ -14,6 +14,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `service-api-key/`           | Диалог API-ключа сервиса: desktop и mobile, светлая и тёмная тема, reduced motion                                                                                  |
 | `sr-player/`                 | Варианты оформления плеера SR и их состояния, модалка «Заказать трек» и аудио-заглушка YouTube-трека                                                                                                                       |
 | `sr-state-driven-player/`    | Пульт и primary-оверлей SR: свой media-движок, пауза/продолжение без перезагрузки буфера, перемотка и прогресс без рывков                                          |
+| `sound-request-browser-track/` | Плеер и primary-оверлей SoundRequest с треком из браузера при пустом SoundRequest: пустой плеер до, YouTube и SoundCloud после, бейдж «Браузер» и прогресс Corner Card |
 | `storybook-emoji-particles/` | Storybook-история EmojiParticlesEffect с эмодзи 7TV, BTTV, FFZ и Twitch                                                                                            |
 | `soundcloud-support/`        | Обложка SoundCloud вместо видео в Classic, Header Bar и Blur Stage: пары до/после                                                                                  |
 | `steam-friend-invite/`       | Страница `/steam`: кнопка «Пригласить» у цели «Не в друзьях», состояние загрузки и тосты успеха/ошибки                                                              |
