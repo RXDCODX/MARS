@@ -177,6 +177,8 @@ export const useOverlayInfo = (): OverlayTrackInfo => {
       !isBrowserTrack && videoState === PlayerStateVideoStateEnum.AudioOnly,
     isBrowserTrack,
     browserTrack: browserView,
-    hasDuration: browserView ? browserView.hasDuration : durationSeconds > 0,
+    // Для обычного трека прогресс показывался всегда, даже без длительности;
+    // скрывать его можно только у browserTrack, где длительности может не быть.
+    hasDuration: browserView ? browserView.hasDuration : true,
   };
 };

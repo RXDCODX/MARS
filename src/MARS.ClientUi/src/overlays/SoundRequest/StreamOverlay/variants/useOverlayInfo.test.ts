@@ -32,7 +32,7 @@ function installManualRaf() {
   };
 }
 
-const withTrackState = () =>
+const withTrackState = (duration = "PT3M30S") =>
   ({
     state: PlayerStateStateEnum.Playing,
     videoState: PlayerStateVideoStateEnum.Video,
@@ -43,7 +43,7 @@ const withTrackState = () =>
         id: "t1",
         trackName: "Song",
         authors: ["A", "B"],
-        duration: "PT3M30S",
+        duration,
         artworkUrl: "https://example.test/cover.jpg",
       },
     },
@@ -222,5 +222,18 @@ describe("useOverlayInfo", () => {
     expect(result.current.isVideoMode).toBe(false);
     expect(result.current.isAudioOnly).toBe(false);
     expect(result.current.browserTrack?.platformLabel).toBe("Яндекс.Музыка");
+  });
+
+  it("для обычного трека без длительности сохраняет прогресс и формат времени", () => {
+    useStreamOverlayStore.setState({
+      playerState: withTrackState("PT0S"),
+    });
+
+    const { result } = renderHook(() => useOverlayInfo());
+
+    expect(result.current.isBrowserTrack).toBe(false);
+    expect(result.current.durationSeconds).toBe(0);
+    expect(result.current.hasDuration).toBe(true);
+    expect(result.current.durationLabel).toBe("0:00");
   });
 });
