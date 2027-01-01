@@ -1,5 +1,6 @@
 using MARS.Steam.Infrastructure.Steam;
 using MARS.Steam.Tests.Fakes;
+using Microsoft.Extensions.Logging;
 using SteamKit2;
 using SteamKit2.Internal;
 
@@ -20,6 +21,43 @@ public sealed class SteamCallbackProbeTests
         probe.HandleMsg(new FakePacketMessage(EMsg.Heartbeat));
 
         Assert.False(raised);
+    }
+
+    [Fact]
+    public void IncomingMessageIsLoggedWithPayloadPreview()
+    {
+        var logger = new RecordingLogger<SteamCallbackProbe>();
+        var probe = new SteamCallbackProbe(logger);
+        var data = new byte[] { 1, 2, 3, 4, 5 };
+
+        probe.HandleMsg(new FakePacketMessage(EMsg.Heartbeat, data));
+
+        Assert.Contains(logger.Levels, level => level == LogLevel.Information);
+        Assert.Contains(
+            logger.Messages,
+            message =>
+                message.Contains("300", StringComparison.Ordinal)
+                && message.Contains("5 bytes", StringComparison.Ordinal)
+                && message.Contains(Convert.ToBase64String(data), StringComparison.Ordinal)
+        );
+    }
+
+    [Fact]
+    public void PayloadPreviewIsLimitedTo300Bytes()
+    {
+        var logger = new RecordingLogger<SteamCallbackProbe>();
+        var probe = new SteamCallbackProbe(logger);
+        var data = Enumerable.Range(0, 400).Select(index => (byte)index).ToArray();
+
+        probe.HandleMsg(new FakePacketMessage(EMsg.Heartbeat, data));
+
+        Assert.Contains(
+            logger.Messages,
+            message =>
+                message.Contains("400 bytes", StringComparison.Ordinal)
+                && message.Contains(Convert.ToBase64String(data, 0, 300), StringComparison.Ordinal)
+                && !message.Contains(Convert.ToBase64String(data), StringComparison.Ordinal)
+        );
     }
 
     [Fact]
