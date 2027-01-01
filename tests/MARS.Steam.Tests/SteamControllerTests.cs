@@ -22,6 +22,7 @@ public sealed class SteamControllerTests
     private readonly FakeSteamSession _session = new();
     private readonly FakeSteamLoginSession _login = new();
     private readonly StubStatusService _status = new();
+    private readonly InMemoryServiceSettingsRepository _serviceSettings = new();
 
     private static readonly CancellationToken Token = TestContext.Current.CancellationToken;
 
@@ -245,7 +246,12 @@ public sealed class SteamControllerTests
                     null,
                     null,
                     "не в лобби",
-                    DateTime.UtcNow
+                    DateTime.UtcNow,
+                    new SteamTargetCheckDto(
+                        true,
+                        MARS.Shared.Constants.Steam.SteamTargetCheckConstants.OkCode,
+                        MARS.Shared.Constants.Steam.SteamTargetCheckConstants.OkMessage
+                    )
                 ),
             ]
         );
@@ -256,6 +262,26 @@ public sealed class SteamControllerTests
         Assert.Single(value.Result!);
     }
 
+    [Fact]
+    public async Task SettingsAreReadAndUpdated()
+    {
+        var controller = Controller();
+
+        var initial = ReadValue<SteamSettingsDto>(await controller.GetSettings(Token));
+
+        Assert.True(initial.Result?.ForwardLobbyInvites);
+
+        var updated = ReadValue<SteamSettingsDto>(
+            await controller.UpdateSettings(new SteamSettingsRequest(false), Token)
+        );
+
+        Assert.False(updated.Result?.ForwardLobbyInvites);
+
+        var loaded = ReadValue<SteamSettingsDto>(await controller.GetSettings(Token));
+
+        Assert.False(loaded.Result?.ForwardLobbyInvites);
+    }
+
     private SteamController Controller() =>
         new(
             new SteamSettingsService(
@@ -264,6 +290,7 @@ public sealed class SteamControllerTests
                 _targets,
                 _profiles,
                 _session,
+                _serviceSettings,
                 TimeProvider.System,
                 new RecordingActivityLogger(),
                 NullLogger<SteamSettingsService>.Instance

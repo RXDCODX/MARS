@@ -30,6 +30,7 @@ public sealed class SteamDependencyInjectionTests
         AssertRegistered<ISteamSession, SteamSession>(services);
         AssertRegistered<ISteamLoginSession, SteamLoginSession>(services);
         AssertRegistered<ISteamPresenceProcessor, SteamPresenceProcessor>(services);
+        AssertRegistered<ISteamInviteProcessor, SteamInviteProcessor>(services);
         AssertRegistered<ISteamStatusService, SteamStatusService>(services);
         AssertRegistered<ISteamTargetStateFactory, SteamTargetStateFactory>(services);
         AssertRegistered<ISteamMessageSender, GrpcSteamMessageSender>(services);
@@ -51,6 +52,7 @@ public sealed class SteamDependencyInjectionTests
         AssertRegistered<ISteamStreamerRepository, SteamStreamerRepository>(services);
         AssertRegistered<ISteamTargetRepository, SteamTargetRepository>(services);
         AssertRegistered<ISteamAppNameRepository, SteamAppNameRepository>(services);
+        AssertRegistered<ISteamServiceSettingsRepository, SteamServiceSettingsRepository>(services);
     }
 
     private static void AssertRegistered<TService, TImplementation>(IServiceCollection services)

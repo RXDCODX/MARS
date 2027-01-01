@@ -1,5 +1,6 @@
 using System.Globalization;
 using MARS.Shared.Kernel.Observability;
+using MARS.Steam.Application.Models;
 using MARS.Steam.Application.Ports;
 using MARS.Steam.Application.Services;
 using MARS.Steam.Domain.Entities;
@@ -22,6 +23,7 @@ public sealed class SteamPresenceWorker(
     ISteamAccountRepository accounts,
     ISteamTargetRepository targets,
     ISteamPresenceProcessor processor,
+    ISteamInviteProcessor invites,
     ISteamTargetStateFactory states,
     ISteamStateNotifier notifier,
     SteamConnectionState connectionState,
@@ -43,7 +45,8 @@ public sealed class SteamPresenceWorker(
     private const string SessionReplacedMessage =
         "Сессия Steam заменена входом с того же аккаунта в другом месте. Войдите заново или остановите второй стенд.";
 
-    private readonly Dictionary<long, string> _publishedTargetStates = [];
+    private readonly Dictionary<long, SteamTargetStateDto> _publishedTargetStates = [];
+    private readonly ISteamInviteProcessor _invites = invites;
 
     private string? _rejectedToken;
     private string? _lastAttemptToken;
@@ -206,6 +209,7 @@ public sealed class SteamPresenceWorker(
         if (enabled.Count == 0)
         {
             _publishedTargetStates.Clear();
+            await ProcessPendingInvitesAsync(stoppingToken);
 
             return;
         }
@@ -218,8 +222,12 @@ public sealed class SteamPresenceWorker(
         var presences = await session.RequestPresenceAsync(steamIds, stoppingToken);
 
         await processor.ProcessAsync(enabled, presences, stoppingToken);
+        await ProcessPendingInvitesAsync(stoppingToken);
         await PublishTargetStatesAsync(enabled, stoppingToken);
     }
+
+    private Task ProcessPendingInvitesAsync(CancellationToken stoppingToken) =>
+        _invites.ProcessAsync(session.TakePendingInvites(), stoppingToken);
 
     private async Task PublishTargetStatesAsync(
         IReadOnlyList<SteamTarget> targetsToPublish,
@@ -236,15 +244,15 @@ public sealed class SteamPresenceWorker(
             active.Add(state.TargetId);
 
             if (
-                _publishedTargetStates.TryGetValue(state.TargetId, out var previousStatus)
-                && string.Equals(previousStatus, state.Status, StringComparison.Ordinal)
+                _publishedTargetStates.TryGetValue(state.TargetId, out var previous)
+                && previous == state
             )
             {
                 continue;
             }
 
             await notifier.TargetStateChangedAsync(state, cancellationToken);
-            _publishedTargetStates[state.TargetId] = state.Status;
+            _publishedTargetStates[state.TargetId] = state;
         }
 
         foreach (

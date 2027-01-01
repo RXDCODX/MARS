@@ -18,7 +18,42 @@ public sealed class SteamSettingsServiceTests
     private readonly InMemoryTargetRepository _targets = new();
     private readonly StubProfileResolver _profiles = new();
     private readonly FakeSteamSession _session = new();
+    private readonly InMemoryServiceSettingsRepository _serviceSettings = new();
     private readonly RecordingActivityLogger _activity = new();
+
+    [Fact]
+    public async Task SettingsDefaultToForwardInvitesEnabled()
+    {
+        var settings = await Service().GetSettingsAsync(TestContext.Current.CancellationToken);
+
+        Assert.True(settings.ForwardLobbyInvites);
+    }
+
+    [Fact]
+    public async Task UpdateSettingsPersistsValueAndLogsActivity()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var service = Service();
+
+        var updated = await service.UpdateSettingsAsync(
+            new SteamSettingsRequest(false),
+            cancellationToken
+        );
+
+        Assert.False(updated.ForwardLobbyInvites);
+        Assert.False(_serviceSettings.Settings.ForwardLobbyInvites);
+
+        var loaded = await service.GetSettingsAsync(cancellationToken);
+
+        Assert.False(loaded.ForwardLobbyInvites);
+        Assert.Contains(
+            _activity.Entries,
+            entry =>
+                entry.Category == "steam-settings"
+                && entry.Action == "settings-updated"
+                && entry.Outcome == BusinessActivityOutcome.Succeeded
+        );
+    }
 
     [Fact]
     public async Task AccountIsReturnedOrNull()
@@ -642,6 +677,7 @@ public sealed class SteamSettingsServiceTests
             targets ?? _targets,
             _profiles,
             _session,
+            _serviceSettings,
             new FixedTimeProvider(new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero)),
             _activity,
             logger ?? NullLogger<SteamSettingsService>.Instance

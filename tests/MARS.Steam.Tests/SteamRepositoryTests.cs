@@ -260,6 +260,44 @@ public sealed class SteamRepositoryTests : IDisposable
         await repository.DeleteAsync(cancellationToken);
     }
 
+    [Fact]
+    public async Task ServiceSettingsDefaultToTrueAndSurviveRoundTrip()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var repository = new SteamServiceSettingsRepository(_factory);
+
+        var initial = await repository.GetAsync(cancellationToken);
+
+        Assert.Equal(1, initial.Id);
+        Assert.True(initial.ForwardLobbyInvites);
+
+        initial.ForwardLobbyInvites = false;
+        await repository.SaveAsync(initial, cancellationToken);
+
+        var reloaded = await new SteamServiceSettingsRepository(_factory).GetAsync(
+            cancellationToken
+        );
+
+        Assert.False(reloaded.ForwardLobbyInvites);
+    }
+
+    [Fact]
+    public async Task ServiceSettingsFallBackToDefaultWhenRowIsMissing()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        await using (var context = await _factory.CreateDbContextAsync(cancellationToken))
+        {
+            await context.ServiceSettings.ExecuteDeleteAsync(cancellationToken);
+        }
+
+        var settings = await new SteamServiceSettingsRepository(_factory).GetAsync(
+            cancellationToken
+        );
+
+        Assert.True(settings.ForwardLobbyInvites);
+    }
+
     private async Task<long> SeedStreamerAsync(
         CancellationToken cancellationToken,
         bool enabled = true
