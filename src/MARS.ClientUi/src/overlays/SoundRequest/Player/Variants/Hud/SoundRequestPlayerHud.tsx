@@ -16,6 +16,7 @@ import { useCallback, useMemo } from "react";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { assetUrl } from "@/shared/utils/publicAsset";
 
+import { BrowserTrackBadge } from "../../../shared";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import { RequesterInline } from "../../components/RequesterInline";
@@ -70,7 +71,8 @@ export function SoundRequestPlayerHud() {
   const transport = usePlayerTransport();
   const seekHandlers = useSeekableProgress(
     transport.durationSeconds,
-    () => transport.progressRatio
+    () => transport.progressRatio,
+    transport.isBrowserTrack
   );
   const waitFor = useQueueWaitLabels();
   const queueSnapshot = usePlayerQueueSnapshot();
@@ -98,9 +100,16 @@ export function SoundRequestPlayerHud() {
     progressRatio,
     elapsedSeconds,
     durationSeconds,
+    isBrowserTrack,
+    browserTrack,
+    trackControlsDisabled,
   } = transport;
 
   const controlsDisabled = loading || !actions;
+  const progressAriaText =
+    browserTrack && !browserTrack.hasDuration
+      ? elapsedLabel
+      : `${elapsedLabel} из ${durationLabel}`;
   const spectrum = useMemo(
     () => buildSpectrum(currentTrack?.id ?? "empty"),
     [currentTrack?.id]
@@ -186,6 +195,8 @@ export function SoundRequestPlayerHud() {
                   twitchId={currentQueueItem.requestedByTwitchId}
                   waitLabel={waitFor(currentQueueItem)}
                 />
+              ) : browserTrack ? (
+                browserTrack.badgeLabel
               ) : (
                 "no-requester"
               )}
@@ -199,14 +210,23 @@ export function SoundRequestPlayerHud() {
             {currentTrack?.trackName ?? "НЕТ СИГНАЛА"}
           </h1>
           <p className={styles.authors}>
-            {currentTrack
-              ? getAuthorsString(currentTrack.authors)
-              : "добавьте трек в поток"}
+            {browserTrack
+              ? browserTrack.subtitle
+              : currentTrack
+                ? getAuthorsString(currentTrack.authors)
+                : "добавьте трек в поток"}
           </p>
-          <TrackPlatformBadge
-            track={currentTrack}
-            className={styles.platformBadge}
-          />
+          {browserTrack ? (
+            <BrowserTrackBadge
+              view={browserTrack}
+              className={styles.platformBadge}
+            />
+          ) : (
+            <TrackPlatformBadge
+              track={currentTrack}
+              className={styles.platformBadge}
+            />
+          )}
 
           <dl className={styles.readouts}>
             <div>
@@ -215,7 +235,11 @@ export function SoundRequestPlayerHud() {
             </div>
             <div>
               <dt>ПРОЙДЕНО</dt>
-              <dd>{Math.round(progressRatio * 100)}%</dd>
+              <dd>
+                {isBrowserTrack && browserTrack && !browserTrack.hasDuration
+                  ? "—"
+                  : `${Math.round(progressRatio * 100)}%`}
+              </dd>
             </div>
             <div>
               <dt>РЕЖИМ</dt>
@@ -231,7 +255,9 @@ export function SoundRequestPlayerHud() {
           <div className={styles.panelHeader}>
             <h2 className={styles.panelLabel}>TRANSMISSION</h2>
             <span className={styles.panelValue}>
-              {elapsedLabel} / {durationLabel}
+              {browserTrack
+                ? browserTrack.timeLabel
+                : `${elapsedLabel} / ${durationLabel}`}
             </span>
           </div>
 
@@ -252,13 +278,14 @@ export function SoundRequestPlayerHud() {
           <div
             className={styles.progress}
             role="progressbar"
-            tabIndex={0}
+            tabIndex={isBrowserTrack ? -1 : 0}
+            aria-disabled={isBrowserTrack || undefined}
             {...seekHandlers}
             aria-label="Прогресс трека"
             aria-valuemin={0}
             aria-valuemax={durationSeconds}
             aria-valuenow={elapsedSeconds}
-            aria-valuetext={`${elapsedLabel} из ${durationLabel}`}
+            aria-valuetext={progressAriaText}
           >
             <span
               className={styles.progressFill}
@@ -271,7 +298,7 @@ export function SoundRequestPlayerHud() {
               type="button"
               className={styles.hudButton}
               onClick={() => actions?.handlePlayPrevious()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Предыдущий трек"
               title="Предыдущий трек"
             >
@@ -281,7 +308,7 @@ export function SoundRequestPlayerHud() {
               type="button"
               className={`${styles.hudButton} ${styles.hudButtonPrimary}`}
               onClick={() => actions?.handleTogglePlayPause()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label={isPlaying ? "Пауза" : "Воспроизвести"}
               title={isPlaying ? "Пауза" : "Воспроизвести"}
             >
@@ -295,7 +322,7 @@ export function SoundRequestPlayerHud() {
               type="button"
               className={styles.hudButton}
               onClick={() => actions?.handleStop()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Остановить"
               title="Остановить"
             >
@@ -305,7 +332,7 @@ export function SoundRequestPlayerHud() {
               type="button"
               className={styles.hudButton}
               onClick={() => actions?.handleSkip()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label="Следующий трек"
               title="Следующий трек"
             >
@@ -359,7 +386,7 @@ export function SoundRequestPlayerHud() {
               type="button"
               className={styles.hudButton}
               onClick={() => actions?.handleToggleVideoState()}
-              disabled={controlsDisabled}
+              disabled={trackControlsDisabled}
               aria-label={`Режим показа: ${modeLabel}. Переключить`}
             >
               {videoState === PlayerStateVideoStateEnum.NoVideo ? (

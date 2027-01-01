@@ -19,6 +19,10 @@ export function StreamOverlay({ className, isPrimary = false }: Properties) {
   const currentQueueItem = useStreamOverlayStore(
     state => state.playerState?.currentQueueItem ?? null
   );
+  const browserTrack = useStreamOverlayStore(
+    state => state.playerState?.browserTrack ?? null
+  );
+  const hasBrowserTrack = Boolean(browserTrack) && !currentQueueItem;
   const videoState = useStreamOverlayStore(
     state => state.playerState?.videoState
   );
@@ -65,7 +69,7 @@ export function StreamOverlay({ className, isPrimary = false }: Properties) {
     };
   }, [handleUserInteraction, hasUserInteracted]);
 
-  if (!currentQueueItem) {
+  if (!currentQueueItem && !hasBrowserTrack) {
     if (isAudioOnly) {
       return (
         <div

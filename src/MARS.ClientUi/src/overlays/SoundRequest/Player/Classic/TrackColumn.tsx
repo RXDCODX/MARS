@@ -23,6 +23,10 @@ import { useShallow } from "zustand/react/shallow";
 
 import { PlayerStateStateEnum } from "@/shared/api";
 
+import {
+  browserTrackToBaseTrackInfo,
+  useBrowserTrackViewModel,
+} from "../../shared";
 import { TrackPlatformBadge } from "../components/TrackPlatformBadge";
 import { useQueueActions } from "../hooks";
 import {
@@ -45,6 +49,8 @@ function TrackColumnComponent({
   const {
     currentTrack,
     currentQueueItemId,
+    hasCurrentQueueItem,
+    browserTrackSource,
     isPlaying,
     queue,
     history,
@@ -53,12 +59,23 @@ function TrackColumnComponent({
     useShallow(state => ({
       currentTrack: state.playerState?.currentQueueItem?.track || null,
       currentQueueItemId: state.playerState?.currentQueueItem?.id,
+      hasCurrentQueueItem: Boolean(state.playerState?.currentQueueItem),
+      browserTrackSource: state.playerState?.browserTrack ?? null,
       isPlaying: state.playerState?.state === PlayerStateStateEnum.Playing,
       queue: state.queue,
       history: state.history,
       viewMode: state.viewMode,
     }))
   );
+
+  const isBrowserTrack = Boolean(browserTrackSource) && !hasCurrentQueueItem;
+  const browserTrack = useBrowserTrackViewModel(
+    isBrowserTrack ? browserTrackSource : null
+  );
+  const browserDisplayTrack =
+    browserTrack && browserTrackSource
+      ? browserTrackToBaseTrackInfo(browserTrackSource, browserTrack)
+      : null;
 
   // Получаем обработчики из хука
   const {
@@ -72,7 +89,7 @@ function TrackColumnComponent({
   } = useQueueActions(styles.pairHovered);
 
   // Используем переименованные переменные
-  const current = currentTrack;
+  const current = browserDisplayTrack ?? currentTrack;
 
   // Очередь без текущего трека
   const queueWithoutCurrent = useMemo(
@@ -94,8 +111,9 @@ function TrackColumnComponent({
             <TrackItem
               key={`current-${current.id}`}
               track={current}
+              browserTrackView={browserDisplayTrack ? browserTrack : null}
               isCurrent
-              isPlaying={isPlaying}
+              isPlaying={isPlaying || Boolean(browserTrack)}
               onMouseEnter={() => handleItemHover(current.id, true)}
               onMouseLeave={() => handleItemHover(current.id, false)}
             />
@@ -147,8 +165,9 @@ function TrackColumnComponent({
             <TrackItem
               key={`current-${current.id}`}
               track={current}
+              browserTrackView={browserDisplayTrack ? browserTrack : null}
               isCurrent
-              isPlaying={isPlaying}
+              isPlaying={isPlaying || Boolean(browserTrack)}
               onMouseEnter={() => handleItemHover(current.id, true)}
               onMouseLeave={() => handleItemHover(current.id, false)}
             />
@@ -197,8 +216,9 @@ function TrackColumnComponent({
             <TrackItem
               key={`current-${current.id}`}
               track={current}
+              browserTrackView={browserDisplayTrack ? browserTrack : null}
               isCurrent
-              isPlaying={isPlaying}
+              isPlaying={isPlaying || Boolean(browserTrack)}
               onMouseEnter={() => handleItemHover(current.id, true)}
               onMouseLeave={() => handleItemHover(current.id, false)}
             />
@@ -212,6 +232,8 @@ function TrackColumnComponent({
   }, [
     viewMode,
     current,
+    browserDisplayTrack,
+    browserTrack,
     queueWithoutCurrent,
     history,
     isPlaying,

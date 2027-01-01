@@ -9,12 +9,15 @@ import { usePlayerStore } from "../../../stores/usePlayerStore";
 import styles from "../../SoundRequestPlayerClassic.module.scss";
 
 function VideoStateButtonComponent() {
-  const { videoState, loading, actions } = usePlayerStore(
+  const { videoState, loading, actions, isBrowserTrack } = usePlayerStore(
     useShallow(state => ({
       videoState:
         state.playerState?.videoState ?? PlayerStateVideoStateEnum.Video,
       loading: state.loading,
       actions: state.actions,
+      isBrowserTrack:
+        Boolean(state.playerState?.browserTrack) &&
+        !state.playerState?.currentQueueItem,
     }))
   );
 
@@ -69,7 +72,7 @@ function VideoStateButtonComponent() {
             : styles.audioOnlyMode
       }`}
       onClick={handleClick}
-      disabled={loading || !actions}
+      disabled={loading || !actions || isBrowserTrack}
       title={videoTitle}
       data-testid="button-video-state"
     >

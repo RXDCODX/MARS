@@ -8,7 +8,8 @@ const PREVIEW_RELEASE_MS = 260;
 
 export function useSeekableProgress(
   durationSeconds: number,
-  getCurrentRatio?: () => number
+  getCurrentRatio?: () => number,
+  isDisabled = false
 ) {
   const getRatioReference = useRef(getCurrentRatio);
   getRatioReference.current = getCurrentRatio;
@@ -46,7 +47,7 @@ export function useSeekableProgress(
 
   const commit = useCallback(
     (ratio: number, force: boolean) => {
-      if (!Number.isFinite(ratio) || durationSeconds <= 0) {
+      if (isDisabled || !Number.isFinite(ratio) || durationSeconds <= 0) {
         return;
       }
 
@@ -61,7 +62,7 @@ export function useSeekableProgress(
       lastSentAtReference.current = now;
       actions?.handleSeek?.(clamped * durationSeconds);
     },
-    [actions, durationSeconds, setSeekPreviewRatio]
+    [actions, isDisabled, durationSeconds, setSeekPreviewRatio]
   );
 
   const ratioFromEvent = useCallback((event: PointerEvent<Element>) => {
@@ -74,7 +75,7 @@ export function useSeekableProgress(
 
   const handlePointerDown = useCallback(
     (event: PointerEvent<Element>) => {
-      if (event.button !== 0 || durationSeconds <= 0) {
+      if (isDisabled || event.button !== 0 || durationSeconds <= 0) {
         return;
       }
 
@@ -83,19 +84,19 @@ export function useSeekableProgress(
       event.currentTarget.setPointerCapture?.(event.pointerId);
       commit(ratioFromEvent(event), true);
     },
-    [commit, durationSeconds, ratioFromEvent]
+    [commit, isDisabled, durationSeconds, ratioFromEvent]
   );
 
   const handlePointerMove = useCallback(
     (event: PointerEvent<Element>) => {
-      if (!isDraggingReference.current || durationSeconds <= 0) {
+      if (isDisabled || !isDraggingReference.current || durationSeconds <= 0) {
         return;
       }
 
       event.preventDefault();
       commit(ratioFromEvent(event), false);
     },
-    [commit, durationSeconds, ratioFromEvent]
+    [commit, durationSeconds, isDisabled, ratioFromEvent]
   );
 
   const finishPointer = useCallback(
@@ -129,7 +130,7 @@ export function useSeekableProgress(
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<Element>) => {
-      if (durationSeconds <= 0) {
+      if (isDisabled || durationSeconds <= 0) {
         return;
       }
 
@@ -158,7 +159,7 @@ export function useSeekableProgress(
       commit(target, true);
       schedulePreviewRelease();
     },
-    [commit, durationSeconds, schedulePreviewRelease]
+    [commit, durationSeconds, isDisabled, schedulePreviewRelease]
   );
 
   return {

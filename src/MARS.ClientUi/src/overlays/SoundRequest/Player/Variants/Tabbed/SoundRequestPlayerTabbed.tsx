@@ -19,6 +19,7 @@ import { useCallback, useMemo, useState } from "react";
 import { PlayerStateVideoStateEnum } from "@/shared/api";
 import { assetUrl } from "@/shared/utils/publicAsset";
 
+import { BrowserTrackBadge } from "../../../shared";
 import { AddTrackModal } from "../../Classic/PlayerToolbar/AddTrackModal";
 import { useAddTrackModalStore } from "../../Classic/PlayerToolbar/stores/useAddTrackModalStore";
 import { RequesterInline } from "../../components/RequesterInline";
@@ -83,7 +84,8 @@ export function SoundRequestPlayerTabbed({
   const waitFor = useQueueWaitLabels();
   const seekHandlers = useSeekableProgress(
     transport.durationSeconds,
-    () => transport.progressRatio
+    () => transport.progressRatio,
+    transport.isBrowserTrack
   );
   const queueSnapshot = usePlayerQueueSnapshot();
   const {
@@ -108,9 +110,16 @@ export function SoundRequestPlayerTabbed({
     elapsedLabel,
     durationLabel,
     progressRatio,
+    isBrowserTrack,
+    browserTrack,
+    trackControlsDisabled,
   } = transport;
 
   const controlsDisabled = loading || !actions;
+  const progressAriaText =
+    browserTrack && !browserTrack.hasDuration
+      ? elapsedLabel
+      : `${elapsedLabel} из ${durationLabel}`;
 
   const handleVolumeChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -249,6 +258,8 @@ export function SoundRequestPlayerTabbed({
                       />
                     }
                   </>
+                ) : browserTrack ? (
+                  <> · {browserTrack.badgeLabel}</>
                 ) : null}
               </p>
 
@@ -256,27 +267,37 @@ export function SoundRequestPlayerTabbed({
                 {currentTrack?.trackName ?? "Очередь пуста"}
               </h1>
               <p className={styles.subtitle}>
-                {currentTrack
-                  ? getAuthorsString(currentTrack.authors)
-                  : "Добавьте первый трек, чтобы начать эфир"}
+                {browserTrack
+                  ? browserTrack.subtitle
+                  : currentTrack
+                    ? getAuthorsString(currentTrack.authors)
+                    : "Добавьте первый трек, чтобы начать эфир"}
               </p>
-              <TrackPlatformBadge
-                track={currentTrack}
-                className={styles.platformBadge}
-              />
+              {browserTrack ? (
+                <BrowserTrackBadge
+                  view={browserTrack}
+                  className={styles.platformBadge}
+                />
+              ) : (
+                <TrackPlatformBadge
+                  track={currentTrack}
+                  className={styles.platformBadge}
+                />
+              )}
 
               <div className={styles.timeline}>
                 <span className={styles.time}>{elapsedLabel}</span>
                 <div
                   className={styles.timelineTrack}
                   role="progressbar"
-                  tabIndex={0}
+                  tabIndex={isBrowserTrack ? -1 : 0}
+                  aria-disabled={isBrowserTrack || undefined}
                   {...seekHandlers}
                   aria-label="Прогресс трека"
                   aria-valuemin={0}
                   aria-valuemax={transport.durationSeconds}
                   aria-valuenow={transport.elapsedSeconds}
-                  aria-valuetext={`${elapsedLabel} из ${durationLabel}`}
+                  aria-valuetext={progressAriaText}
                 >
                   <span
                     className={styles.timelineFill}
@@ -291,7 +312,7 @@ export function SoundRequestPlayerTabbed({
                   type="button"
                   className={styles.roundButton}
                   onClick={() => actions?.handlePlayPrevious()}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label="Предыдущий трек"
                   title="Предыдущий трек"
                 >
@@ -301,7 +322,7 @@ export function SoundRequestPlayerTabbed({
                   type="button"
                   className={styles.playCircle}
                   onClick={() => actions?.handleTogglePlayPause()}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label={isPlaying ? "Пауза" : "Воспроизвести"}
                   title={isPlaying ? "Пауза" : "Воспроизвести"}
                 >
@@ -315,7 +336,7 @@ export function SoundRequestPlayerTabbed({
                   type="button"
                   className={styles.roundButton}
                   onClick={() => actions?.handleStop()}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label="Остановить"
                   title="Остановить"
                 >
@@ -325,7 +346,7 @@ export function SoundRequestPlayerTabbed({
                   type="button"
                   className={styles.roundButton}
                   onClick={() => actions?.handleSkip()}
-                  disabled={controlsDisabled}
+                  disabled={trackControlsDisabled}
                   aria-label="Следующий трек"
                   title="Следующий трек"
                 >
@@ -574,7 +595,7 @@ export function SoundRequestPlayerTabbed({
                           videoState === mode.value ? styles.segmentActive : ""
                         }`}
                         onClick={() => actions?.handleSetVideoState(mode.value)}
-                        disabled={controlsDisabled}
+                        disabled={trackControlsDisabled}
                         aria-pressed={videoState === mode.value}
                       >
                         <Icon size={15} aria-hidden="true" />
@@ -640,14 +661,23 @@ export function SoundRequestPlayerTabbed({
             <span className={styles.dockName}>{statusTrack}</span>
             <span className={styles.dockMeta}>
               <span className={styles.dockMetaText}>
-                {currentTrack
-                  ? getAuthorsString(currentTrack.authors)
-                  : "Добавьте трек"}
+                {browserTrack
+                  ? browserTrack.subtitle
+                  : currentTrack
+                    ? getAuthorsString(currentTrack.authors)
+                    : "Добавьте трек"}
               </span>
-              <TrackPlatformBadge
-                track={currentTrack}
-                className={styles.platformBadge}
-              />
+              {browserTrack ? (
+                <BrowserTrackBadge
+                  view={browserTrack}
+                  className={styles.platformBadge}
+                />
+              ) : (
+                <TrackPlatformBadge
+                  track={currentTrack}
+                  className={styles.platformBadge}
+                />
+              )}
             </span>
           </span>
         </div>
@@ -657,7 +687,7 @@ export function SoundRequestPlayerTabbed({
             type="button"
             className={styles.dockButton}
             onClick={() => actions?.handlePlayPrevious()}
-            disabled={controlsDisabled}
+            disabled={trackControlsDisabled}
             aria-label="Предыдущий трек"
           >
             <SkipBack size={16} aria-hidden="true" />
@@ -666,7 +696,7 @@ export function SoundRequestPlayerTabbed({
             type="button"
             className={styles.dockPlay}
             onClick={() => actions?.handleTogglePlayPause()}
-            disabled={controlsDisabled}
+            disabled={trackControlsDisabled}
             aria-label={isPlaying ? "Пауза" : "Воспроизвести"}
           >
             {isPlaying ? (
@@ -679,7 +709,7 @@ export function SoundRequestPlayerTabbed({
             type="button"
             className={styles.dockButton}
             onClick={() => actions?.handleSkip()}
-            disabled={controlsDisabled}
+            disabled={trackControlsDisabled}
             aria-label="Следующий трек"
           >
             <SkipForward size={16} aria-hidden="true" />
@@ -691,7 +721,8 @@ export function SoundRequestPlayerTabbed({
           <div
             className={styles.dockTrackLine}
             role="slider"
-            tabIndex={0}
+            tabIndex={isBrowserTrack ? -1 : 0}
+            aria-disabled={isBrowserTrack || undefined}
             aria-label="Прогресс трека"
             {...seekHandlers}
           >

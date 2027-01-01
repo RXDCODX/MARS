@@ -9,11 +9,14 @@ import { usePlayerStore } from "../../../stores/usePlayerStore";
 import styles from "../../SoundRequestPlayerClassic.module.scss";
 
 function StopButtonComponent() {
-  const { isStopped, loading, actions } = usePlayerStore(
+  const { isStopped, loading, actions, isBrowserTrack } = usePlayerStore(
     useShallow(state => ({
       isStopped: state.playerState?.state === PlayerStateStateEnum.Stopped,
       loading: state.loading,
       actions: state.actions,
+      isBrowserTrack:
+        Boolean(state.playerState?.browserTrack) &&
+        !state.playerState?.currentQueueItem,
     }))
   );
 
@@ -26,9 +29,9 @@ function StopButtonComponent() {
   return (
     <Button
       type="default"
-      className={`${styles.tbBtn} ${isStopped ? styles.stopped : ""}`}
+      className={`${styles.tbBtn} ${isStopped && !isBrowserTrack ? styles.stopped : ""}`}
       onClick={handleClick}
-      disabled={loading || !actions}
+      disabled={loading || !actions || isBrowserTrack}
       title="Стоп"
       data-testid="button-stop"
     >

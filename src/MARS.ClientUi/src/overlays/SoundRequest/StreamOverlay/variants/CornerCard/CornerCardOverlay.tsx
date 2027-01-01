@@ -4,6 +4,7 @@ import { OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./CornerCardOverlay.module.scss";
+import { BrowserTrackBadge } from "../../../shared";
 import { RequesterInline } from "../../components/RequesterInline";
 
 const RING_RADIUS = 26;
@@ -44,48 +45,64 @@ export function CornerCardOverlay() {
               <Music size={34} aria-hidden="true" />
             )}
 
-            <svg
-              className={styles.ring}
-              viewBox="0 0 64 64"
-              role="progressbar"
-              aria-label="Прогресс трека"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(info.progressRatio * 100)}
-              aria-valuetext={`${info.elapsedLabel} из ${info.durationLabel}`}
-            >
-              <circle
-                className={styles.ringTrack}
-                cx="32"
-                cy="32"
-                r={RING_RADIUS}
-              />
-              <circle
-                className={styles.ringFill}
-                cx="32"
-                cy="32"
-                r={RING_RADIUS}
-                strokeDasharray={RING_CIRCUMFERENCE}
-                strokeDashoffset={
-                  RING_CIRCUMFERENCE * (1 - Math.min(info.progressRatio, 1))
+            {info.hasDuration && (
+              <svg
+                className={styles.ring}
+                viewBox="0 0 64 64"
+                role="progressbar"
+                aria-label="Прогресс трека"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(info.progressRatio * 100)}
+                aria-valuetext={
+                  info.browserTrack
+                    ? info.browserTrack.timeLabel
+                    : `${info.elapsedLabel} из ${info.durationLabel}`
                 }
-              />
-            </svg>
+              >
+                <circle
+                  className={styles.ringTrack}
+                  cx="32"
+                  cy="32"
+                  r={RING_RADIUS}
+                />
+                <circle
+                  className={styles.ringFill}
+                  cx="32"
+                  cy="32"
+                  r={RING_RADIUS}
+                  strokeDasharray={RING_CIRCUMFERENCE}
+                  strokeDashoffset={
+                    RING_CIRCUMFERENCE * (1 - Math.min(info.progressRatio, 1))
+                  }
+                />
+              </svg>
+            )}
           </div>
 
           <div className={styles.body}>
             <span className={styles.title}>{info.title}</span>
             <span className={styles.meta}>{info.authors}</span>
-            <span className={styles.requester}>
-              заказал{" "}
-              <RequesterInline
-                requester={info.requester}
-                avatarUrl={info.requesterAvatarUrl}
-                color={info.requesterColor}
-              />
-            </span>
+            {info.isBrowserTrack && info.browserTrack ? (
+              <span className={styles.requester}>
+                <BrowserTrackBadge view={info.browserTrack} />
+              </span>
+            ) : (
+              <span className={styles.requester}>
+                заказал{" "}
+                <RequesterInline
+                  requester={info.requester}
+                  avatarUrl={info.requesterAvatarUrl}
+                  color={info.requesterColor}
+                />
+              </span>
+            )}
             <span className={styles.time}>
-              {info.elapsedLabel} / {info.durationLabel}
+              {info.browserTrack
+                ? info.browserTrack.timeLabel
+                : info.hasDuration
+                  ? `${info.elapsedLabel} / ${info.durationLabel}`
+                  : info.elapsedLabel}
             </span>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
 
 import styles from "./HeaderBarOverlay.module.scss";
+import { BrowserTrackBadge } from "../../../shared";
 import { RequesterInline } from "../../components/RequesterInline";
 
 /**
@@ -39,25 +40,46 @@ export function HeaderBarOverlay() {
           <span className={styles.body}>
             <span className={styles.title}>{info.title}</span>
             <span className={styles.meta}>
-              {info.authors} · заказал{" "}
-              <RequesterInline
-                requester={info.requester}
-                avatarUrl={info.requesterAvatarUrl}
-                color={info.requesterColor}
-              />
+              {info.authors}
+              {info.isBrowserTrack && info.browserTrack ? (
+                <>
+                  {" "}
+                  · <BrowserTrackBadge view={info.browserTrack} />
+                </>
+              ) : (
+                <>
+                  {" "}
+                  · заказал{" "}
+                  <RequesterInline
+                    requester={info.requester}
+                    avatarUrl={info.requesterAvatarUrl}
+                    color={info.requesterColor}
+                  />
+                </>
+              )}
             </span>
           </span>
 
           <span className={styles.time}>
-            {info.elapsedLabel} / {info.durationLabel}
+            {info.browserTrack
+              ? info.browserTrack.timeLabel
+              : info.hasDuration
+                ? `${info.elapsedLabel} / ${info.durationLabel}`
+                : info.elapsedLabel}
           </span>
 
-          <OverlayProgress
-            ratio={info.progressRatio}
-            thickness={5}
-            valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
-            className={styles.progress}
-          />
+          {info.hasDuration && (
+            <OverlayProgress
+              ratio={info.progressRatio}
+              thickness={5}
+              valueText={
+                info.browserTrack
+                  ? info.browserTrack.timeLabel
+                  : `${info.elapsedLabel} из ${info.durationLabel}`
+              }
+              className={styles.progress}
+            />
+          )}
         </header>
       )}
 

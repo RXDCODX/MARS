@@ -1,9 +1,10 @@
-import { memo, useCallback, useRef } from "react";
+import { memo, useCallback, useEffect, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 
 import { PlayerStateStateEnum } from "@/shared/api";
 import { assetUrl } from "@/shared/utils/publicAsset";
 
+import { useBrowserTrackViewModel } from "../../../shared";
 import { usePlayerStore } from "../../stores/usePlayerStore";
 import { parseDurationToSeconds } from "../../utils";
 import styles from "../SoundRequestPlayerClassic.module.scss";
@@ -25,19 +26,35 @@ function PlayerToolbarComponent() {
   const openAddTrackModal = useAddTrackModalStore(state => state.open);
   const toolbarReference = useRef<HTMLDivElement>(null);
   const progressRatioReference = useRef(0);
-  const { state, trackId, trackDuration, currentTrackProgress } =
-    usePlayerStore(
-      useShallow(storeState => ({
-        state: storeState.playerState?.state,
-        trackId: storeState.playerState?.currentQueueItem?.track?.id,
-        trackDuration:
-          storeState.playerState?.currentQueueItem?.track?.duration || "PT0S",
-        currentTrackProgress: storeState.playerState?.currentTrackProgress,
-      }))
-    );
+  const {
+    state,
+    trackId,
+    trackDuration,
+    currentTrackProgress,
+    browserTrackSource,
+    hasCurrentQueueItem,
+  } = usePlayerStore(
+    useShallow(storeState => ({
+      state: storeState.playerState?.state,
+      trackId: storeState.playerState?.currentQueueItem?.track?.id,
+      trackDuration:
+        storeState.playerState?.currentQueueItem?.track?.duration || "PT0S",
+      currentTrackProgress: storeState.playerState?.currentTrackProgress,
+      browserTrackSource: storeState.playerState?.browserTrack ?? null,
+      hasCurrentQueueItem: Boolean(storeState.playerState?.currentQueueItem),
+    }))
+  );
 
-  const isPlaying = state === PlayerStateStateEnum.Playing;
-  const durationSec = parseDurationToSeconds(trackDuration);
+  const isBrowserTrack = Boolean(browserTrackSource) && !hasCurrentQueueItem;
+  const browserTrack = useBrowserTrackViewModel(
+    isBrowserTrack ? browserTrackSource : null
+  );
+  const isPlaying = isBrowserTrack
+    ? true
+    : state === PlayerStateStateEnum.Playing;
+  const durationSec = browserTrack
+    ? (browserTrack.durationSeconds ?? 0)
+    : parseDurationToSeconds(trackDuration);
 
   const applyProgressFrame = useCallback((ratio: number) => {
     const element = toolbarReference.current;
@@ -57,16 +74,32 @@ function PlayerToolbarComponent() {
 
   const seekHandlers = useSeekableProgress(
     durationSec,
-    () => progressRatioReference.current
+    () => progressRatioReference.current,
+    isBrowserTrack
+  );
+  const handleTrackFrame = useCallback(
+    (ratio: number) => {
+      if (!isBrowserTrack) {
+        applyProgressFrame(ratio);
+      }
+    },
+    [applyProgressFrame, isBrowserTrack]
   );
 
   useTrackProgress({
     durationSec,
-    isPlaying,
-    trackId,
+    isPlaying: !isBrowserTrack && isPlaying,
+    trackId: isBrowserTrack ? undefined : trackId,
     initialProgress: currentTrackProgress,
-    onFrame: applyProgressFrame,
+    onFrame: handleTrackFrame,
   });
+
+  const browserProgressRatio = browserTrack?.progressRatio ?? null;
+  useEffect(() => {
+    if (browserProgressRatio !== null) {
+      applyProgressFrame(browserProgressRatio);
+    }
+  }, [applyProgressFrame, browserProgressRatio]);
 
   return (
     <div
@@ -114,8 +147,9 @@ function PlayerToolbarComponent() {
         className={styles.progressTrack}
         data-testid="player-progress"
         role="slider"
-        tabIndex={0}
+        tabIndex={isBrowserTrack ? -1 : 0}
         aria-label="Прогресс трека"
+        aria-disabled={isBrowserTrack || undefined}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(progressRatioReference.current * 100)}

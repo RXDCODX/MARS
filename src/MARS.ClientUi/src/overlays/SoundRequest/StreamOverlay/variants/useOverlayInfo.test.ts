@@ -176,4 +176,51 @@ describe("useOverlayInfo", () => {
     expect(result.current.progressRatio).toBe(0);
     expect(raf).not.toHaveBeenCalled();
   });
+
+  it("при пустом SoundRequest показывает browserTrack с бейджем и прогрессом", () => {
+    useStreamOverlayStore.setState({
+      playerState: {
+        id: "state-browser",
+        stateVersion: "v-browser",
+        state: PlayerStateStateEnum.Stopped,
+        videoState: PlayerStateVideoStateEnum.AudioOnly,
+        isMuted: false,
+        pausedByMute: false,
+        volume: 100,
+        seekRevision: 0,
+        volumeRevision: 0,
+        browserTrack: {
+          source: "yandex-music",
+          title: "Browser Song",
+          artist: "Browser Artist",
+          album: "Browser Album",
+          artworkUrl: "https://example.test/cover.jpg",
+          url: "https://music.yandex.ru/album/1/track/2",
+          durationSeconds: 200,
+          positionSeconds: 30,
+          reportedAtUtc: "2020-01-01T00:00:00.000Z",
+        },
+      } as never,
+      currentProgressSeconds: 0,
+      getCurrentTimeRef: null,
+    });
+
+    const { result } = renderHook(() => useOverlayInfo());
+
+    expect(result.current.hasTrack).toBe(true);
+    expect(result.current.isBrowserTrack).toBe(true);
+    expect(result.current.title).toBe("Browser Song");
+    expect(result.current.authors).toBe("Browser Artist · Browser Album");
+    expect(result.current.album).toBe("Browser Album");
+    expect(result.current.requester).toBe("Браузер");
+    expect(result.current.artworkUrl).toBe("https://example.test/cover.jpg");
+    expect(result.current.durationSeconds).toBe(200);
+    expect(result.current.durationLabel).toBe("3:20");
+    expect(result.current.elapsedLabel).toBe("3:20");
+    expect(result.current.progressRatio).toBe(1);
+    expect(result.current.hasDuration).toBe(true);
+    expect(result.current.isVideoMode).toBe(false);
+    expect(result.current.isAudioOnly).toBe(false);
+    expect(result.current.browserTrack?.platformLabel).toBe("Яндекс.Музыка");
+  });
 });

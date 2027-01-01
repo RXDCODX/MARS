@@ -254,4 +254,57 @@ describe("useStreamOverlayStore: обработчик PlayerStateChange", () => 
     expect(useStreamOverlayStore.getState().playerState).toBeNull();
     expect(useStreamOverlayStore.getState().localVolume).toBe(100);
   });
+
+  it("проводит browserTrack через REST-снимок и SignalR, очищает при null", async () => {
+    const browserTrack = {
+      source: "soundcloud",
+      title: "Browser Song",
+      artist: "Browser Artist",
+      album: null,
+      artworkUrl: null,
+      url: "https://soundcloud.com/artist/song",
+      durationSeconds: null,
+      positionSeconds: 5,
+      reportedAtUtc: "2026-01-01T12:00:00.000Z",
+    };
+    mocks.stateList.mockResolvedValueOnce(
+      ok(
+        makePlayerState({
+          state: PlayerStateStateEnum.Stopped,
+          currentQueueItem: undefined,
+          currentTrackProgress: undefined,
+          browserTrack,
+        })
+      )
+    );
+
+    await useStreamOverlayStore.getState().init(false);
+    await vi.waitFor(() =>
+      expect(
+        useStreamOverlayStore.getState().playerState?.browserTrack
+      ).toEqual(browserTrack)
+    );
+    expect(useStreamOverlayStore.getState().currentProgressSeconds).toBe(0);
+
+    const updatedTrack = { ...browserTrack, title: "Updated Browser Song" };
+    handler()(
+      makePlayerState({
+        currentQueueItem: undefined,
+        browserTrack: updatedTrack,
+      }) as never
+    );
+    expect(useStreamOverlayStore.getState().playerState?.browserTrack).toEqual(
+      updatedTrack
+    );
+
+    handler()(
+      makePlayerState({
+        currentQueueItem: undefined,
+        browserTrack: null,
+      }) as never
+    );
+    expect(
+      useStreamOverlayStore.getState().playerState?.browserTrack
+    ).toBeNull();
+  });
 });

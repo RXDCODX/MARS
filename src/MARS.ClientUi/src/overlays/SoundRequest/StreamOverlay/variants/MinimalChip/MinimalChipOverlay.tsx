@@ -1,5 +1,6 @@
 import { OverlayProgress, OverlayVideo } from "../player";
 import { useOverlayInfo } from "../useOverlayInfo";
+import { BrowserTrackBadge } from "../../../shared";
 import { RequesterInline } from "../../components/RequesterInline";
 
 import styles from "./MinimalChipOverlay.module.scss";
@@ -40,25 +41,39 @@ export function MinimalChipOverlay() {
 
             <span className={styles.metaRow}>
               <span className={styles.requester}>
-                <RequesterInline
-                  requester={info.requester}
-                  avatarUrl={info.requesterAvatarUrl}
-                  color={info.requesterColor}
-                  avatarSize="1em"
-                />
+                {info.isBrowserTrack && info.browserTrack ? (
+                  <BrowserTrackBadge view={info.browserTrack} />
+                ) : (
+                  <RequesterInline
+                    requester={info.requester}
+                    avatarUrl={info.requesterAvatarUrl}
+                    color={info.requesterColor}
+                    avatarSize="1em"
+                  />
+                )}
               </span>
               <span className={styles.time}>
-                {info.elapsedLabel} / {info.durationLabel}
+                {info.browserTrack
+                  ? info.browserTrack.timeLabel
+                  : info.hasDuration
+                    ? `${info.elapsedLabel} / ${info.durationLabel}`
+                    : info.elapsedLabel}
               </span>
             </span>
           </div>
 
-          <OverlayProgress
-            ratio={info.progressRatio}
-            thickness={6}
-            valueText={`${info.elapsedLabel} из ${info.durationLabel}`}
-            className={styles.progress}
-          />
+          {info.hasDuration && (
+            <OverlayProgress
+              ratio={info.progressRatio}
+              thickness={6}
+              valueText={
+                info.browserTrack
+                  ? info.browserTrack.timeLabel
+                  : `${info.elapsedLabel} из ${info.durationLabel}`
+              }
+              className={styles.progress}
+            />
+          )}
         </>
       )}
     </div>

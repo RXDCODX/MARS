@@ -5,12 +5,15 @@ import { memo, useCallback } from "react";
 
 import { BaseTrackInfo } from "@/shared/api";
 
+import { BrowserTrackBadge } from "../../../shared";
+import type { BrowserTrackViewModel } from "../../../shared";
 import { TrackPlatformBadge } from "../../components/TrackPlatformBadge";
 import { formatDuration } from "../../utils";
 import styles from "../SoundRequestPlayerClassic.module.scss";
 
 interface TrackItemProperties {
   track: BaseTrackInfo;
+  browserTrackView?: BrowserTrackViewModel | null;
   queueItemId?: string;
   isCurrent?: boolean;
   isPlaying?: boolean;
@@ -31,6 +34,7 @@ interface TrackItemProperties {
 
 function TrackItemComponent({
   track,
+  browserTrackView = null,
   queueItemId,
   isCurrent = false,
   isPlaying = false,
@@ -142,25 +146,42 @@ function TrackItemComponent({
       <div className={styles.itemBody}>
         <div className={styles.itemTitle}>
           <span className={styles.trackName}>{track.trackName}</span>
-          {track.authors && track.authors.length > 0 && (
+          {(browserTrackView ||
+            (track.authors && track.authors.length > 0)) && (
             <span className={styles.itemAuthors}>
-              {track.authors.join(", ")}
+              {browserTrackView
+                ? browserTrackView.subtitle
+                : track.authors?.join(", ")}
             </span>
           )}
         </div>
         <div className={styles.itemMeta}>
-          <a
-            href={track.url}
-            target="_blank"
-            rel="noreferrer"
-            className={styles.itemLink}
-            title={track.url}
-          >
-            {track.url}
-          </a>
-          <TrackPlatformBadge track={track} className={styles.platformBadge} />
+          {track.url ? (
+            <a
+              href={track.url}
+              target="_blank"
+              rel="noreferrer"
+              className={styles.itemLink}
+              title={track.url}
+            >
+              {track.url}
+            </a>
+          ) : null}
+          {browserTrackView ? (
+            <BrowserTrackBadge
+              view={browserTrackView}
+              className={styles.platformBadge}
+            />
+          ) : (
+            <TrackPlatformBadge
+              track={track}
+              className={styles.platformBadge}
+            />
+          )}
           <span className={styles.itemDuration}>
-            {formatDuration(track.duration || "PT0S")}
+            {browserTrackView
+              ? browserTrackView.durationLabel
+              : formatDuration(track.duration || "PT0S")}
           </span>
         </div>
       </div>

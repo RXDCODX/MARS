@@ -7,7 +7,7 @@ import { useIsPrimaryPlayer } from "./PrimaryPlayerContext";
 import { useStreamOverlayStore } from "../store/useStreamOverlayStore";
 
 interface UseUnifiedPlayerViewModelResult {
-  currentTrack: NonNullable<QueueItem["track"]>;
+  currentTrack: NonNullable<QueueItem["track"]> | undefined;
   queueItemId?: string;
   playerState: PlayerState;
   isMainPlayer: boolean;
@@ -26,9 +26,7 @@ export function useUnifiedPlayerViewModel(): UseUnifiedPlayerViewModelResult {
 
   const currentQueueItem = playerStateFromStore?.currentQueueItem;
   const queueItemId = currentQueueItem?.id;
-  const currentTrack = currentQueueItem?.track as NonNullable<
-    QueueItem["track"]
-  >;
+  const currentTrack = currentQueueItem?.track;
 
   const playerState =
     playerStateFromStore ??
