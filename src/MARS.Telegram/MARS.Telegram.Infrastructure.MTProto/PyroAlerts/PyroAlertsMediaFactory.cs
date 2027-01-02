@@ -13,9 +13,9 @@ namespace MARS.Telegram.Infrastructure.MTProto.PyroAlerts;
 /// Превращает вложение Telegram в <see cref="MediaInfo"/> для оверлея.
 /// </summary>
 /// <remarks>
-/// Файл складывается в memory-хранилище MARS.MediaStorage по gRPC. Имя всегда
-/// начинается с «/», иначе <c>MemoryStorage.AddFileAsync</c> вернёт путь без
-/// разделителя (<c>/memoryname</c>), который не совпадёт с маршрутом gateway.
+/// Файл складывается в memory-хранилище MARS.MediaStorage по gRPC. Имя имеет
+/// вид <c>/pyroalerts/...</c>; хранилище нормализует ведущий «/» и возвращает
+/// путь <c>/memory/...</c>.
 /// </remarks>
 public sealed class PyroAlertsMediaFactory(
     IMemoryMediaUploader uploader,
@@ -192,6 +192,8 @@ public sealed class PyroAlertsMediaFactory(
             return null;
         }
 
+        var isAnimated = document.attributes?.OfType<DocumentAttributeAnimated>().Any() == true;
+
         return kind switch
         {
             DocumentKind.Image => CreateMediaInfo(
@@ -220,8 +222,8 @@ public sealed class PyroAlertsMediaFactory(
                 MediaType.Video,
                 senderName,
                 Caption(senderName, message.Text),
-                DurationOf(document, fallback: 7),
-                looped: false,
+                isAnimated ? 7 : DurationOf(document, fallback: 7),
+                looped: isAnimated,
                 priority: MediaAlertPriority.Normal
             ),
             DocumentKind.Audio => CreateMediaInfo(
