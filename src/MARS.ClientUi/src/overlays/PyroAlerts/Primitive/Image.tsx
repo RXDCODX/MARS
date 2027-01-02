@@ -7,10 +7,15 @@ import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
 import { reportAlertFailed } from "../ack/alertAck";
-import peelStyles from "../Animations/StickerPeel/StickerPeel.module.scss";
+import {
+  type PeelBackMask,
+  snapshotVisualMask,
+} from "../Animations/StickerPeel/peelBackMask";
+import { StickerPeelSurface } from "../Animations/StickerPeel/StickerPeel";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
 import { useAlertLifecycle } from "./useAlertLifecycle";
+import { usePeelExit } from "./usePeelExit";
 
 interface Properties {
   callBack: () => void;
@@ -24,25 +29,7 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
   const metaInfo = mediaInfo.metaInfo;
   const textInfo = mediaInfo.textInfo;
   const positionInfo = mediaInfo.positionInfo;
-
-  const [isDisappearing, setIsDisappearing] = useState(false);
-
-  const handleDisappear = useCallback(() => {
-    setIsDisappearing(true);
-  }, []);
-
-  useEffect(() => {
-    const peelDuration = 700;
-    const displayDuration = metaInfo.duration * 1000 - peelDuration;
-    const timer = setTimeout(
-      () => {
-        handleDisappear();
-      },
-      Math.max(0, displayDuration)
-    );
-
-    return () => clearTimeout(timer);
-  }, [handleDisappear, metaInfo.duration]);
+  const imageReference = useRef<HTMLImageElement>(null);
 
   const isFreezeRequired = mediaInfo.metaInfo.isFreezeRequired;
 
@@ -58,16 +45,25 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
     }
   }, [isFreezeRequired]);
 
-  useEffect(() => {
-    if (!isDisappearing) {
+  const handleExitComplete = useCallback(() => {
+    unfreeze();
+    callBack();
+  }, [callBack, unfreeze]);
+
+  const { isExiting, startExit } = usePeelExit(handleExitComplete);
+  const [backMask, setBackMask] = useState<PeelBackMask>();
+
+  const beginExit = useCallback(() => {
+    if (!startExit()) {
       return;
     }
-    const timer = setTimeout(() => {
-      unfreeze();
-      callBack();
-    }, 700);
+    setBackMask(snapshotVisualMask(imageReference.current ?? undefined));
+  }, [startExit]);
+
+  useEffect(() => {
+    const timer = setTimeout(beginExit, metaInfo.duration * 1000);
     return () => clearTimeout(timer);
-  }, [isDisappearing, callBack, unfreeze]);
+  }, [beginExit, metaInfo.duration]);
 
   const reference = useRef<HTMLDivElement>(null);
 
@@ -114,106 +110,114 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
   return (
     <div
       ref={reference}
-      className={`${styles["imageContainer"]} ${isDisappearing ? peelStyles.peelOff : ""}`}
+      className={styles["imageContainer"]}
       style={containerStyle}
       data-testid="pyro-alert-image"
     >
-      {positionInfo.isProportion ? (
-        <img
-          id={id}
-          src={fileInfo.filePath}
-          key={id}
-          alt={"IMAGE ERROR"}
-          className={styles.media}
-          style={{ ...imageStyle, ...frameStyle }}
-          onLoad={event => {
-            const cords = getCoordinates(
-              event.currentTarget,
-              mediaInfo,
-              true,
-              id
-            );
-            const rotation = getRandomRotation(mediaInfo);
-            const size = { ...imageStyle };
-            setContainerStyle(() => ({
-              ...mergeTransformStyles(cords, rotation),
-              visibility: "visible",
-            }));
-            setImageStyle(() => ({
-              ...size,
-              visibility: "visible",
-            }));
-            freeze();
-          }}
-          onError={e => {
-            console.log(e);
-            reportAlertFailed(MediaInfo, "image-error");
-          }}
-          onErrorCapture={e => {
-            console.log(e);
-            reportAlertFailed(MediaInfo, "image-error");
-          }}
-        />
-      ) : (
-        <img
-          id={id}
-          src={fileInfo.filePath}
-          key={id}
-          alt={"IMAGE ERROR"}
-          className={styles.media}
-          style={{ ...imageStyle, ...frameStyle }}
-          onError={e => {
-            console.log(
-              "%c" + e,
-              "color: #7289DA; -webkit-text-stroke: 2px black; font-size: 72px; font-weight: bold;"
-            );
-          }}
-          onErrorCapture={e => {
-            console.log(e);
-          }}
-          onLoad={event => {
-            const cords = getCoordinates(
-              event.currentTarget,
-              mediaInfo,
-              true,
-              id
-            );
-            const rotation = getRandomRotation(mediaInfo);
-            const size = { ...imageStyle };
-            setContainerStyle(() => ({
-              ...mergeTransformStyles(cords, rotation),
-              visibility: "visible",
-            }));
-            setImageStyle(() => ({
-              ...size,
-              visibility: "visible",
-            }));
-            freeze();
-          }}
-        />
-      )}
-      {textInfo.text !== "" && (
-        <Textfit
-          className={`${common.textStrokeShadow} ${styles.alertText}`}
-          mode="multi"
-          min={30}
-          style={{
-            justifyContent: "center",
-            display: "flex",
-            width: "100%",
-            maxWidth: positionInfo.width + "px",
-          }}
-        >
-          <KeyWordText
-            keyWordColor={textInfo.keyWordsColor}
-            textColor={textInfo.textColor}
-            classNameForKeyWordedSpan={styles.key_word}
-            keySymbol={textInfo.keyWordSybmolDelimiter ?? "#"}
-            isQuouted
-            keyWordedString={textInfo.text ?? ""}
+      <StickerPeelSurface
+        backMask={backMask}
+        frontClassName={styles.imageStack}
+        isExiting={isExiting}
+      >
+        {positionInfo.isProportion ? (
+          <img
+            ref={imageReference}
+            id={id}
+            src={fileInfo.filePath}
+            key={id}
+            alt={"IMAGE ERROR"}
+            className={styles.media}
+            style={{ ...imageStyle, ...frameStyle }}
+            onLoad={event => {
+              const cords = getCoordinates(
+                event.currentTarget,
+                mediaInfo,
+                true,
+                id
+              );
+              const rotation = getRandomRotation(mediaInfo);
+              const size = { ...imageStyle };
+              setContainerStyle(() => ({
+                ...mergeTransformStyles(cords, rotation),
+                visibility: "visible",
+              }));
+              setImageStyle(() => ({
+                ...size,
+                visibility: "visible",
+              }));
+              freeze();
+            }}
+            onError={e => {
+              console.log(e);
+              reportAlertFailed(MediaInfo, "image-error");
+            }}
+            onErrorCapture={e => {
+              console.log(e);
+              reportAlertFailed(MediaInfo, "image-error");
+            }}
           />
-        </Textfit>
-      )}
+        ) : (
+          <img
+            ref={imageReference}
+            id={id}
+            src={fileInfo.filePath}
+            key={id}
+            alt={"IMAGE ERROR"}
+            className={styles.media}
+            style={{ ...imageStyle, ...frameStyle }}
+            onError={e => {
+              console.log(
+                "%c" + e,
+                "color: #7289DA; -webkit-text-stroke: 2px black; font-size: 72px; font-weight: bold;"
+              );
+            }}
+            onErrorCapture={e => {
+              console.log(e);
+            }}
+            onLoad={event => {
+              const cords = getCoordinates(
+                event.currentTarget,
+                mediaInfo,
+                true,
+                id
+              );
+              const rotation = getRandomRotation(mediaInfo);
+              const size = { ...imageStyle };
+              setContainerStyle(() => ({
+                ...mergeTransformStyles(cords, rotation),
+                visibility: "visible",
+              }));
+              setImageStyle(() => ({
+                ...size,
+                visibility: "visible",
+              }));
+              freeze();
+            }}
+          />
+        )}
+        {textInfo.text !== "" && (
+          <Textfit
+            className={`${common.textStrokeShadow} ${styles.alertText}`}
+            mode="multi"
+            min={30}
+            style={{
+              justifyContent: "center",
+              display: "flex",
+              width: "100%",
+              maxWidth: positionInfo.width + "px",
+            }}
+          >
+            <KeyWordText
+              keyWordColor={textInfo.keyWordsColor}
+              textColor={textInfo.textColor}
+              classNameForKeyWordedSpan={styles.key_word}
+              keySymbol={textInfo.keyWordSybmolDelimiter ?? "#"}
+              isQuouted
+              keyWordedString={textInfo.text ?? ""}
+            />
+          </Textfit>
+        )}
+      </StickerPeelSurface>
     </div>
   );
 }

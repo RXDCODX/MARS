@@ -1,18 +1,24 @@
 import { createComponent } from "@lit/react";
 import { TGSPlayer } from "@lottiefiles/lottie-player/dist/tgs-player";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 // eslint-disable-next-line no-restricted-imports
 import react from "react";
 import { Textfit } from "react-textfit";
 
-import { MediaDto, Obs } from "@/shared/api";
 import { KeyWordText } from "@/components/KeyWordText";
+import { MediaDto, Obs } from "@/shared/api";
 import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
+import {
+  type PeelBackMask,
+  snapshotSvgMask,
+} from "../Animations/StickerPeel/peelBackMask";
+import { StickerPeelSurface } from "../Animations/StickerPeel/StickerPeel";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
 import { useAlertLifecycle } from "./useAlertLifecycle";
+import { usePeelExit } from "./usePeelExit";
 
 const Player = createComponent({
   elementClass: TGSPlayer,
@@ -48,6 +54,7 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
           maxHeight: "max-content",
         }
   );
+  const [backMask, setBackMask] = useState<PeelBackMask>();
 
   const elementReference = useRef<HTMLDivElement>(null);
 
@@ -61,19 +68,35 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
 
   useEffect(() => {
     if (isFreezeRequired) {
-      new Obs().obsFreezeCreate().catch(() => undefined);
+      new Obs().obsFreezeCreate().catch(() => {});
     }
   }, [isFreezeRequired]);
 
+  const handleExitComplete = useCallback(() => {
+    if (isFreezeRequired) {
+      new Obs().obsUnfreezeCreate().catch(() => {});
+    }
+    callBack();
+  }, [callBack, isFreezeRequired]);
+
+  const { isExiting, startExit } = usePeelExit(handleExitComplete);
+
+  const beginExit = useCallback(() => {
+    if (!startExit()) {
+      return;
+    }
+
+    const player = elementReference.current?.querySelector("tgs-player");
+
+    if (player instanceof HTMLElement) {
+      setBackMask(snapshotSvgMask(player));
+    }
+  }, [startExit]);
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (isFreezeRequired) {
-        new Obs().obsUnfreezeCreate().catch(() => undefined);
-      }
-      callBack();
-    }, metaInfo.duration * 1000);
+    const timer = setTimeout(beginExit, metaInfo.duration * 1000);
     return () => clearTimeout(timer);
-  }, [callBack, metaInfo.duration, isFreezeRequired]);
+  }, [beginExit, metaInfo.duration]);
 
   useEffect(() => {
     if (!elementReference.current) {
@@ -104,35 +127,37 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
       ref={elementReference}
       data-testid="pyro-alert-sticker"
     >
-      <Player
-        autoplay
-        loop
-        src={fileInfo.filePath}
-        style={{ width: "320px", height: "320px", ...frameStyle }}
-        background="transparent"
-      />
-      {textInfo.text !== "" && (
-        <Textfit
-          className={`${common.textStrokeShadow} ${styles.alertText}`}
-          mode="multi"
-          min={30}
-          style={{
-            justifyContent: "center",
-            display: "flex",
-            width: "100%",
-            maxWidth: positionInfo.width + "px",
-          }}
-        >
-          <KeyWordText
-            keyWordColor={textInfo.keyWordsColor}
-            textColor={textInfo.textColor}
-            classNameForKeyWordedSpan={styles.key_word}
-            keySymbol={textInfo.keyWordSybmolDelimiter ?? "#"}
-            isQuouted
-            keyWordedString={textInfo.text ?? ""}
-          />
-        </Textfit>
-      )}
+      <StickerPeelSurface backMask={backMask} isExiting={isExiting}>
+        <Player
+          autoplay
+          loop
+          src={fileInfo.filePath}
+          style={{ width: "320px", height: "320px", ...frameStyle }}
+          background="transparent"
+        />
+        {textInfo.text !== "" && (
+          <Textfit
+            className={`${common.textStrokeShadow} ${styles.alertText}`}
+            mode="multi"
+            min={30}
+            style={{
+              justifyContent: "center",
+              display: "flex",
+              width: "100%",
+              maxWidth: positionInfo.width + "px",
+            }}
+          >
+            <KeyWordText
+              keyWordColor={textInfo.keyWordsColor}
+              textColor={textInfo.textColor}
+              classNameForKeyWordedSpan={styles.key_word}
+              keySymbol={textInfo.keyWordSybmolDelimiter ?? "#"}
+              isQuouted
+              keyWordedString={textInfo.text ?? ""}
+            />
+          </Textfit>
+        )}
+      </StickerPeelSurface>
     </div>
   );
 }

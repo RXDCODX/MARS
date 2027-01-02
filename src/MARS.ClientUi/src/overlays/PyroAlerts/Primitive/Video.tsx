@@ -17,9 +17,15 @@ import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
 import { reportAlertFailed } from "../ack/alertAck";
+import {
+  type PeelBackMask,
+  snapshotVisualMask,
+} from "../Animations/StickerPeel/peelBackMask";
+import { StickerPeelSurface } from "../Animations/StickerPeel/StickerPeel";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
 import { useAlertLifecycle } from "./useAlertLifecycle";
+import { usePeelExit } from "./usePeelExit";
 
 declare global {
   interface Window {
@@ -68,6 +74,7 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
   const containerReference = useRef<HTMLDivElement>(null);
   const [, setBackupTimer] = useState<NodeJS.Timeout>();
   const [videoProgress, setVideoProgress] = useState(0);
+  const [backMask, setBackMask] = useState<PeelBackMask>();
   const invoke = useOverlayHubInvoke();
   const audioContextReference = useRef<AudioContext | null>(null);
   const gainNodeReference = useRef<GainNode | null>(null);
@@ -217,6 +224,28 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
     }
   }, [isFreezeRequired]);
 
+  const handleExitComplete = useCallback(() => {
+    unfreeze();
+    callback();
+  }, [callback, unfreeze]);
+
+  const { isExiting, startExit } = usePeelExit(handleExitComplete);
+
+  const beginExit = useCallback(() => {
+    if (!startExit()) {
+      return;
+    }
+
+    const video = player.current;
+
+    if (video) {
+      video.pause();
+      video.muted = true;
+      setBackMask(snapshotVisualMask(video));
+    }
+    unmuteAll();
+  }, [startExit, unmuteAll]);
+
   const setupAudioContext = useCallback(() => {
     if (!player.current) return;
 
@@ -274,12 +303,10 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
         (!isLooped && duration - currentTime <= 0.1) ||
         (targetDuration && currentTime >= targetDuration - 0.1)
       ) {
-        unmuteAll();
-        unfreeze();
-        callback();
+        beginExit();
       }
     },
-    [memoizedMetaInfo, unmuteAll, unfreeze, callback]
+    [beginExit, memoizedMetaInfo]
   );
 
   const handleLoadedMetadata = useCallback(
@@ -350,9 +377,7 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
           return;
         }
 
-        unmuteAll();
-        unfreeze();
-        callback();
+        beginExit();
       },
       memoizedMetaInfo.duration * 1000 + 200
     ); // Длительность + 2 сек буфера
@@ -362,22 +387,18 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
     return () => {
       clearTimeout(timer);
     };
-  }, [videoProgress, memoizedMetaInfo, callback, unmuteAll, unfreeze]);
+  }, [beginExit, memoizedMetaInfo, videoProgress]);
 
   useEffect(() => {
     const timer = setTimeout(
-      () => {
-        unmuteAll();
-        unfreeze();
-        callback();
-      },
+      beginExit,
       memoizedMetaInfo.duration * 1000 + 1000
     );
 
     return () => {
       clearTimeout(timer);
     };
-  }, [callback, memoizedMetaInfo, unmuteAll, unfreeze]);
+  }, [beginExit, memoizedMetaInfo]);
 
   return (
     <div
@@ -388,71 +409,73 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
       style={baseStyles}
       data-testid="pyro-alert-video"
     >
-      <video
-        ref={player}
-        src={memoizedMediaInfo.filePath}
-        controls={false}
-        autoPlay
-        loop={memoizedMetaInfo.isLooped}
-        style={{
-          maxWidth: baseStyles.maxWidth,
-          maxHeight: baseStyles.maxHeight,
-          width: baseStyles.width,
-          height: baseStyles.height,
-          objectFit:
-            memoizedPositionInfo.isProportion ||
-            memoizedPositionInfo.isUseOriginalWidthAndHeight
-              ? "contain"
-              : "fill",
-          ...frameStyle,
-        }}
-        onCanPlay={e => {
-          freeze();
-          muteAll();
+      <StickerPeelSurface backMask={backMask} isExiting={isExiting}>
+        <video
+          ref={player}
+          src={memoizedMediaInfo.filePath}
+          controls={false}
+          autoPlay
+          loop={memoizedMetaInfo.isLooped}
+          style={{
+            maxWidth: baseStyles.maxWidth,
+            maxHeight: baseStyles.maxHeight,
+            width: baseStyles.width,
+            height: baseStyles.height,
+            objectFit:
+              memoizedPositionInfo.isProportion ||
+              memoizedPositionInfo.isUseOriginalWidthAndHeight
+                ? "contain"
+                : "fill",
+            ...frameStyle,
+          }}
+          onCanPlay={e => {
+            freeze();
+            muteAll();
 
-          // Настраиваем AudioContext и GainNode
-          setupAudioContext();
+            // Настраиваем AudioContext и GainNode
+            setupAudioContext();
 
-          // Устанавливаем базовую громкость на 1.0, так как реальная громкость контролируется GainNode
-          e.currentTarget.volume = 1;
-        }}
-        onError={e => {
-          const video = e.currentTarget;
+            // Устанавливаем базовую громкость на 1.0, так как реальная громкость контролируется GainNode
+            e.currentTarget.volume = 1;
+          }}
+          onError={e => {
+            const video = e.currentTarget;
 
-          console.error("[PyroAlerts] Видео не загрузилось", {
-            mediaId: MediaInfo.mediaInfo.id,
-            src: video.src,
-            code: video.error?.code ?? null,
-            message: video.error?.message ?? null,
-          });
-          reportAlertFailed(MediaInfo, "video-error");
-          unmuteAll();
-          unfreeze();
-          callback();
-        }}
-        onTimeUpdate={handleTimeUpdate}
-        onLoadedMetadata={handleLoadedMetadata}
-      />
-      <Textfit
-        className={`${common.textStrokeShadow} ${styles.alertText}`}
-        mode="multi"
-        min={30}
-        style={{
-          justifyContent: "center",
-          display: "flex",
-          width: "100%",
-          maxWidth: baseStyles.width ?? `${memoizedPositionInfo.width}px`,
-        }}
-      >
-        <KeyWordText
-          keyWordColor={memoizedTextInfo.keyWordsColor}
-          textColor={memoizedTextInfo.textColor}
-          classNameForKeyWordedSpan={styles.key_word}
-          keySymbol={memoizedTextInfo.keySymbol ?? "#"}
-          isQuouted
-          keyWordedString={memoizedTextInfo.text ?? ""}
+            console.error("[PyroAlerts] Видео не загрузилось", {
+              mediaId: MediaInfo.mediaInfo.id,
+              src: video.src,
+              code: video.error?.code ?? null,
+              message: video.error?.message ?? null,
+            });
+            reportAlertFailed(MediaInfo, "video-error");
+            unmuteAll();
+            unfreeze();
+            callback();
+          }}
+          onTimeUpdate={handleTimeUpdate}
+          onLoadedMetadata={handleLoadedMetadata}
         />
-      </Textfit>
+        <Textfit
+          className={`${common.textStrokeShadow} ${styles.alertText}`}
+          mode="multi"
+          min={30}
+          style={{
+            justifyContent: "center",
+            display: "flex",
+            width: "100%",
+            maxWidth: baseStyles.width ?? `${memoizedPositionInfo.width}px`,
+          }}
+        >
+          <KeyWordText
+            keyWordColor={memoizedTextInfo.keyWordsColor}
+            textColor={memoizedTextInfo.textColor}
+            classNameForKeyWordedSpan={styles.key_word}
+            keySymbol={memoizedTextInfo.keySymbol ?? "#"}
+            isQuouted
+            keyWordedString={memoizedTextInfo.text ?? ""}
+          />
+        </Textfit>
+      </StickerPeelSurface>
     </div>
   );
 }
