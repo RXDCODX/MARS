@@ -37,7 +37,7 @@ vi.mock("@/routes/config", () => ({
   ExternalRouteConfig: {},
 }));
 
-vi.mock("@/components/ReactBitsBackgroundsLegacy/registry", () => ({
+vi.mock("@/components/ReactBitsBackgrounds/registry", () => ({
   reactBitsBackgroundComponentRegistry: {
     GridMotion: () => null,
   },

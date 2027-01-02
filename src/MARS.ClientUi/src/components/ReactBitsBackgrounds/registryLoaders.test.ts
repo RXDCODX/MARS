@@ -95,7 +95,7 @@ beforeAll(() => {
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
-describe("реестр фонов ReactBitsBackgroundsLegacy: загрузчики", () => {
+describe("реестр фонов ReactBitsBackgrounds: загрузчики", () => {
   test("реестр покрывает все имена из списка", () => {
     expect(Object.keys(reactBitsBackgroundComponentRegistry).sort()).toEqual(
       [...allReactBitsBackgroundNames].sort()

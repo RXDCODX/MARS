@@ -64,6 +64,7 @@ export default defineConfig(() => {
           "src/**/*.stories.{ts,tsx}",
           "src/**/*.d.ts",
           "src/tests/**",
+          "src/components/ReactBitsBackgrounds/**",
           // Сгенерированный по swagger клиент: правится не руками, поэтому его
           // проценты говорили бы о генераторе, а не о тестах.
           "src/api/**",

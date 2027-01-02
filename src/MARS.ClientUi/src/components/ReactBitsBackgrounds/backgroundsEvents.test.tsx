@@ -34,7 +34,19 @@ vi.mock("@react-three/fiber", async () => {
         { "data-testid": "mock-r3f-canvas" },
         createElement(MockCanvasBoundary, null, children)
       ),
-    useFrame: () => {},
+    // Adapted from backgroundsMount: register callbacks so manual frame
+    // stepping can invoke them (exercises e.g. Dither's useFrame body).
+    useFrame: (callback: (state: unknown) => void) => {
+      ReactModule.useEffect(() => {
+        const registry = ((globalThis as Record<string, unknown>)[
+          "__r3fFrameCallbacks"
+        ] ??= new Set()) as Set<(state: unknown) => void>;
+        registry.add(callback);
+        return () => {
+          registry.delete(callback);
+        };
+      }, [callback]);
+    },
     useThree: () => ({
       viewport: { width: 2, height: 2, dpr: 1, initialDpr: 1, factor: 400 },
       camera: {},
@@ -86,10 +98,7 @@ vi.mock("@react-three/postprocessing", () => {
   };
 });
 
-import {
-  allReactBitsBackgroundNames,
-  type ReactBitsBackgroundName,
-} from "./registry";
+import { hyperspeedPresets } from "./Hyperspeed/HyperSpeedPresets";
 
 const sleep = (milliseconds: number) =>
   new Promise(resolve => setTimeout(resolve, milliseconds));
@@ -430,25 +439,55 @@ const mockCancelAnimationFrame = (id: number) => {
   rafCallbacks.delete(id);
 };
 
-const stepFrames = (frames: number) => {
-  const errors: unknown[] = [];
+const frameCallbackState = {
+  camera: {},
+  clock: {
+    elapsedTime: 0,
+    getElapsedTime: () => rafTimestamp / 1000,
+  },
+  gl: {
+    domElement: document.createElement("canvas"),
+    getPixelRatio: () => 1,
+    setPixelRatio: () => {},
+    setSize: () => {},
+  },
+  scene: {},
+  size: { height: 600, width: 800 },
+  viewport: { dpr: 1, height: 2, initialDpr: 1, width: 2 },
+};
+
+const stepFrames = (frames: number, collectedErrors: unknown[] = []) => {
   for (let frame = 0; frame < frames; frame += 1) {
     const callbacks = [...rafCallbacks.values()];
     rafCallbacks.clear();
     rafTimestamp += 16.7;
     const timestamp = rafTimestamp;
+    frameCallbackState.clock.elapsedTime = timestamp / 1000;
     for (const callback of callbacks) {
       try {
         act(() => {
           callback(timestamp);
         });
       } catch (error) {
-        errors.push(error);
+        collectedErrors.push(error);
       }
     }
-  }
-  if (errors.length > 0) {
-    throw errors[0];
+    // Invoke registered R3F useFrame callbacks (no-op registry for plain
+    // canvas/three components; Dither is the one that registers here).
+    const registry = (globalThis as Record<string, unknown>)[
+      "__r3fFrameCallbacks"
+    ] as Set<(state: unknown) => void> | undefined;
+    if (registry) {
+      for (const frameCallback of [...registry]) {
+        try {
+          act(() => {
+            frameCallback(frameCallbackState);
+          });
+        } catch (error) {
+          collectedErrors.push(error);
+        }
+      }
+    }
   }
 };
 
@@ -649,33 +688,28 @@ const restoreEnvironmentMocks = () => {
   originals = null;
 };
 
-// --- Background discovery (same glob approach as backgroundsRender.test) -----------
+// --- Event-targeted backgrounds ----------------------------------------------------
+// Builds on backgroundsMount's harness (canvas GL-proxy stub, manual rAF
+// stepping, observer mocks, R3F mocks above). Unlike the mount smoke test,
+// this suite steps many frames and dispatches the DOM events the internal
+// effect handlers listen for, so those handler bodies actually execute.
 
-const moduleLoaders = import.meta.glob("./**/*.tsx");
-
-const backgroundModuleEntries = Object.entries(moduleLoaders).filter(
-  ([modulePath]) => {
-    const normalizedPath = modulePath.replaceAll("\\", "/");
-    const parts = normalizedPath.split("/");
-    const folderName = parts.at(-2);
-    const fileName = parts.at(-1)?.replace(".tsx", "");
-
-    return folderName === fileName;
-  }
-);
-
-const renderPropertiesByBackground: Partial<
-  Record<ReactBitsBackgroundName, object>
-> = {
-  GridDistortion: {
-    imageSrc: "https://example.com/test-image.png",
-  },
+const componentLoaders: Record<string, () => Promise<unknown>> = {
+  Ballpit: () => import("./Ballpit/Ballpit"),
+  Dither: () => import("./Dither/Dither"),
+  DotGrid: () => import("./DotGrid/DotGrid"),
+  GridScan: () => import("./GridScan/GridScan"),
+  Hyperspeed: () => import("./Hyperspeed/Hyperspeed"),
+  LiquidEther: () => import("./LiquidEther/LiquidEther"),
+  PixelBlast: () => import("./PixelBlast/PixelBlast"),
+  Prism: () => import("./Prism/Prism"),
 };
 
-const toBackgroundName = (modulePath: string): ReactBitsBackgroundName => {
-  const normalizedPath = modulePath.replaceAll("\\", "/");
-  const parts = normalizedPath.split("/");
-  return parts.at(-2) as ReactBitsBackgroundName;
+const renderPropertiesByBackground: Record<string, object> = {
+  // A non-default preset also exercises the preset-object consumption path.
+  Hyperspeed: { effectOptions: hyperspeedPresets.two },
+  // Unlocks GridScan's click listener and deviceorientation (gyro) listener.
+  GridScan: { enableGyro: true, scanOnClick: true },
 };
 
 const isFundamentalWebGLError = (error: unknown): boolean => {
@@ -688,48 +722,230 @@ const isFundamentalWebGLError = (error: unknown): boolean => {
   );
 };
 
-const mountedBackgrounds: string[] = [];
-const steppedBackgrounds: string[] = [];
-const skippedBackgrounds: string[] = [];
-const failedBackgrounds: string[] = [];
+const firstLine = (error: unknown): string =>
+  (error instanceof Error ? error.message : String(error)).split("\n")[0];
 
-describe("ReactBitsBackgroundsLegacy mount smoke", () => {
+// --- Synthetic event helpers ---------------------------------------------------------
+
+const ORIGINAL_INNER_WIDTH = window.innerWidth;
+const ORIGINAL_INNER_HEIGHT = window.innerHeight;
+
+const setWindowSize = (width: number, height: number) => {
+  for (const [property, value] of [
+    ["innerWidth", width],
+    ["innerHeight", height],
+  ] as const) {
+    try {
+      Object.defineProperty(window, property, {
+        configurable: true,
+        value,
+      });
+    } catch {
+      // jsdom may expose read-only viewport dimensions; dispatch still fires.
+    }
+  }
+};
+
+const setVisibilityState = (state: "hidden" | "visible") => {
+  for (const [property, value] of [
+    ["visibilityState", state],
+    ["hidden", state === "hidden"],
+  ] as const) {
+    try {
+      Object.defineProperty(document, property, {
+        configurable: true,
+        get: () => value,
+      });
+    } catch {
+      // Dispatching visibilitychange below still reaches listeners.
+    }
+  }
+};
+
+const defineEventValue = (event: Event, name: string, value: unknown) => {
+  try {
+    Object.defineProperty(event, name, { configurable: true, value });
+  } catch {
+    // Some jsdom event classes expose read-only accessors; ignore extras.
+  }
+};
+
+const TOUCH_POINT = {
+  clientX: 420,
+  clientY: 310,
+  force: 1,
+  identifier: 1,
+  pageX: 420,
+  pageY: 310,
+  radiusX: 1,
+  radiusY: 1,
+  rotationAngle: 0,
+  screenX: 420,
+  screenY: 310,
+};
+
+const makeEvent = (type: string): Event => {
+  const base: EventInit = { bubbles: true, cancelable: true, composed: true };
+  try {
+    if (type.startsWith("pointer")) {
+      const PointerEventConstructor =
+        globalThis.PointerEvent ?? globalThis.MouseEvent;
+      return new PointerEventConstructor(type, {
+        ...base,
+        button: 0,
+        buttons: 1,
+        clientX: 420,
+        clientY: 310,
+        isPrimary: true,
+        pointerId: 7,
+        pointerType: "mouse",
+        screenX: 420,
+        screenY: 310,
+      });
+    }
+    if (type === "wheel") {
+      return new WheelEvent(type, {
+        ...base,
+        clientX: 400,
+        clientY: 300,
+        deltaMode: 0,
+        deltaX: 12,
+        deltaY: 120,
+      });
+    }
+    if (
+      type.startsWith("mouse") ||
+      type === "click" ||
+      type === "dblclick" ||
+      type === "contextmenu"
+    ) {
+      return new MouseEvent(type, {
+        ...base,
+        button: 0,
+        buttons: 1,
+        clientX: 420,
+        clientY: 310,
+        screenX: 420,
+        screenY: 310,
+      });
+    }
+    if (type.startsWith("key")) {
+      return new KeyboardEvent(type, {
+        ...base,
+        code: "KeyA",
+        key: "a",
+        keyCode: 65,
+      });
+    }
+    if (type.startsWith("touch")) {
+      const event = new Event(type, base);
+      defineEventValue(event, "touches", [TOUCH_POINT]);
+      defineEventValue(event, "changedTouches", [TOUCH_POINT]);
+      defineEventValue(event, "targetTouches", [TOUCH_POINT]);
+      return event;
+    }
+    if (type === "deviceorientation") {
+      const event = new Event(type, base);
+      defineEventValue(event, "alpha", 12);
+      defineEventValue(event, "beta", 24);
+      defineEventValue(event, "gamma", -8);
+      return event;
+    }
+    return new Event(type, base);
+  } catch {
+    const event = new Event(type, base);
+    defineEventValue(event, "clientX", 420);
+    defineEventValue(event, "clientY", 310);
+    defineEventValue(event, "screenX", 420);
+    defineEventValue(event, "screenY", 310);
+    defineEventValue(event, "touches", [TOUCH_POINT]);
+    defineEventValue(event, "changedTouches", [TOUCH_POINT]);
+    return event;
+  }
+};
+
+// --- Suite ---------------------------------------------------------------------------
+
+const mountedBackgrounds: string[] = [];
+const canvasBackgrounds: string[] = [];
+const skippedBackgrounds: string[] = [];
+const handlerErrorBackgrounds: string[] = [];
+const dispatchedByBackground: Record<string, string[]> = {};
+
+describe("ReactBitsBackgrounds events", () => {
   beforeAll(() => {
     installEnvironmentMocks();
   });
 
   afterAll(() => {
+    setWindowSize(ORIGINAL_INNER_WIDTH, ORIGINAL_INNER_HEIGHT);
+    setVisibilityState("visible");
     restoreEnvironmentMocks();
     console.log(
-      `[backgroundsMount] mounted=${mountedBackgrounds.length} stepped=${steppedBackgrounds.length} ` +
-        `total=${backgroundModuleEntries.length} skipped=${JSON.stringify(skippedBackgrounds)} ` +
-        `failed=${JSON.stringify(failedBackgrounds)}`
+      `[backgroundsEvents] mounted=${JSON.stringify(mountedBackgrounds)} ` +
+        `withCanvas=${JSON.stringify(canvasBackgrounds)} ` +
+        `dispatched=${JSON.stringify(dispatchedByBackground)} ` +
+        `handlerErrors=${JSON.stringify(handlerErrorBackgrounds)} ` +
+        `skipped=${JSON.stringify(skippedBackgrounds)}`
     );
   });
 
-  it("contains entries for all vendored backgrounds", () => {
-    expect(backgroundModuleEntries.length).toBe(
-      allReactBitsBackgroundNames.length
-    );
+  it("HyperSpeedPresets: every preset callback runs and shapes are sane", () => {
+    const entries = Object.entries(hyperspeedPresets);
+    expect(entries.length).toBeGreaterThanOrEqual(6);
+    for (const [name, preset] of entries) {
+      expect(typeof preset.onSpeedUp, name).toBe("function");
+      expect(typeof preset.onSlowDown, name).toBe("function");
+      expect(() => preset.onSpeedUp()).not.toThrow();
+      expect(() => preset.onSlowDown()).not.toThrow();
+      expect(typeof preset.distortion).toBe("string");
+      expect(preset.distortion.length).toBeGreaterThan(0);
+      expect(preset.length).toBeGreaterThan(0);
+      expect(preset.colors.leftCars.length).toBeGreaterThan(0);
+      expect(preset.colors.rightCars.length).toBeGreaterThan(0);
+      expect(Array.isArray(preset.lightStickWidth)).toBe(true);
+    }
   });
 
-  for (const [modulePath, loader] of backgroundModuleEntries) {
-    const componentName = toBackgroundName(modulePath);
-
-    it(`mounts and steps frames: ${componentName}`, async context => {
+  for (const [componentName, loader] of Object.entries(componentLoaders)) {
+    it(`mounts, steps frames and dispatches events: ${componentName}`, async context => {
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
       let rendered: ReturnType<typeof render> | undefined;
+      const frameErrors: unknown[] = [];
+      const dispatchErrors: unknown[] = [];
+      const dispatchedTypes = new Set<string>();
+
+      const dispatch = (
+        target: EventTarget | null | undefined,
+        type: string
+      ) => {
+        if (!target) {
+          return;
+        }
+        dispatchedTypes.add(type);
+        try {
+          act(() => {
+            target.dispatchEvent(makeEvent(type));
+          });
+        } catch (error) {
+          dispatchErrors.push(error);
+        }
+      };
+
+      const dispatchOnAll = (
+        type: string,
+        targets: (EventTarget | null | undefined)[]
+      ) => {
+        for (const target of targets) {
+          dispatch(target, type);
+        }
+      };
 
       try {
-        const moduleExports = (await (
-          loader as () => Promise<unknown>
-        )()) as Record<string, unknown>;
-
-        const component =
-          (moduleExports.default as ComponentType<object> | undefined) ??
-          (moduleExports[componentName] as ComponentType<object> | undefined);
-
+        const moduleExports = (await loader()) as Record<string, unknown>;
+        const component = (moduleExports.default ??
+          moduleExports[componentName]) as ComponentType<object> | undefined;
         expect(component).toBeDefined();
 
         const properties = renderPropertiesByBackground[componentName] ?? {};
@@ -738,33 +954,183 @@ describe("ReactBitsBackgroundsLegacy mount smoke", () => {
         expect(rendered.container.firstChild).not.toBeNull();
         mountedBackgrounds.push(componentName);
 
-        stepFrames(3);
-        await act(async () => {
-          await sleep(10);
-        });
-        stepFrames(2);
-        steppedBackgrounds.push(componentName);
+        const container = rendered.container;
+        const canvas = container.querySelector("canvas");
+        const hasCanvas = canvas !== null;
+        if (hasCanvas) {
+          canvasBackgrounds.push(componentName);
+        }
+        const wrapper = container.firstChild as Element;
+        const primary: EventTarget = (canvas ?? wrapper) as EventTarget;
+        const descendants = [...container.querySelectorAll("*")] as Element[];
 
-        expect(rendered.container.firstChild).not.toBeNull();
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
-        if (isFundamentalWebGLError(error)) {
-          const record = `${componentName}: ${reason.split("\n")[0]}`;
+        // Warm-up frames, then repeated moves at every plausible target:
+        // canvas (PixelBlast), wrapper (Hyperspeed/GridScan), body (Ballpit),
+        // document/window (LiquidEther/Prism/DotGrid), meshes (Dither).
+        stepFrames(3, frameErrors);
+        for (const type of ["pointermove", "mousemove"]) {
+          dispatchOnAll(type, [
+            primary,
+            wrapper,
+            document.body,
+            document,
+            window,
+          ]);
+          for (const element of descendants) {
+            dispatch(element, type);
+          }
+        }
+        stepFrames(5, frameErrors);
+
+        // Press: pointer + mouse + touch starts.
+        dispatchOnAll("pointerdown", [primary, wrapper, document.body]);
+        dispatchOnAll("mousedown", [primary, wrapper, document.body]);
+        dispatchOnAll("touchstart", [primary, document.body, window]);
+        stepFrames(5, frameErrors);
+
+        // Release + click family.
+        dispatchOnAll("pointerup", [primary, document.body, window]);
+        dispatchOnAll("mouseup", [primary, document.body, window]);
+        dispatchOnAll("touchend", [primary, document.body, window]);
+        dispatchOnAll("touchcancel", [primary, document.body, window]);
+        dispatchOnAll("click", [primary, wrapper, document.body, window]);
+        dispatch(primary, "dblclick");
+        dispatchOnAll("contextmenu", [primary, wrapper, document.body]);
+        stepFrames(5, frameErrors);
+
+        // Enter/leave family (non-bubbling in real browsers: hit every
+        // candidate element directly, incl. Dither's mesh elements).
+        for (const type of [
+          "mouseenter",
+          "mouseover",
+          "mouseleave",
+          "mouseout",
+          "pointerenter",
+          "pointerleave",
+        ]) {
+          dispatchOnAll(type, [
+            primary,
+            wrapper,
+            document.body,
+            document,
+            window,
+          ]);
+        }
+        for (const element of descendants) {
+          dispatch(element, "mouseenter");
+          dispatch(element, "mouseleave");
+        }
+
+        // Wheel, touch drag, keys.
+        dispatchOnAll("wheel", [primary, document.body, window]);
+        dispatchOnAll("touchmove", [primary, document.body, window]);
+        dispatchOnAll("keydown", [window, document, document.body]);
+        dispatchOnAll("keyup", [window, document, document.body]);
+        stepFrames(5, frameErrors);
+
+        // Resize with a changed viewport, then back to the original size.
+        setWindowSize(1024, 768);
+        dispatch(window, "resize");
+        stepFrames(5, frameErrors);
+        setWindowSize(ORIGINAL_INNER_WIDTH, ORIGINAL_INNER_HEIGHT);
+        dispatch(window, "resize");
+        stepFrames(3, frameErrors);
+
+        // Visibility flips (Ballpit/LiquidEther timers/listeners).
+        setVisibilityState("hidden");
+        dispatch(document, "visibilitychange");
+        dispatch(window, "visibilitychange");
+        stepFrames(3, frameErrors);
+        setVisibilityState("visible");
+        dispatch(document, "visibilitychange");
+        dispatch(window, "visibilitychange");
+        stepFrames(3, frameErrors);
+
+        // Focus/blur + gyro orientation (Prism blur, GridScan gyro).
+        dispatch(window, "blur");
+        dispatch(window, "focus");
+        dispatch(window, "deviceorientation");
+        dispatch(window, "deviceorientation");
+
+        // Real-timer flush: covers debounced resize/leave timers, then more
+        // frames so timer-triggered state gets rendered/stepped.
+        await act(async () => {
+          await sleep(160);
+        });
+        stepFrames(10, frameErrors);
+        await act(async () => {
+          await sleep(20);
+        });
+        stepFrames(5, frameErrors);
+
+        // Dither's pointer handler sits on an R3F mesh; with the mocked
+        // Canvas the mesh renders as a plain element and React synthetic
+        // pointermove may reach it. Prop churn also exercises its
+        // useFrame/uniform-sync branches via the registered callbacks.
+        if (componentName === "Dither") {
+          const ditherPropsA: object = {
+            disableAnimation: true,
+            waveColor: [0.2, 0.4, 0.6],
+          };
+          rendered.rerender(createElement(component!, ditherPropsA));
+          stepFrames(5, frameErrors);
+          for (const element of [
+            ...container.querySelectorAll("*"),
+          ] as Element[]) {
+            dispatch(element, "pointermove");
+            dispatch(element, "mousemove");
+          }
+          const ditherPropsB: object = { enableMouseInteraction: false };
+          rendered.rerender(createElement(component!, ditherPropsB));
+          stepFrames(5, frameErrors);
+        }
+
+        expect(container.firstChild).not.toBeNull();
+        dispatchedByBackground[componentName] = [...dispatchedTypes].sort();
+
+        const fundamental = [...frameErrors, ...dispatchErrors].filter(
+          isFundamentalWebGLError
+        );
+        if (fundamental.length > 0 && !hasCanvas) {
+          const record = `${componentName}: ${firstLine(fundamental[0])}`;
           skippedBackgrounds.push(record);
           context.skip(
             `fundamentally needs a real WebGL context despite canvas mocks: ${record}`
           );
           return;
         }
-        failedBackgrounds.push(`${componentName}: ${reason.split("\n")[0]}`);
+        if (dispatchErrors.length > 0 || frameErrors.length > 0) {
+          const first = dispatchErrors[0] ?? frameErrors[0];
+          handlerErrorBackgrounds.push(
+            `${componentName}: dispatchErrors=${dispatchErrors.length} ` +
+              `frameErrors=${frameErrors.length} first=${firstLine(first)}`
+          );
+        }
+      } catch (error) {
+        if (isFundamentalWebGLError(error)) {
+          const record = `${componentName}: ${firstLine(error)}`;
+          skippedBackgrounds.push(record);
+          context.skip(
+            `fundamentally needs a real WebGL context despite canvas mocks: ${record}`
+          );
+          return;
+        }
         throw error;
       } finally {
         try {
           rendered?.unmount();
         } catch {
-          // Cleanup errors from half-mounted WebGL effects are already recorded above.
+          // Cleanup errors from half-mounted WebGL effects are recorded above.
         }
         rafCallbacks.clear();
+        const frameRegistry = (globalThis as Record<string, unknown>)[
+          "__r3fFrameCallbacks"
+        ];
+        if (frameRegistry instanceof Set) {
+          frameRegistry.clear();
+        }
+        setWindowSize(ORIGINAL_INNER_WIDTH, ORIGINAL_INNER_HEIGHT);
+        setVisibilityState("visible");
         errorSpy.mockRestore();
         warnSpy.mockRestore();
       }
@@ -773,8 +1139,8 @@ describe("ReactBitsBackgroundsLegacy mount smoke", () => {
 });
 
 // Ревью M1: ошибки обработчиков/кадров не должны глотать молча — бакет обязан быть пустым.
-describe("harness error buckets (backgroundsMount.test.tsx)", () => {
+describe("harness error buckets (backgroundsEvents.test.tsx)", () => {
   it("no handler errors escaped", () => {
-    expect(failedBackgrounds).toEqual([]);
+    expect(handlerErrorBackgrounds).toEqual([]);
   });
 });

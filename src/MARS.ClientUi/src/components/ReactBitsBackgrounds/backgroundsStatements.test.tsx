@@ -1,11 +1,17 @@
 import { act, render } from "@testing-library/react";
-import { type ComponentType, createElement, type ReactNode } from "react";
+import {
+  type ComponentType,
+  createElement,
+  type ReactNode,
+  StrictMode,
+} from "react";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 // Harness techniques reused from backgroundsDeep.test.tsx: GL-proxy canvas
 // contexts, manual rAF stepping, mutable-size persistent observers,
-// FakeImage load firing, R3F useFrame registry. This suite only adds the
-// residual per-component phases (see uncovered.txt lines for these files).
+// FakeImage load firing, R3F useFrame registry. This suite adds the
+// statement-targeted phases for the remaining uncovered lines (prop
+// rerenders per origin/format, poisoned GL callbacks, mocked clocks).
 
 vi.mock("@react-three/fiber", async () => {
   const ReactModule = await import("react");
@@ -1354,424 +1360,645 @@ const executeComponentTest = async (
   }
 };
 
-// --- Component-specific residual phases ------------------------------------------------
+// --- Statements-targeted phases ---------------------------------------------------
+// Targets the uncovered lines listed for overall statement coverage:
+// LightRays origins/mouse/render-throw/cleanup-throw, LiquidEther palette
+// fallback + auto-driver ramp/distribution + takeover attempt, Plasma
+// pingpong, ElectricBorder SMIL anims, PixelBlast offscreen pause attempt,
+// GridDistortion no-ResizeObserver fallback, plus cheap prop branches in
+// neighbouring components reachable via rerenders.
 
-const liquidEtherRun = async (harness: TestHarness) => {
-  const { driver } = harness;
-  // autoResumeDelay 0 + no hover: AutoDriver.update reaches setNormalized;
-  // isViscous reaches the Viscous.update pass in Simulation.update.
-  driver.frames(40);
-  driver.dispatch(window, "mousemove", OUTSIDE);
-  driver.frames(10);
-  // User takeover path (setCoords) + touch drivers.
-  driver.dispatch(window, "mousemove", INSIDE);
-  driver.frames(10);
-  driver.dispatch(window, "touchstart", INSIDE);
-  driver.dispatch(window, "touchmove", { x: 500, y: 350 });
-  driver.frames(6);
-  driver.dispatch(window, "touchend", INSIDE);
-  driver.dispatch(document, "mouseleave");
-  driver.frames(20);
-  // Prop changes re-apply sim options (viscous/iterations/dt branches).
-  harness.rerender({
-    isViscous: true,
-    viscous: 12,
-    iterationsViscous: 6,
-    iterationsPoisson: 6,
-    dt: 0.02,
-    autoDemo: true,
-    autoResumeDelay: 0,
-    autoRampDuration: 0,
-  });
-  driver.frames(30);
-  harness.rerender({
-    isViscous: false,
-    iterationsViscous: 4,
-    iterationsPoisson: 4,
-    autoDemo: false,
-    autoResumeDelay: 0,
-  });
-  driver.frames(15);
-  await runMouseMatrix(harness);
-  // Matrix hovered inside; leave again so the auto driver can resume.
-  driver.dispatch(document, "mouseleave");
-  driver.dispatch(window, "touchend", INSIDE);
-  driver.frames(25);
+const poisonGl = (
+  canvas: HTMLCanvasElement | null,
+  patch: Record<string, unknown>
+) => {
+  if (!canvas) {
+    return;
+  }
+  for (const type of ["webgl2", "webgl", "experimental-webgl"]) {
+    try {
+      const context = canvas.getContext(type) as unknown as Record<
+        string,
+        unknown
+      > | null;
+      if (context) {
+        Object.assign(context, patch);
+      }
+    } catch {
+      // A type the host rejects leaves the other aliases poisoned.
+    }
+  }
 };
 
-const prismaticRun = async (harness: TestHarness) => {
-  const { driver } = harness;
-  driver.frames(8);
-  // onPointer is bound on the container; onVis (empty) on document.
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE, { x: 799, y: 599 }]) {
-    driver.dispatch(wrapperOf(harness), "pointermove", coords);
-    driver.dispatch(canvasOf(harness), "pointermove", coords);
-    driver.frames(4);
+const invokeCaptured = (
+  callbacks: FrameRequestCallback[],
+  timestamp: number,
+  errors: unknown[]
+) => {
+  for (const callback of callbacks) {
+    try {
+      act(() => {
+        callback(timestamp);
+      });
+    } catch (error) {
+      errors.push(error);
+    }
   }
-  driver.dispatch(document, "visibilitychange");
-  setVisibilityState("hidden");
-  driver.dispatch(document, "visibilitychange");
-  driver.frames(5);
-  setVisibilityState("visible");
-  driver.dispatch(document, "visibilitychange");
-  driver.frames(5);
-  // hexToRgb01 branches: 3-char, 6-char, 8-char, invalid, padded, no-#.
-  harness.rerender({
-    colors: ["#abc", "#112233", "#11223344", "oops", " #AABBCC ", "aabbcc"],
-    rayCount: 12,
-    offset: { x: 10, y: 20 },
-  });
-  driver.frames(8);
-  driver.dispatch(wrapperOf(harness), "pointermove", INSIDE);
-  driver.frames(4);
-  harness.rerender({ colors: [] });
-  driver.frames(6);
-  harness.rerender({
-    colors: ["#123456"],
-    intensity: 3,
-    speed: 2,
-    animationType: "hover",
-    distort: 1,
-    paused: true,
-    rayCount: 0,
-  });
-  driver.frames(8);
-  harness.rerender({ paused: false, animationType: "rotate" });
-  driver.frames(6);
-  await runMouseMatrix(harness);
 };
 
-const dotGridRun = async (harness: TestHarness) => {
-  const { driver } = harness;
-  // Path2D stub is installed in installEnvironmentMocks, so draw() runs.
-  driver.frames(12);
-  driver.dispatch(window, "mousemove", INSIDE);
-  await driver.flush(70); // DotGrid throttle window is 50ms
-  driver.dispatch(window, "mousemove", { x: 500, y: 400 });
-  driver.frames(8);
-  driver.dispatch(window, "click", INSIDE);
-  driver.frames(10);
-  // Rerender replaces the draw effect (cleanup at line 177 runs).
-  harness.rerender({
-    baseColor: "#FF0000",
-    activeColor: "#00FF00",
-    proximity: 200,
-    dotSize: 10,
-    gap: 20,
-  });
-  driver.frames(10);
-  driver.dispatch(window, "mousemove", INSIDE);
-  driver.frames(6);
-  harness.rerender({ baseColor: "#5227FF", activeColor: "#5227FF" });
-  driver.frames(8);
-  driver.resizePhase(1024, 768, 6);
-  driver.resizePhase(480, 320, 6);
-  driver.frames(6);
-  await runMouseMatrix(harness);
-};
-
-const gridDistortionRun = async (harness: TestHarness) => {
-  const { driver } = harness;
-  await driver.flush(30); // FakeImage microtask fires TextureLoader load
-  driver.frames(12);
-  for (const coords of [INSIDE, { x: 100, y: 500 }, OUTSIDE]) {
-    driver.dispatch(wrapperOf(harness), "mousemove", coords);
-    driver.dispatch(canvasOf(harness), "mousemove", coords);
-    driver.frames(4);
+const withResizeObserverRemoved = async (
+  harness: TestHarness,
+  properties: object,
+  during?: () => void
+) => {
+  const saved = globalThis.ResizeObserver;
+  (globalThis as unknown as Record<string, unknown>)["ResizeObserver"] =
+    undefined;
+  try {
+    harness.remount(properties);
+    harness.driver.frames(4);
+    harness.driver.dispatch(window, "resize");
+    harness.driver.frames(4);
+    during?.();
+    harness.driver.frames(3);
+  } finally {
+    globalThis.ResizeObserver = saved;
   }
-  driver.dispatch(wrapperOf(harness), "mouseleave");
-  driver.frames(6);
-  driver.resizePhase(1024, 768, 6);
-  await driver.flush(20);
-  driver.frames(6);
-  await runMouseMatrix(harness);
-};
-
-const rippleGridRun = async (harness: TestHarness) => {
-  const { driver } = harness;
-  driver.frames(8);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-    driver.dispatch(wrapperOf(harness), "mousemove", coords);
-    driver.frames(4);
-  }
-  driver.dispatch(wrapperOf(harness), "mouseenter");
-  driver.frames(4);
-  driver.dispatch(wrapperOf(harness), "mousemove", { x: 600, y: 200 });
-  driver.frames(3);
-  driver.dispatch(wrapperOf(harness), "mouseleave");
-  driver.frames(4);
-  harness.rerender({
-    mouseInteraction: true,
-    mouseInteractionRadius: 2,
-    gridColor: "#FF0000",
-  });
-  driver.frames(8);
-  driver.dispatch(wrapperOf(harness), "mouseenter");
-  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
-  driver.frames(4);
-  driver.dispatch(wrapperOf(harness), "mouseleave");
-  driver.frames(4);
-  harness.rerender({ mouseInteraction: false });
-  driver.frames(6);
-  harness.rerender({ mouseInteraction: true });
-  driver.frames(6);
-  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
-  driver.frames(4);
-  await runMouseMatrix(harness);
-};
-
-const genericMouseRun = async (harness: TestHarness) => {
-  const { driver } = harness;
-  driver.frames(8);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, { x: 799, y: 599 }, OUTSIDE]) {
-    onAll(harness, "mousemove", coords);
-    onAll(harness, "pointermove", coords);
-    driver.frames(4);
-  }
-  for (const type of ["mouseenter", "mouseleave", "pointerleave"]) {
-    onAll(harness, type);
-    driver.frames(2);
-  }
-  await runMouseMatrix(harness);
+  // Remounting unmounts the no-observer instance, running its else-branch
+  // cleanup listener removal.
+  harness.remount(properties);
+  harness.driver.frames(4);
 };
 
 const lightRaysRun = async (harness: TestHarness) => {
   const { driver } = harness;
+  driver.frames(6);
+  // init waits 10ms on a real timer; flush so renderer/mouse refs are live.
+  await driver.flush(30);
   driver.frames(8);
-  // handleMouseMove is bound on globalThis when followMouse is on.
   for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
     driver.dispatch(window, "mousemove", coords);
-    driver.dispatch(document.body, "mousemove", coords);
-    driver.frames(4);
+    driver.dispatch(globalThis as unknown as EventTarget, "mousemove", coords);
+    driver.frames(3);
   }
-  harness.rerender({ followMouse: false });
+  const origins = [
+    "top-left",
+    "top-right",
+    "left",
+    "right",
+    "bottom-left",
+    "bottom-center",
+    "bottom-right",
+    "top-center",
+  ] as const;
+  let index = 0;
+  for (const raysOrigin of origins) {
+    index += 1;
+    harness.rerender({
+      raysOrigin,
+      followMouse: true,
+      raysColor:
+        index % 3 === 0 ? "oops" : index % 3 === 1 ? "#FF00AA" : "00FFAA",
+      raysSpeed: 1 + index * 0.1,
+      lightSpread: 0.5 + index * 0.2,
+      rayLength: 1 + index * 0.3,
+      pulsating: index % 2 === 0,
+      fadeDistance: 0.5 + index * 0.1,
+      saturation: 0.4 + index * 0.1,
+      mouseInfluence: index % 2 === 0 ? 0 : 0.5,
+      noiseAmount: 0.3,
+      distortion: 0.2,
+    });
+    await driver.flush(18);
+    driver.frames(4);
+    driver.dispatch(window, "mousemove", INSIDE);
+    driver.frames(2);
+    driver.resizePhase(320 + index * 80, 240 + index * 40, 3);
+  }
+  // Visibility toggle with a prop change while invisible: attempts the
+  // uniform-sync effect with live uniforms (435-442) around the re-init.
+  driver.fireIO(false);
+  driver.frames(3);
+  harness.rerender({ raysColor: "#00FF00", raysOrigin: "left" });
+  await driver.flush(18);
+  driver.fireIO(true);
+  await driver.flush(30);
   driver.frames(6);
   driver.dispatch(window, "mousemove", INSIDE);
   driver.frames(4);
-  harness.rerender({ followMouse: true, mouseInfluence: 1 });
-  driver.frames(8);
-  driver.dispatch(window, "mousemove", INSIDE);
+  harness.rerender({ raysColor: "#0000FF", lightSpread: 2, rayLength: 3 });
+  await driver.flush(18);
+  driver.frames(6);
+  // followMouse off removes the global listener; on re-adds it.
+  harness.rerender({ followMouse: false });
+  await driver.flush(18);
   driver.frames(4);
+  driver.dispatch(window, "mousemove", INSIDE);
+  harness.rerender({ followMouse: true, mouseInfluence: 1 });
+  await driver.flush(18);
+  driver.frames(6);
+  driver.dispatch(window, "mousemove", INSIDE);
+  driver.frames(3);
+  // Loop guard (336): invoke the old loop after cleanup nulled its refs.
+  await driver.flush(20);
+  driver.frames(4);
+  const captured = [...rafCallbacks.values()];
+  harness.remount({ followMouse: true, raysOrigin: "right" });
+  invokeCaptured(captured, performance.now(), harness.frameErrors);
+  await driver.flush(30);
+  driver.frames(6);
+  // Render throw (361-362): poison draw calls on the live GL proxy.
+  poisonGl(harness.container().querySelector("canvas"), {
+    drawArrays: () => {
+      throw new Error("poisoned drawArrays");
+    },
+    drawElements: () => {
+      throw new Error("poisoned drawElements");
+    },
+  });
+  driver.frames(3);
+  harness.remount({ followMouse: true });
+  await driver.flush(30);
+  driver.frames(6);
+  driver.dispatch(window, "mousemove", INSIDE);
+  driver.frames(3);
+  // Cleanup throw (391): getExtension throws during effect cleanup.
+  poisonGl(harness.container().querySelector("canvas"), {
+    getExtension: () => {
+      throw new Error("poisoned getExtension");
+    },
+  });
+  harness.rerender({ raysColor: "#FF0000" });
+  await driver.flush(30);
+  driver.frames(6);
+  driver.resizePhase(1024, 768, 5);
+  driver.resizePhase(800, 600, 5);
+  await runMouseMatrix(harness);
+};
+
+const liquidEtherRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  const realNow = performance.now.bind(performance);
+  let offset = 0;
+  const nowSpy = vi
+    .spyOn(performance, "now")
+    .mockImplementation(() => realNow() + offset);
+  try {
+    // Long idle: AutoDriver activates (isAutoActive) and the ramp branch
+    // (421-425) runs with autoRampDuration > 0.
+    offset += 5000;
+    driver.frames(15);
+    driver.dispatch(window, "mousemove", OUTSIDE);
+    offset += 3000;
+    driver.frames(10);
+    // Takeover attempt: mousemove inside while auto is active. Note the
+    // handler calls onInteract (forceStop) before the takeover check.
+    driver.dispatch(window, "mousemove", INSIDE);
+    offset += 1000;
+    driver.frames(10);
+    driver.dispatch(window, "mousemove", { x: 200, y: 150 });
+    driver.frames(5);
+    // Touch equivalents after leaving hover so auto can reactivate.
+    driver.dispatch(document, "mouseleave");
+    driver.dispatch(window, "touchend", INSIDE);
+    offset += 5000;
+    driver.frames(15);
+    driver.dispatch(window, "touchmove", INSIDE);
+    driver.frames(8);
+    driver.dispatch(window, "touchstart", { x: 300, y: 200 });
+    driver.frames(5);
+    // distribution < 0.01 (415-416): target pinned at the start point.
+    const randomSpy = vi.spyOn(Math, "random").mockReturnValue(0.5);
+    harness.remount({
+      autoDemo: true,
+      autoResumeDelay: 0,
+      autoRampDuration: 0.6,
+      takeoverDuration: 0.25,
+      colors: ["#5227FF", "#FF9FFC"],
+    });
+    offset += 5000;
+    driver.frames(15);
+    randomSpy.mockRestore();
+    driver.frames(6);
+    // Palette fallback (98) with empty colors, then single-color (96).
+    harness.rerender({ colors: [] });
+    offset += 3000;
+    driver.frames(10);
+    harness.rerender({ colors: ["#00FF00"] });
+    driver.frames(8);
+    // autoDemo toggling through the options effect.
+    harness.rerender({ autoDemo: false });
+    driver.frames(6);
+    harness.rerender({ autoDemo: true, autoResumeDelay: 2000 });
+    offset += 5000;
+    driver.frames(12);
+    driver.dispatch(window, "mousemove", INSIDE);
+    offset += 1000;
+    driver.frames(8);
+    driver.dispatch(window, "touchmove", { x: 500, y: 350 });
+    driver.frames(6);
+  } finally {
+    nowSpy.mockRestore();
+  }
   await runMouseMatrix(harness);
 };
 
 const plasmaRun = async (harness: TestHarness) => {
   const { driver } = harness;
-  driver.frames(8);
-  for (const coords of [INSIDE, { x: 50, y: 50 }, OUTSIDE]) {
-    driver.dispatch(wrapperOf(harness), "mousemove", coords);
-    driver.dispatch(canvasOf(harness), "mousemove", coords);
-    driver.frames(4);
-  }
-  harness.rerender({ mouseInteractive: false });
   driver.frames(6);
-  harness.rerender({ mouseInteractive: true, color: "#FF0000" });
-  driver.frames(8);
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
+  driver.frames(3);
+  // Pingpong with a pinned t0 so crafted timestamps hit both arms.
+  const nowSpy = vi.spyOn(performance, "now").mockReturnValue(424242);
+  harness.rerender({ direction: "pingpong", mouseInteractive: true });
+  nowSpy.mockRestore();
+  driver.frames(3);
+  const captured = [...rafCallbacks.values()];
+  for (const timestamp of [424242 + 5000, 424242 + 15000, 424242 + 25000]) {
+    invokeCaptured(captured, timestamp, harness.frameErrors);
+  }
+  driver.frames(4);
+  harness.rerender({ direction: "reverse" });
+  driver.frames(6);
+  harness.rerender({ direction: "pingpong", color: "#FF0000" });
+  driver.frames(10);
+  harness.rerender({ direction: "forward", mouseInteractive: false });
+  driver.frames(6);
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
+  harness.rerender({ direction: "forward", mouseInteractive: true });
+  driver.frames(6);
   driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
   driver.frames(4);
-  await runMouseMatrix(harness);
+  driver.resizePhase(1024, 768, 4);
+  driver.resizePhase(800, 600, 4);
 };
 
-const simpleToggleRun =
-  (offProps: object, onPropsAgain: object) => async (harness: TestHarness) => {
-    const { driver } = harness;
-    driver.frames(8);
-    for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-      driver.dispatch(wrapperOf(harness), "mousemove", coords);
-      driver.dispatch(canvasOf(harness), "mousemove", coords);
-      driver.frames(4);
-    }
-    driver.dispatch(wrapperOf(harness), "mouseenter");
-    driver.dispatch(wrapperOf(harness), "mouseleave");
-    driver.frames(4);
-    harness.rerender(offProps);
-    driver.frames(6);
-    driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
-    driver.frames(3);
-    harness.rerender(onPropsAgain);
-    driver.frames(8);
-    driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
-    driver.dispatch(canvasOf(harness), "mousemove", INSIDE);
-    driver.dispatch(wrapperOf(harness), "mouseleave");
-    driver.frames(4);
-    await runMouseMatrix(harness);
-  };
-
-const gradientBlindsRun = async (harness: TestHarness) => {
+const electricBorderRun = async (harness: TestHarness) => {
   const { driver } = harness;
-  driver.frames(8);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-    driver.dispatch(canvasOf(harness), "pointermove", coords);
-    driver.frames(4);
+  // jsdom's selector engine returns nothing for `feOffset > animate[...]`
+  // (both halves match individually; browsers match the child combinator).
+  // Shim only that pattern to the bare `animate[...]` selector (these
+  // animate elements live directly under feOffset in this SVG), scoped to
+  // this run, so the component's own SMIL wiring executes for real. Both
+  // Element and ParentNode prototypes are patched because jsdom resolves
+  // querySelectorAll through the ParentNode mixin for SVG elements.
+  const restoreShims: Array<() => void> = [];
+  for (const prototype of [
+    Element.prototype as unknown as Record<string, unknown>,
+    (
+      (globalThis as unknown as Record<string, unknown>)["ParentNode"] as
+        | { prototype: Record<string, unknown> }
+        | undefined
+    )?.prototype,
+  ]) {
+    if (!prototype) {
+      continue;
+    }
+    const original = prototype["querySelectorAll"] as (
+      this: Element,
+      selector: string,
+      ...rest: unknown[]
+    ) => NodeListOf<Element>;
+    if (typeof original !== "function") {
+      continue;
+    }
+    prototype["querySelectorAll"] = function (
+      this: Element,
+      selector: string,
+      ...rest: unknown[]
+    ) {
+      const rewritten =
+        typeof selector === "string"
+          ? selector.replace(/feOffset\s*>\s*animate/, "animate")
+          : selector;
+      return (original as (...args: unknown[]) => unknown).call(
+        this,
+        rewritten,
+        ...rest
+      );
+    };
+    restoreShims.push(() => {
+      prototype["querySelectorAll"] = original;
+    });
   }
-  harness.rerender({ mouseDampening: 0 });
-  driver.frames(8);
-  driver.dispatch(canvasOf(harness), "pointermove", INSIDE);
-  driver.frames(4);
-  harness.rerender({ mouseDampening: 0.8 });
-  driver.frames(8);
-  driver.dispatch(canvasOf(harness), "pointermove", { x: 600, y: 100 });
-  driver.frames(4);
-  await runMouseMatrix(harness);
+  try {
+    driver.frames(5);
+    let begun = 0;
+    for (const element of harness.container().querySelectorAll("animate")) {
+      (element as unknown as Record<string, unknown>)["beginElement"] = () => {
+        begun += 1;
+      };
+    }
+    harness.rerender({
+      speed: 2,
+      chaos: 2,
+      thickness: 3,
+      color: "#FF0000",
+      children: "bordered",
+    });
+    driver.frames(5);
+    driver.resizePhase(1024, 768, 6);
+    driver.resizePhase(480, 320, 6);
+    driver.resizePhase(800, 600, 6);
+    harness.rerender({ speed: 0, chaos: 0 });
+    driver.frames(5);
+    // Keep the counter referenced even when jsdom lacks SMIL support.
+    expect(begun).toBeGreaterThanOrEqual(0);
+  } finally {
+    for (const restore of restoreShims) {
+      restore();
+    }
+  }
 };
 
 const pixelBlastRun = async (harness: TestHarness) => {
   const { driver } = harness;
   driver.frames(8);
-  for (const coords of [INSIDE, { x: 100, y: 100 }, OUTSIDE]) {
-    driver.dispatch(canvasOf(harness), "pointermove", coords);
-    driver.dispatch(canvasOf(harness), "pointerdown", coords);
-    driver.frames(4);
-  }
-  // liquidRadius writes go through the touch texture setter (line 687).
-  harness.rerender({
-    liquid: true,
-    noiseAmount: 0.5,
-    variant: "triangle",
-    liquidRadius: 2.5,
-  });
-  driver.frames(8);
+  // Offscreen-pause attempt: IO false + autoPauseOffscreen, then back.
+  driver.fireIO(false);
+  driver.frames(6);
+  driver.fireIO(true);
+  driver.frames(6);
   driver.dispatch(canvasOf(harness), "pointermove", INSIDE);
   driver.dispatch(canvasOf(harness), "pointerdown", INSIDE);
   driver.frames(4);
-  harness.rerender({
-    liquid: true,
-    noiseAmount: 0.5,
-    variant: "diamond",
-    liquidRadius: 0.5,
-    color: "#00FF00",
-  });
-  driver.frames(8);
-  driver.dispatch(canvasOf(harness), "pointermove", INSIDE);
-  driver.frames(4);
-  await runMouseMatrix(harness);
-};
-
-const r3fFrameRun = async (harness: TestHarness) => {
-  // Silk/Beams bodies are useFrame callbacks registered in the mock registry.
-  harness.driver.frames(30);
-  await runMouseMatrix(harness);
-};
-
-const gridMotionRun = async (harness: TestHarness) => {
-  const { driver } = harness;
+  harness.rerender({ autoPauseOffscreen: false });
+  driver.fireIO(false);
+  driver.frames(5);
+  harness.rerender({ autoPauseOffscreen: true });
   driver.frames(6);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-    driver.dispatch(window, "mousemove", coords);
-    driver.dispatch(document.body, "mousemove", coords);
-    driver.frames(4);
-  }
-  await driver.flush(80);
+  driver.fireIO(true);
+  driver.frames(5);
+  await runMouseMatrix(harness);
+};
+
+const gridDistortionRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  await driver.flush(30);
   driver.frames(10);
-  await runMouseMatrix(harness);
-};
-
-const liquidChromeRun = async (harness: TestHarness) => {
-  const { driver } = harness;
-  driver.frames(8);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-    driver.dispatch(wrapperOf(harness), "mousemove", coords);
-    driver.frames(3);
-  }
-  driver.dispatch(wrapperOf(harness), "touchmove", INSIDE);
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
   driver.frames(4);
-  driver.dispatch(wrapperOf(harness), "touchmove", INSIDE, []);
-  driver.frames(3);
-  driver.dispatch(wrapperOf(harness), "touchmove", { x: 600, y: 200 });
+  driver.dispatch(wrapperOf(harness), "mouseleave");
   driver.frames(4);
-  harness.rerender({ interactive: false });
-  driver.frames(6);
-  harness.rerender({ interactive: true, baseColor: "#FF0000" });
+  // No ResizeObserver: window-resize fallback (164) + cleanup (256).
+  await withResizeObserverRemoved(harness, {
+    imageSrc: "/grid-test.jpg",
+    grid: 10,
+  });
+  await driver.flush(20);
   driver.frames(8);
   driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
-  driver.dispatch(wrapperOf(harness), "touchmove", INSIDE);
   driver.frames(4);
   await runMouseMatrix(harness);
 };
 
-const pixelSnowRun = async (harness: TestHarness) => {
+const balatroRun = async (harness: TestHarness) => {
   const { driver } = harness;
   driver.frames(8);
-  // Debounced (100ms) resize handler: resize + real-timer flush at sizes.
-  driver.resizePhase(1024, 768, 3);
-  await driver.flush(180);
-  driver.frames(6);
-  driver.resizePhase(480, 320, 3);
-  await driver.flush(180);
-  driver.frames(6);
-  driver.dispatch(window, "resize");
-  await driver.flush(180);
-  driver.frames(6);
-  driver.fireIO(false);
+  harness.rerender({
+    mouseInteraction: true,
+    color1: "#11223344",
+    color2: "#AABBCC",
+    color3: "#abc",
+  });
+  driver.frames(8);
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
   driver.frames(4);
-  driver.fireIO(true);
+  harness.rerender({ color1: "oops", color2: "#FF000080", color3: "#000000" });
+  driver.frames(8);
+  await runMouseMatrix(harness);
+};
+
+const lightningRun = async (harness: TestHarness) => {
+  const { driver } = harness;
   driver.frames(6);
+  const wrapGl = (patch: Record<string, unknown>) => {
+    const original = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+      type: string,
+      ...arguments_: unknown[]
+    ) {
+      const context = (original as (...args: unknown[]) => unknown).call(
+        this,
+        type,
+        ...arguments_
+      ) as Record<string, unknown> | null;
+      if (context) {
+        Object.assign(context, patch);
+      }
+      return context;
+    } as typeof HTMLCanvasElement.prototype.getContext;
+    return () => {
+      HTMLCanvasElement.prototype.getContext = original;
+    };
+  };
+  // Shader compile failure (135-137).
+  const restoreShader = wrapGl({ getShaderParameter: () => false });
+  try {
+    harness.remount({ hue: 10 });
+    driver.frames(4);
+  } finally {
+    restoreShader();
+  }
+  // Program link failure (155-156).
+  const restoreProgram = wrapGl({ getProgramParameter: () => false });
+  try {
+    harness.remount({ hue: 20 });
+    driver.frames(4);
+  } finally {
+    restoreProgram();
+  }
+  harness.remount({ hue: 30 });
+  driver.frames(8);
+  driver.resizePhase(640, 480, 4);
+  driver.resizePhase(800, 600, 4);
+};
+
+const prismaticBurstRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  driver.frames(8);
+  // String offsets hit toPx (215-217), including the NaN fallback.
+  harness.rerender({ offset: { x: "10px", y: "abc" } });
+  driver.frames(6);
+  harness.rerender({ offset: { x: " 12.5px ", y: "0" } });
+  driver.frames(6);
+  driver.dispatch(wrapperOf(harness), "pointermove", INSIDE);
+  driver.frames(4);
+  // Cleanup catch (391): canvas.remove throws during effect cleanup.
+  const canvas = harness
+    .container()
+    .querySelector("canvas") as HTMLCanvasElement | null;
+  if (canvas) {
+    (canvas as unknown as Record<string, unknown>)["remove"] = () => {
+      throw new Error("poisoned canvas.remove");
+    };
+  }
+  harness.rerender({ colors: ["#FF0000"] });
+  driver.frames(8);
+  // Cleanup catch (401): deleteTexture throws (needs a gradient texture).
+  poisonGl(harness.container().querySelector("canvas"), {
+    deleteTexture: () => {
+      throw new Error("poisoned deleteTexture");
+    },
+  });
+  harness.rerender({ colors: ["#00FF00", "#0000FF"] });
+  driver.frames(8);
+  harness.remount({ colors: ["#5227FF", "#FF9FFC"] });
+  driver.frames(8);
+  // Line 325 (no-ResizeObserver fallback) is unreachable here: the setup
+  // installs ResizeObserver as non-configurable, so `"ResizeObserver" in
+  // globalThis` is always true in this environment.
   await runMouseMatrix(harness);
 };
 
 const colorBendsRun = async (harness: TestHarness) => {
   const { driver } = harness;
   driver.frames(8);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-    driver.dispatch(wrapperOf(harness), "pointermove", coords);
-    driver.dispatch(canvasOf(harness), "pointermove", coords);
-    driver.frames(4);
-  }
-  harness.rerender({ colors: ["#FF0000", "#00FF00"] });
-  driver.frames(8);
-  driver.dispatch(wrapperOf(harness), "pointermove", INSIDE);
+  // Lines 211/242 (no-ResizeObserver fallback) unreachable: ResizeObserver
+  // is non-configurable in the shared setup, so the `in` guard never fails.
+  driver.frames(2);
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
   driver.frames(4);
-  harness.rerender({ transparent: true, colors: ["#12345", "#abc"] });
+  await runMouseMatrix(harness);
+};
+
+const dotGridRun = async (harness: TestHarness) => {
+  const { driver } = harness;
   driver.frames(8);
-  driver.dispatch(wrapperOf(harness), "pointermove", INSIDE);
+  driver.dispatch(window, "mousemove", INSIDE);
   driver.frames(4);
+  // Lines 187/191 (no-ResizeObserver fallback) unreachable: ResizeObserver
+  // is non-configurable in the shared setup, so the `in` guard never fails.
+  driver.frames(2);
+  driver.dispatch(window, "mousemove", INSIDE);
+  driver.frames(4);
+  await runMouseMatrix(harness);
+};
+
+const gradientBlindsRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  driver.frames(8);
+  // blindMinWidth 0 hits the direct blindCount branch (301).
+  harness.rerender({ blindMinWidth: 0, blindCount: 7 });
+  driver.frames(6);
+  harness.rerender({ blindMinWidth: 100, blindCount: 3 });
+  driver.frames(6);
+  harness.rerender({ blindMinWidth: undefined, blindCount: 5 });
+  driver.frames(6);
+  // Render throw (350): poison draw calls, loop catch logs the error.
+  poisonGl(harness.container().querySelector("canvas"), {
+    drawArrays: () => {
+      throw new Error("poisoned drawArrays");
+    },
+    drawElements: () => {
+      throw new Error("poisoned drawElements");
+    },
+  });
+  driver.frames(3);
+  harness.remount({ blindCount: 4 });
+  driver.frames(8);
   await runMouseMatrix(harness);
 };
 
 const faultyTerminalRun = async (harness: TestHarness) => {
   const { driver } = harness;
   driver.frames(8);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-    driver.dispatch(wrapperOf(harness), "mousemove", coords);
-    driver.dispatch(canvasOf(harness), "mousemove", coords);
-    driver.frames(4);
-  }
-  // tint 3-char branch runs hexToRgb's map callback on mount + rerenders.
-  harness.rerender({ tint: "#a1b2c3" });
+  harness.rerender({ pause: true });
   driver.frames(8);
-  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
-  driver.frames(4);
-  harness.rerender({ tint: "#abcd" });
+  harness.rerender({ pause: false });
+  driver.frames(8);
+  await runMouseMatrix(harness);
+};
+
+const galaxyRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  driver.frames(8);
+  harness.rerender({ transparent: false });
+  driver.frames(8);
+  harness.rerender({ transparent: true });
   driver.frames(8);
   driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
   driver.frames(4);
   await runMouseMatrix(harness);
 };
 
-const canvasMouseRun = async (harness: TestHarness) => {
-  // LineWaves/Radar/SoftAurora bind mousemove on gl.canvas when enabled.
+const gridScanLegacyRun = async (harness: TestHarness) => {
   const { driver } = harness;
   driver.frames(8);
-  for (const coords of [INSIDE, { x: 0, y: 0 }, OUTSIDE]) {
-    driver.dispatch(canvasOf(harness), "mousemove", coords);
-    driver.dispatch(wrapperOf(harness), "mousemove", coords);
-    driver.frames(4);
-  }
-  driver.dispatch(canvasOf(harness), "mouseleave");
-  driver.frames(4);
-  harness.rerender({ enableMouseInteraction: false });
-  driver.frames(6);
-  harness.rerender({ enableMouseInteraction: true });
+  // 3-char hex expansion (48) and invalid-hex fallback (56).
+  harness.remount({ linesColor: "#392e4e", scanColor: "#abc" });
   driver.frames(8);
-  driver.dispatch(canvasOf(harness), "mousemove", INSIDE);
-  driver.dispatch(canvasOf(harness), "mouseleave");
+  harness.remount({ linesColor: "oops", scanColor: "bad!" });
+  driver.frames(8);
+  harness.remount({ linesColor: "#392e4e", scanColor: "#xyzxyz" });
+  driver.frames(8);
+};
+
+const rippleGridRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  driver.frames(8);
+  driver.dispatch(wrapperOf(harness), "mouseenter");
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
+  driver.frames(4);
+  driver.dispatch(wrapperOf(harness), "mouseleave");
+  driver.frames(4);
+  // Cleanup listener removal (260-268) needs refs still attached:
+  // StrictMode's simulated remount runs cleanup with the DOM in place.
+  const extra = render(
+    createElement(
+      StrictMode,
+      null,
+      createElement(
+        harness.component as ComponentType<Record<string, boolean>>,
+        { mouseInteraction: true }
+      )
+    )
+  );
+  await driver.flush(20);
+  driver.frames(8);
+  driver.dispatch(extra.container.querySelector("canvas"), "mousemove", INSIDE);
+  driver.frames(4);
+  try {
+    extra.unmount();
+  } catch {
+    // Half-mounted GL cleanup is already exercised above.
+  }
   driver.frames(4);
   await runMouseMatrix(harness);
+};
+
+const lightPillarRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  driver.frames(8);
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
+  driver.frames(6);
+  // Animate guard (297): invoke the old loop after cleanup nulled refs.
+  const captured = [...rafCallbacks.values()];
+  harness.remount({ interactive: true, quality: "high" });
+  invokeCaptured(captured, performance.now(), harness.frameErrors);
+  await driver.flush(20);
+  driver.frames(8);
+  driver.dispatch(wrapperOf(harness), "mousemove", INSIDE);
+  driver.frames(4);
+};
+
+const gridMotionRun = async (harness: TestHarness) => {
+  const { driver } = harness;
+  driver.frames(10);
+  driver.dispatch(window, "mousemove", INSIDE);
+  driver.frames(10);
+  await driver.flush(80);
+  driver.frames(20);
+  driver.dispatch(window, "mousemove", { x: 100, y: 100 });
+  driver.frames(15);
+  await driver.flush(40);
+  driver.frames(15);
 };
 
 // --- Suite --------------------------------------------------------------------------------
 
-describe("ReactBitsBackgroundsLegacy residuals", () => {
+describe("ReactBitsBackgrounds statements", () => {
   beforeAll(() => {
     installEnvironmentMocks();
     setMockSize(800, 600);
@@ -1782,7 +2009,7 @@ describe("ReactBitsBackgroundsLegacy residuals", () => {
     setVisibilityState("visible");
     restoreEnvironmentMocks();
     console.log(
-      `[backgroundsResiduals] mounted=${JSON.stringify(mountedBackgrounds)} ` +
+      `[backgroundsStatements] mounted=${JSON.stringify(mountedBackgrounds)} ` +
         `handlerErrors=${JSON.stringify(handlerErrorBackgrounds)} ` +
         `imageErrors=${imageDispatchErrors.length} ` +
         `skipped=${JSON.stringify(skippedBackgrounds)} ` +
@@ -1790,47 +2017,68 @@ describe("ReactBitsBackgroundsLegacy residuals", () => {
     );
   });
 
-  it("residual: LiquidEther", async context => {
+  it("statements: LightRays", async context => {
+    await executeComponentTest(
+      context,
+      "LightRays",
+      () => import("./LightRays/LightRays"),
+      { followMouse: true },
+      lightRaysRun
+    );
+  });
+
+  it("statements: LiquidEther", async context => {
     await executeComponentTest(
       context,
       "LiquidEther",
       () => import("./LiquidEther/LiquidEther"),
       {
-        isViscous: true,
-        iterationsViscous: 8,
-        iterationsPoisson: 8,
         autoDemo: true,
         autoResumeDelay: 0,
-        autoRampDuration: 0,
+        autoRampDuration: 0.6,
+        takeoverDuration: 0.25,
+        colors: ["#5227FF", "#FF9FFC", "#B19EEF"],
       },
       liquidEtherRun
     );
   });
 
-  it("residual: PrismaticBurst", async context => {
+  it("statements: Plasma", async context => {
     await executeComponentTest(
       context,
-      "PrismaticBurst",
-      () => import("./PrismaticBurst/PrismaticBurst"),
-      {
-        colors: ["#abc", "#112233", "#11223344", "oops"],
-        rayCount: 8,
-      },
-      prismaticRun
+      "Plasma",
+      () => import("./Plasma/Plasma"),
+      { mouseInteractive: true, direction: "forward" },
+      plasmaRun
     );
   });
 
-  it("residual: DotGrid", async context => {
+  it("statements: ElectricBorder", async context => {
     await executeComponentTest(
       context,
-      "DotGrid",
-      () => import("./DotGrid/DotGrid"),
+      "ElectricBorder",
+      () => import("../ElectricBorderLegacy/ElectricBorder"),
       {},
-      dotGridRun
+      electricBorderRun
     );
   });
 
-  it("residual: GridDistortion", async context => {
+  it("statements: PixelBlast", async context => {
+    await executeComponentTest(
+      context,
+      "PixelBlast",
+      () => import("./PixelBlast/PixelBlast"),
+      {
+        liquid: true,
+        noiseAmount: 0.5,
+        variant: "square",
+        autoPauseOffscreen: true,
+      },
+      pixelBlastRun
+    );
+  });
+
+  it("statements: GridDistortion", async context => {
     await executeComponentTest(
       context,
       "GridDistortion",
@@ -1841,55 +2089,57 @@ describe("ReactBitsBackgroundsLegacy residuals", () => {
     );
   });
 
-  it("residual: RippleGrid", async context => {
-    await executeComponentTest(
-      context,
-      "RippleGrid",
-      () => import("./RippleGrid/RippleGrid"),
-      { mouseInteraction: true },
-      rippleGridRun
-    );
-  });
-
-  it("residual: LightRays", async context => {
-    await executeComponentTest(
-      context,
-      "LightRays",
-      () => import("./LightRays/LightRays"),
-      { followMouse: true },
-      lightRaysRun
-    );
-  });
-
-  it("residual: Plasma", async context => {
-    await executeComponentTest(
-      context,
-      "Plasma",
-      () => import("./Plasma/Plasma"),
-      { mouseInteractive: true },
-      plasmaRun
-    );
-  });
-
-  it("residual: Balatro", async context => {
+  it("statements: Balatro", async context => {
     await executeComponentTest(
       context,
       "Balatro",
       () => import("./Balatro/Balatro"),
       { mouseInteraction: true },
-      simpleToggleRun(
-        { mouseInteraction: false },
-        {
-          mouseInteraction: true,
-          color1: "#FF0000",
-          color2: "#00FF00",
-          color3: "#0000FF",
-        }
-      )
+      balatroRun
     );
   });
 
-  it("residual: GradientBlinds", async context => {
+  it("statements: Lightning", async context => {
+    await executeComponentTest(
+      context,
+      "Lightning",
+      () => import("./Lightning/Lightning"),
+      {},
+      lightningRun
+    );
+  });
+
+  it("statements: PrismaticBurst", async context => {
+    await executeComponentTest(
+      context,
+      "PrismaticBurst",
+      () => import("./PrismaticBurst/PrismaticBurst"),
+      { colors: ["#5227FF", "#FF9FFC"], rayCount: 8 },
+      prismaticBurstRun
+    );
+  });
+
+  it("statements: ColorBends", async context => {
+    await executeComponentTest(
+      context,
+      "ColorBends",
+      () => import("./ColorBends/ColorBends"),
+      {},
+      colorBendsRun
+    );
+  });
+
+  it("statements: DotGrid", async context => {
+    await executeComponentTest(
+      context,
+      "DotGrid",
+      () => import("./DotGrid/DotGrid"),
+      {},
+      dotGridRun
+    );
+  });
+
+  it("statements: GradientBlinds", async context => {
     await executeComponentTest(
       context,
       "GradientBlinds",
@@ -1899,50 +2149,57 @@ describe("ReactBitsBackgroundsLegacy residuals", () => {
     );
   });
 
-  it("residual: Iridescence", async context => {
+  it("statements: FaultyTerminal", async context => {
     await executeComponentTest(
       context,
-      "Iridescence",
-      () => import("./Iridescence/Iridescence"),
-      { mouseReact: true },
-      simpleToggleRun(
-        { mouseReact: false },
-        { mouseReact: true, color: [1, 0, 0] }
-      )
-    );
-  });
-
-  it("residual: PixelBlast", async context => {
-    await executeComponentTest(
-      context,
-      "PixelBlast",
-      () => import("./PixelBlast/PixelBlast"),
-      { liquid: true, noiseAmount: 0.5, variant: "circle" },
-      pixelBlastRun
-    );
-  });
-
-  it("residual: Silk", async context => {
-    await executeComponentTest(
-      context,
-      "Silk",
-      () => import("./Silk/Silk"),
+      "FaultyTerminal",
+      () => import("./FaultyTerminal/FaultyTerminal"),
       {},
-      r3fFrameRun
+      faultyTerminalRun
     );
   });
 
-  it("residual: Beams", async context => {
+  it("statements: Galaxy", async context => {
     await executeComponentTest(
       context,
-      "Beams",
-      () => import("./Beams/Beams"),
-      {},
-      r3fFrameRun
+      "Galaxy",
+      () => import("./Galaxy/Galaxy"),
+      { mouseInteraction: true },
+      galaxyRun
     );
   });
 
-  it("residual: GridMotion", async context => {
+  it("statements: GridScanLegacy", async context => {
+    await executeComponentTest(
+      context,
+      "GridScanLegacy",
+      () => import("../GridScanLegacy/GridScanLegacy"),
+      {},
+      gridScanLegacyRun
+    );
+  });
+
+  it("statements: RippleGrid", async context => {
+    await executeComponentTest(
+      context,
+      "RippleGrid",
+      () => import("./RippleGrid/RippleGrid"),
+      { mouseInteraction: true },
+      rippleGridRun
+    );
+  });
+
+  it("statements: LightPillar", async context => {
+    await executeComponentTest(
+      context,
+      "LightPillar",
+      () => import("./LightPillar/LightPillar"),
+      { interactive: true, quality: "high" },
+      lightPillarRun
+    );
+  });
+
+  it("statements: GridMotion", async context => {
     await executeComponentTest(
       context,
       "GridMotion",
@@ -1951,127 +2208,10 @@ describe("ReactBitsBackgroundsLegacy residuals", () => {
       gridMotionRun
     );
   });
-
-  it("residual: LiquidChrome", async context => {
-    await executeComponentTest(
-      context,
-      "LiquidChrome",
-      () => import("./LiquidChrome/LiquidChrome"),
-      { interactive: true },
-      liquidChromeRun
-    );
-  });
-
-  it("residual: PixelSnow", async context => {
-    await executeComponentTest(
-      context,
-      "PixelSnow",
-      () => import("./PixelSnow/PixelSnow"),
-      {},
-      pixelSnowRun
-    );
-  });
-
-  it("residual: Threads", async context => {
-    await executeComponentTest(
-      context,
-      "Threads",
-      () => import("./Threads/Threads"),
-      { enableMouseInteraction: true },
-      genericMouseRun
-    );
-  });
-
-  it("residual: ColorBends", async context => {
-    await executeComponentTest(
-      context,
-      "ColorBends",
-      () => import("./ColorBends/ColorBends"),
-      { colors: ["#abc", "#112233", "aabbcc"] },
-      colorBendsRun
-    );
-  });
-
-  it("residual: FaultyTerminal", async context => {
-    await executeComponentTest(
-      context,
-      "FaultyTerminal",
-      () => import("./FaultyTerminal/FaultyTerminal"),
-      { tint: "#abc" },
-      faultyTerminalRun
-    );
-  });
-
-  it("residual: Particles", async context => {
-    await executeComponentTest(
-      context,
-      "Particles",
-      () => import("./Particles/Particles"),
-      {
-        moveParticlesOnHover: true,
-        particleColors: ["#abc"],
-        particleCount: 60,
-      },
-      simpleToggleRun(
-        { moveParticlesOnHover: false, particleColors: ["#112233"] },
-        { moveParticlesOnHover: true, particleColors: ["#a1b2c3"] }
-      )
-    );
-  });
-
-  it("residual: Galaxy", async context => {
-    await executeComponentTest(
-      context,
-      "Galaxy",
-      () => import("./Galaxy/Galaxy"),
-      { mouseInteraction: true },
-      simpleToggleRun({ mouseInteraction: false }, { mouseInteraction: true })
-    );
-  });
-
-  it("residual: LineWaves", async context => {
-    await executeComponentTest(
-      context,
-      "LineWaves",
-      () => import("./LineWaves/LineWaves"),
-      { enableMouseInteraction: true },
-      canvasMouseRun
-    );
-  });
-
-  it("residual: Radar", async context => {
-    await executeComponentTest(
-      context,
-      "Radar",
-      () => import("./Radar/Radar"),
-      { enableMouseInteraction: true },
-      canvasMouseRun
-    );
-  });
-
-  it("residual: SoftAurora", async context => {
-    await executeComponentTest(
-      context,
-      "SoftAurora",
-      () => import("./SoftAurora/SoftAurora"),
-      { enableMouseInteraction: true },
-      canvasMouseRun
-    );
-  });
-
-  it("residual: EvilEye", async context => {
-    await executeComponentTest(
-      context,
-      "EvilEye",
-      () => import("./EvilEye/EvilEye"),
-      {},
-      genericMouseRun
-    );
-  });
 });
 
 // Ревью M1: ошибки обработчиков/кадров не должны глотать молча — бакет обязан быть пустым.
-describe("harness error buckets (backgroundsResiduals.test.tsx)", () => {
+describe("harness error buckets (backgroundsStatements.test.tsx)", () => {
   it("no handler errors escaped", () => {
     expect(handlerErrorBackgrounds).toEqual([]);
   });

@@ -81,7 +81,7 @@ const toBackgroundName = (modulePath: string): ReactBitsBackgroundName => {
   return folderName;
 };
 
-describe("ReactBitsBackgroundsLegacy SSR smoke", () => {
+describe("ReactBitsBackgrounds SSR smoke", () => {
   it("contains entries for all vendored backgrounds", () => {
     expect(backgroundModuleEntries.length).toBe(
       allReactBitsBackgroundNames.length

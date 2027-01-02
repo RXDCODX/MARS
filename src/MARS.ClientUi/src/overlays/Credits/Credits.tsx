@@ -14,8 +14,9 @@ import { FollowerInfo, RxdcodxViewers, TwitchUsers } from "@/shared/api";
 import {
   allReactBitsBackgroundNames,
   reactBitsBackgroundComponentRegistry,
-} from "@/components/ReactBitsBackgroundsLegacy/registry";
+} from "@/components/ReactBitsBackgrounds/registry";
 import Announce from "@/shared/utils/Announce/Announce";
+import { ErrorBoundary } from "@/components/ErrorBoundary/ErrorBoundary";
 
 import styles from "./Credits.module.scss";
 
@@ -109,7 +110,7 @@ const logHubInvokeError =
     console.error(`Ошибка вызова ${method}:`, error);
   };
 
-const Credits: React.FC = () => {
+const Credits: React.FC<{ backgroundName?: string }> = ({ backgroundName }) => {
   const api = useMemo(() => new RxdcodxViewers(), []);
   const twitchUsersApi = useMemo(() => new TwitchUsers(), []);
   const controls = useAnimationControls();
@@ -151,6 +152,11 @@ const Credits: React.FC = () => {
     null
   );
   const selectedTrackUrlReference = useRef<string | null>(null);
+  const backgroundNameReference = useRef(backgroundName);
+
+  useEffect(() => {
+    backgroundNameReference.current = backgroundName;
+  }, [backgroundName]);
 
   const ensureAudioGraph = useCallback(() => {
     if (!audioReference.current) return;
@@ -237,24 +243,16 @@ const Credits: React.FC = () => {
     return musicLoader ? await musicLoader() : null;
   }, []);
 
-  const selectRandomBackground = useCallback(() => {
+  const selectBackground = useCallback(() => {
     if (backgroundConfigs.length === 0) return;
 
-    // В режиме разработки используем только 4 конкретных фона
-    const developmentBackgrounds = new Set([
-      "LightPillar",
-      "FloatingLines",
-      "ColorBends",
-      "GridScan",
-    ]);
-    const availableBackgrounds = import.meta.env.DEV
-      ? backgroundConfigs.filter(bg => developmentBackgrounds.has(bg.name))
-      : backgroundConfigs;
-
-    if (availableBackgrounds.length === 0) return;
-
-    const randomIndex = Math.floor(Math.random() * availableBackgrounds.length);
-    const selected = availableBackgrounds[randomIndex];
+    const preferredName = backgroundNameReference.current;
+    const preferred = preferredName
+      ? backgroundConfigs.find(bg => bg.name === preferredName)
+      : undefined;
+    const selected =
+      preferred ??
+      backgroundConfigs[Math.floor(Math.random() * backgroundConfigs.length)];
     console.log("Выбран фон для титров:", selected.name);
     setSelectedBackground(selected);
   }, []);
@@ -464,8 +462,8 @@ const Credits: React.FC = () => {
       contentReadyReference.current = false;
       setStreamerInfo(null);
 
-      // Выбираем случайный фон
-      selectRandomBackground();
+      // Выбираем заданный или случайный фон
+      selectBackground();
 
       // Глушим звук до выбора трека: сбой загрузки музыки не должен оставлять
       // звук приложений включённым.
@@ -562,7 +560,9 @@ const Credits: React.FC = () => {
             {/* Рендерим выбранный фон */}
             {selectedBackground && (
               <div className={styles.backgroundContainer}>
-                {selectedBackground.element}
+                <ErrorBoundary key={selectedBackground.name} fallback={<div />}>
+                  {selectedBackground.element}
+                </ErrorBoundary>
               </div>
             )}
             <div className={styles.maskTop} />

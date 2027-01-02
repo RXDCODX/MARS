@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   viewers: vi.fn(),
   streamer: vi.fn(),
   invoke: vi.fn(),
+  throwBackgroundError: false,
   controls: {
     set: vi.fn(),
     start: vi.fn(),
@@ -55,10 +56,16 @@ vi.mock("@/components/ElectricBorderLegacy", () => ({
     createElement("div", { "data-testid": "electric-border" }, children as any),
 }));
 
-vi.mock("@/components/ReactBitsBackgroundsLegacy/registry", () => ({
-  allReactBitsBackgroundNames: ["LightPillar"],
+vi.mock("@/components/ReactBitsBackgrounds/registry", () => ({
+  allReactBitsBackgroundNames: ["Aurora", "LightPillar"],
   reactBitsBackgroundComponentRegistry: {
-    LightPillar: () => null,
+    Aurora: () => createElement("div", { "data-testid": "background-aurora" }),
+    LightPillar: () => {
+      if (mocks.throwBackgroundError) {
+        throw new Error("background render failed");
+      }
+      return createElement("div", { "data-testid": "background-lightpillar" });
+    },
   },
 }));
 
@@ -110,12 +117,12 @@ async function flushMicrotasks() {
   }
 }
 
-async function startCredits() {
+async function startCredits(backgroundName?: string) {
   const adapter = new FakeHubAdapter();
   adapter.connect(buildOverlayBusHandlers());
   setOverlayAdapter(adapter);
 
-  render(createElement(Credits));
+  render(createElement(Credits, backgroundName ? { backgroundName } : {}));
   for (
     let index = 0;
     index < 10 && adapter.subscriberCount("Credits") === 0;
@@ -137,6 +144,7 @@ describe("Credits behavior", () => {
 
   beforeEach(() => {
     localStorage.clear();
+    mocks.throwBackgroundError = false;
     frames = [];
 
     mocks.viewers.mockResolvedValue(ok([]));
@@ -757,6 +765,83 @@ describe("Credits behavior", () => {
     // and the captured second run still sees isAnimating=true and returns.
     expect(mocks.controls.set.mock.calls.length).toBeGreaterThanOrEqual(1);
     expect(mocks.controls.start).not.toHaveBeenCalled();
+  });
+
+  it("renders the background requested by backgroundName", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    await startCredits("Aurora");
+    await flushMicrotasks();
+
+    expect(screen.getByTestId("background-aurora")).toBeTruthy();
+    expect(screen.queryByTestId("background-lightpillar")).toBeNull();
+  });
+
+  it("falls back to a random background when backgroundName is unknown", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+    vi.spyOn(Math, "random").mockReturnValue(0);
+
+    await startCredits("NoSuchBackground");
+    await flushMicrotasks();
+
+    expect(screen.getByTestId("background-aurora")).toBeTruthy();
+    expect(screen.queryByTestId("background-lightpillar")).toBeNull();
+  });
+
+  it("keeps the credits content when the selected background throws", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+    mocks.throwBackgroundError = true;
+
+    await startCredits("LightPillar");
+    await flushMicrotasks();
+
+    expect(screen.queryByTestId("background-lightpillar")).toBeNull();
+    expect(screen.queryByTestId("error-boundary")).toBeNull();
+    expect(screen.getByTestId("credits-followers")).toBeTruthy();
+    expect(screen.getByText("СПАСИБО ФОЛОВЕРАМ")).toBeTruthy();
+
+    consoleError.mockRestore();
+  });
+
+  it("uses the latest backgroundName on a repeated Credits event", async () => {
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+
+    const adapter = new FakeHubAdapter();
+    adapter.connect(buildOverlayBusHandlers());
+    setOverlayAdapter(adapter);
+    const { rerender } = render(
+      createElement(Credits, { backgroundName: "Aurora" })
+    );
+    for (
+      let index = 0;
+      index < 10 && adapter.subscriberCount("Credits") === 0;
+      index += 1
+    ) {
+      await flushMicrotasks();
+    }
+
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+    expect(screen.getByTestId("background-aurora")).toBeTruthy();
+
+    rerender(createElement(Credits, { backgroundName: "LightPillar" }));
+    await flushMicrotasks();
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+
+    expect(screen.queryByTestId("background-aurora")).toBeNull();
+    expect(screen.getByTestId("background-lightpillar")).toBeTruthy();
   });
 
   it("hides the announce after its fade-out completes", async () => {

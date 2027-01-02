@@ -2518,7 +2518,7 @@ const ditherRun = async (harness: TestHarness) => {
 
 // --- Suite --------------------------------------------------------------------------------
 
-describe("ReactBitsBackgroundsLegacy deep events", () => {
+describe("ReactBitsBackgrounds deep events", () => {
   beforeAll(() => {
     installEnvironmentMocks();
     setMockSize(800, 600);
