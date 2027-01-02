@@ -10,6 +10,7 @@ PNG-файлы для PR, которые меняют интерфейс. Скл
 | `media-info-page/`           | Страница `/media-info`: до/после колонки «Превью» с миниатюрами, имён файлов вместо «Без названия» и запуска алерта из списка и карточки, светлая и тёмная тема, mobile 390×844, успех и ошибка запуска |
 | `mikumikubeam-activation/` | Оверлей `/mikumikubeam`: до активации и луч после команды `mikubeam` при нуле участников |
 | `predictions-overlay/`       | Оверлей предсказаний Twitch в Storybook: активные 2 исхода 50/50 и с разными ставками, нулевые ставки, 5 и 10 исходов, «Закрыто», победитель, длинные имена и узкий источник 420 px |
+| `reactbits-backgrounds/`     | 27 новых фонов ReactBits из Storybook-каталога и оверлей Credits с фоном AcidSquares |
 | `remove-telegram-discord-bridge/` | Удаление Telegram ↔ Discord Bridge: состояния до и после                                                                                                       |
 | `service-api-key/`           | Диалог API-ключа сервиса: desktop и mobile, светлая и тёмная тема, reduced motion                                                                                  |
 | `sr-overlay-skins/`          | Скины оверлея SoundRequest StreamOverlay: старые варианты до и новые vinyl/cassette/polaroid/neon/pixel/terminal/poster в 400×400, 1920×1080, 1000×300 и над ярким фоном, состояния без видео и только аудио                     |
