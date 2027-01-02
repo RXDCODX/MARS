@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   streamer: vi.fn(),
   invoke: vi.fn(),
   throwBackgroundError: false,
+  backgroundRenderAttempts: 0,
   controls: {
     set: vi.fn(),
     start: vi.fn(),
@@ -61,6 +62,7 @@ vi.mock("@/components/ReactBitsBackgrounds/registry", () => ({
   reactBitsBackgroundComponentRegistry: {
     Aurora: () => createElement("div", { "data-testid": "background-aurora" }),
     LightPillar: () => {
+      mocks.backgroundRenderAttempts += 1;
       if (mocks.throwBackgroundError) {
         throw new Error("background render failed");
       }
@@ -145,6 +147,7 @@ describe("Credits behavior", () => {
   beforeEach(() => {
     localStorage.clear();
     mocks.throwBackgroundError = false;
+    mocks.backgroundRenderAttempts = 0;
     frames = [];
 
     mocks.viewers.mockResolvedValue(ok([]));
@@ -805,6 +808,48 @@ describe("Credits behavior", () => {
     expect(screen.queryByTestId("error-boundary")).toBeNull();
     expect(screen.getByTestId("credits-followers")).toBeTruthy();
     expect(screen.getByText("СПАСИБО ФОЛОВЕРАМ")).toBeTruthy();
+
+    consoleError.mockRestore();
+  });
+
+  it("retries a throwing background on a repeated Credits event with the same backgroundName", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    mocks.streamer.mockResolvedValue(ok(streamerFixture));
+    mocks.viewers.mockResolvedValue(ok([]));
+    mocks.throwBackgroundError = true;
+
+    const adapter = new FakeHubAdapter();
+    adapter.connect(buildOverlayBusHandlers());
+    setOverlayAdapter(adapter);
+    render(createElement(Credits, { backgroundName: "LightPillar" }));
+    for (
+      let index = 0;
+      index < 10 && adapter.subscriberCount("Credits") === 0;
+      index += 1
+    ) {
+      await flushMicrotasks();
+    }
+
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+    const attemptsAfterFirstEvent = mocks.backgroundRenderAttempts;
+    expect(attemptsAfterFirstEvent).toBeGreaterThan(0);
+    expect(screen.queryByTestId("background-lightpillar")).toBeNull();
+    expect(screen.getByTestId("credits-followers")).toBeTruthy();
+
+    await act(async () => {
+      adapter.emit("Credits");
+    });
+    await flushMicrotasks();
+
+    expect(mocks.backgroundRenderAttempts).toBeGreaterThan(
+      attemptsAfterFirstEvent
+    );
+    expect(screen.getByTestId("credits-followers")).toBeTruthy();
 
     consoleError.mockRestore();
   });

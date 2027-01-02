@@ -135,6 +135,7 @@ const Credits: React.FC<{ backgroundName?: string }> = ({ backgroundName }) => {
     name: string;
     element: React.ReactElement;
   } | null>(null);
+  const [backgroundAttempt, setBackgroundAttempt] = useState(0);
 
   const containerReference = useRef<HTMLDivElement | null>(null);
   const animationTimeoutReference = useRef<ReturnType<
@@ -463,6 +464,7 @@ const Credits: React.FC<{ backgroundName?: string }> = ({ backgroundName }) => {
       setStreamerInfo(null);
 
       // Выбираем заданный или случайный фон
+      setBackgroundAttempt(attempt => attempt + 1);
       selectBackground();
 
       // Глушим звук до выбора трека: сбой загрузки музыки не должен оставлять
@@ -560,7 +562,10 @@ const Credits: React.FC<{ backgroundName?: string }> = ({ backgroundName }) => {
             {/* Рендерим выбранный фон */}
             {selectedBackground && (
               <div className={styles.backgroundContainer}>
-                <ErrorBoundary key={selectedBackground.name} fallback={<div />}>
+                <ErrorBoundary
+                  key={`${selectedBackground.name}-${backgroundAttempt}`}
+                  fallback={<div />}
+                >
                   {selectedBackground.element}
                 </ErrorBoundary>
               </div>
