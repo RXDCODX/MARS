@@ -218,4 +218,15 @@ public class MediaPathTests
     {
         Assert.Equal("video/mp4", MediaPath.GetContentType("a.MP4"));
     }
+
+    [Theory]
+    [InlineData("a.mkv", "video/x-matroska")]
+    [InlineData("a.mpeg", "video/mpeg")]
+    [InlineData("a.tiff", "image/tiff")]
+    [InlineData("a.aac", "audio/aac")]
+    [InlineData("a.weba", "audio/webm")]
+    public void GetContentType_ForTelegramDocumentExtensions(string fileName, string expected)
+    {
+        Assert.Equal(expected, MediaPath.GetContentType(fileName));
+    }
 }

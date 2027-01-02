@@ -72,6 +72,40 @@ public sealed class PyroAlertsMediaFactoryTests
     }
 
     [Fact]
+    public async Task AnimatedMp4IsLoopedVideoWithSevenSeconds()
+    {
+        var media = await BuildAsync(Document("video/mp4", new DocumentAttributeAnimated()));
+
+        Assert.NotNull(media);
+        Assert.Equal(".mp4", media.FileInfo.Extension);
+        Assert.Equal(MediaType.Video, media.FileInfo.Type);
+        Assert.True(media.MetaInfo.IsLooped);
+        Assert.Equal(7, media.MetaInfo.Duration);
+        Assert.Equal("memory/pyroalerts/5-1.mp4", media.FileInfo.FilePath);
+    }
+
+    [Fact]
+    public async Task RegularVideoKeepsDurationAndDoesNotLoop()
+    {
+        var media = await BuildAsync(
+            Document(
+                "video/mp4",
+                new DocumentAttributeVideo
+                {
+                    duration = 12,
+                    w = 1280,
+                    h = 720,
+                }
+            )
+        );
+
+        Assert.NotNull(media);
+        Assert.Equal(MediaType.Video, media.FileInfo.Type);
+        Assert.False(media.MetaInfo.IsLooped);
+        Assert.Equal(12, media.MetaInfo.Duration);
+    }
+
+    [Fact]
     public async Task TelegramStickerKeepsTgsExtension()
     {
         var document = Document("application/x-tgsticker", new DocumentAttributeSticker());
