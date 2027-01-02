@@ -15,7 +15,7 @@ vi.mock("react-router-dom", () => ({
     createElement("a", { href: to, ...properties }, children),
 }));
 
-vi.mock("@/components/ReactBitsBackgroundsLegacy/registry", () => ({
+vi.mock("@/components/ReactBitsBackgrounds/registry", () => ({
   reactBitsBackgroundComponentRegistry: {
     Particles: () => null,
   },

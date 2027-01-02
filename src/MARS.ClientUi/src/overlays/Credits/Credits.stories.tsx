@@ -24,37 +24,67 @@ const meta: Meta<typeof Credits> = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function activateCredits(canvasElement: HTMLElement): Promise<void> {
+  const canvas = within(canvasElement);
+
+  await userEvent.click(canvas.getByTestId("story-activate"));
+
+  expect(
+    await waitFor(() => canvasElement.querySelector("audio"))
+  ).toBeTruthy();
+
+  // Титры не пустые: MSW отдаёт стримера и двадцать зрителей.
+  await waitFor(() =>
+    canvasElement.querySelector('[data-testid="text-streamer-name"]')
+  );
+
+  expect(
+    canvasElement.querySelector('[data-testid="text-streamer-name"]')
+      ?.textContent ?? ""
+  ).toContain("RXDCODX");
+  expect(
+    canvasElement.querySelector('[data-testid="credits-moderators"]')
+      ?.textContent ?? ""
+  ).toContain("MikuFan");
+  expect(
+    canvasElement.querySelector('[data-testid="credits-followers"]')
+      ?.textContent ?? ""
+  ).toContain("NightOwl");
+}
+
 export const Default: Story = {
   render: () => (
     <OverlayStoryStage event="Credits" variants={[[], []]} label="Credits">
-      <Credits />
+      <Credits backgroundName="LightPillar" />
     </OverlayStoryStage>
   ),
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    await activateCredits(canvasElement);
+  },
+};
 
-    await userEvent.click(canvas.getByTestId("story-activate"));
+export const WithNewBackground: Story = {
+  render: () => (
+    <OverlayStoryStage event="Credits" variants={[[], []]} label="Credits">
+      <Credits backgroundName="AcidSquares" />
+    </OverlayStoryStage>
+  ),
+  play: async ({ canvasElement }) => {
+    await activateCredits(canvasElement);
 
-    expect(
-      await waitFor(() => canvasElement.querySelector("audio"))
-    ).toBeTruthy();
+    const backgroundCanvas = await waitFor(
+      () => {
+        const element = canvasElement.querySelector("canvas");
 
-    // Титры не пустые: MSW отдаёт стримера и двадцать зрителей.
-    await waitFor(() =>
-      canvasElement.querySelector('[data-testid="text-streamer-name"]')
+        return element !== null &&
+          element.clientWidth > 0 &&
+          element.clientHeight > 0
+          ? element
+          : null;
+      },
+      { timeout: 8000 }
     );
 
-    expect(
-      canvasElement.querySelector('[data-testid="text-streamer-name"]')
-        ?.textContent ?? ""
-    ).toContain("RXDCODX");
-    expect(
-      canvasElement.querySelector('[data-testid="credits-moderators"]')
-        ?.textContent ?? ""
-    ).toContain("MikuFan");
-    expect(
-      canvasElement.querySelector('[data-testid="credits-followers"]')
-        ?.textContent ?? ""
-    ).toContain("NightOwl");
+    expect(backgroundCanvas).toBeTruthy();
   },
 };
