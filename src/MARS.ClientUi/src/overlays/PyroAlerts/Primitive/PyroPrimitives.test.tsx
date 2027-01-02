@@ -579,7 +579,8 @@ describe("PyroAlerts Voice", () => {
 });
 
 describe("PyroAlerts Video", () => {
-  it("renders video with text and finishes on timeupdate near end", () => {
+  it("renders video with text, starts peel on timeupdate near end and callbacks after exit", () => {
+    vi.useFakeTimers();
     const callback = vi.fn();
     const media = makeMedia({ duration: 10, text: "video text" });
     const { container } = render(
@@ -608,10 +609,27 @@ describe("PyroAlerts Video", () => {
       },
     });
     fireEvent.timeUpdate(video);
-    expect(callback).toHaveBeenCalled();
+    expect(callback).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-exiting="true"]')).toBeTruthy();
+    expect(pauseMock).toHaveBeenCalled();
+    expect(video.muted).toBe(true);
+    expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
+
+    // Повторный timeUpdate не запускает второй хвост и не дублирует callback.
+    fireEvent.timeUpdate(video);
+    act(() => {
+      vi.advanceTimersByTime(1499);
+    });
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(callback).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
-  it("reports failure and callbacks on video error", () => {
+  it("reports failure and callbacks on video error without exit animation", () => {
     const callback = vi.fn();
     const media = makeMedia();
     const { container } = render(
@@ -621,17 +639,31 @@ describe("PyroAlerts Video", () => {
     fireEvent.error(video);
     expect(mocks.reportFailed).toHaveBeenCalledWith(media, "video-error");
     expect(callback).toHaveBeenCalled();
+    expect(container.querySelector('[data-exiting="true"]')).toBeNull();
   });
 
-  it("callbacks after the backup duration timer", () => {
+  it("starts exit after the backup duration timer and callbacks after the tail", () => {
     vi.useFakeTimers();
     const callback = vi.fn();
     const media = makeMedia({ duration: 1 });
-    render(<Video MediaInfo={media} callback={callback} isHighPrior={false} />);
+    const { container } = render(
+      <Video MediaInfo={media} callback={callback} isHighPrior={false} />
+    );
     act(() => {
-      vi.advanceTimersByTime(2500);
+      vi.advanceTimersByTime(1999);
     });
-    expect(callback).toHaveBeenCalled();
+    expect(container.querySelector('[data-exiting="true"]')).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(container.querySelector('[data-exiting="true"]')).toBeTruthy();
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(callback).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 
@@ -825,7 +857,7 @@ describe("PyroAlerts Video", () => {
     expect(video.style.objectFit).toBe("contain");
   });
 
-  it("backup-таймер duration+200ms зовёт callback, когда прогресс у конца", () => {
+  it("backup-таймер duration+200ms запускает выход, когда прогресс у конца, а callback приходит после хвоста", () => {
     vi.useFakeTimers();
     const callback = vi.fn();
     const media = makeMedia({ duration: 1 });
@@ -845,14 +877,19 @@ describe("PyroAlerts Video", () => {
     act(() => {
       vi.advanceTimersByTime(1200);
     });
-    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-exiting="true"]')).toBeTruthy();
     expect(mocks.invoke).toHaveBeenCalledWith("UnmuteSessions");
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(callback).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 });
 
 describe("PyroAlerts TelegramSticker", () => {
-  it("renders sticker with text and callbacks after duration", () => {
+  it("renders sticker with text, peels after duration and callbacks after exit", () => {
     vi.useFakeTimers();
     const callback = vi.fn();
     const media = makeMedia({
@@ -860,7 +897,9 @@ describe("PyroAlerts TelegramSticker", () => {
       text: "sticker text",
       isFreezeRequired: true,
     });
-    render(<TelegramSticker mediaInfo={media} callBack={callback} />);
+    const { container } = render(
+      <TelegramSticker mediaInfo={media} callBack={callback} />
+    );
 
     expect(screen.getByTestId("pyro-alert-sticker")).toBeTruthy();
     expect(screen.getByTestId("tgs-player")).toBeTruthy();
@@ -868,7 +907,23 @@ describe("PyroAlerts TelegramSticker", () => {
     expect(mocks.obsFreeze).toHaveBeenCalled();
 
     act(() => {
-      vi.advanceTimersByTime(2000);
+      vi.advanceTimersByTime(1999);
+    });
+    expect(container.querySelector('[data-exiting="true"]')).toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(container.querySelector('[data-exiting="true"]')).toBeTruthy();
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1499);
+    });
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
     });
     expect(callback).toHaveBeenCalledTimes(1);
     expect(mocks.obsUnfreeze).toHaveBeenCalled();
@@ -877,23 +932,38 @@ describe("PyroAlerts TelegramSticker", () => {
 });
 
 describe("PyroAlerts Image", () => {
-  it("показывает картинку по onLoad, морозит экран при необходимости и завершает по таймеру", () => {
+  it("показывает картинку по onLoad, морозит экран, отклеивает после показа и завершает после хвоста", () => {
     vi.useFakeTimers();
     const callback = vi.fn();
     const media = makeMedia({ duration: 2, isFreezeRequired: true });
-    render(<Image mediaInfo={media} callBack={callback} />);
+    const { container } = render(
+      <Image mediaInfo={media} callBack={callback} />
+    );
 
-    const container = screen.getByTestId("pyro-alert-image");
-    const img = container.querySelector("img");
+    const imageContainer = screen.getByTestId("pyro-alert-image");
+    const img = imageContainer.querySelector("img");
     expect(img).toBeTruthy();
     fireEvent.load(img as HTMLElement);
     expect(mocks.obsFreeze).toHaveBeenCalled();
 
     act(() => {
-      vi.advanceTimersByTime(1300);
+      vi.advanceTimersByTime(1999);
     });
+    expect(container.querySelector('[data-exiting="true"]')).toBeNull();
+
     act(() => {
-      vi.advanceTimersByTime(700);
+      vi.advanceTimersByTime(1);
+    });
+    expect(container.querySelector('[data-exiting="true"]')).toBeTruthy();
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1499);
+    });
+    expect(callback).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1);
     });
     expect(callback).toHaveBeenCalledTimes(1);
     expect(mocks.obsUnfreeze).toHaveBeenCalled();
@@ -995,6 +1065,7 @@ describe("PyroAlerts freeze/unfreeze rejection catches", () => {
   });
 
   it("Video: отклонённые freeze/unfreeze и play на loadedMetadata", async () => {
+    vi.useFakeTimers();
     mocks.obsFreeze.mockRejectedValue(new Error("freeze down"));
     mocks.obsUnfreeze.mockRejectedValue(new Error("unfreeze down"));
     playMock.mockRejectedValueOnce(new Error("autoplay blocked"));
@@ -1019,8 +1090,15 @@ describe("PyroAlerts freeze/unfreeze rejection catches", () => {
     });
     fireEvent.timeUpdate(video);
     await flush();
+    expect(mocks.obsUnfreeze).not.toHaveBeenCalled();
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    await flush();
     expect(mocks.obsUnfreeze).toHaveBeenCalled();
-    expect(callback).toHaveBeenCalled();
+    expect(callback).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   it("Image: отклонённые freeze/unfreeze проглатываются", async () => {
@@ -1036,10 +1114,10 @@ describe("PyroAlerts freeze/unfreeze rejection catches", () => {
     expect(mocks.obsFreeze).toHaveBeenCalled();
 
     act(() => {
-      vi.advanceTimersByTime(1300);
+      vi.advanceTimersByTime(2000);
     });
     act(() => {
-      vi.advanceTimersByTime(700);
+      vi.advanceTimersByTime(1500);
     });
     await flush();
     expect(mocks.obsUnfreeze).toHaveBeenCalled();
