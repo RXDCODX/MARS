@@ -32,6 +32,11 @@ export default defineConfig(() => {
 
   return {
     plugins,
+    optimizeDeps: {
+      // Без предварительной оптимизации Vite находит antd-style уже во время
+      // прогона историй и перезагружает страницу, что роняет остальные тесты.
+      include: ["antd-style"],
+    },
     test: {
       /**
        * Покрытие модульных тестов.
@@ -110,7 +115,14 @@ export default defineConfig(() => {
                   headless: true,
                   provider: playwright({
                     launchOptions: {
-                      args: ["--autoplay-policy=no-user-gesture-required"],
+                      args: [
+                        "--autoplay-policy=no-user-gesture-required",
+                        // Headless Chromium без GPU не создаёт WebGL-контекст
+                        // для WebGL2-фонов, если не включить программный
+                        // растеризатор SwiftShader.
+                        "--enable-unsafe-swiftshader",
+                        "--use-angle=swiftshader",
+                      ],
                     },
                   }),
                   instances: [

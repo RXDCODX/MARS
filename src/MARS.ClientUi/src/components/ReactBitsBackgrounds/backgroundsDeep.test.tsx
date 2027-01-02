@@ -1493,13 +1493,7 @@ const executeComponentTest = async (
 
     const container = rendered!.container;
     expect(container.firstChild).not.toBeNull();
-    if (name === "Dither") {
-      expect(
-        container.querySelector('[data-testid="mock-r3f-canvas"]')
-      ).not.toBeNull();
-    } else {
-      expect(container.querySelector("canvas")).not.toBeNull();
-    }
+    expect(container.querySelector("canvas")).not.toBeNull();
     dispatchedByBackground[name] = [...dispatchedTypes].sort();
 
     const fundamental = [...frameErrors, ...dispatchErrors].filter(
