@@ -1,5 +1,6 @@
 using System.IO;
 using MARS.MediaStorage.Application.Extensions;
+using MARS.MediaStorage.Application.Media;
 using MARS.MediaStorage.Domain.Entities;
 using MARS.MediaStorage.Models;
 
@@ -53,25 +54,9 @@ public class MemoryFile
 
     public string GetContentType()
     {
-        switch (MediaType)
-        {
-            case MediaType.Audio:
-                return "audio/" + Exstension;
-            case MediaType.Gif:
-                return "image/gif";
-            case MediaType.Image:
-                return "image/" + Exstension;
-            case MediaType.TelegramSticker:
-                return "video/lottie+json";
-            case MediaType.Video:
-                return "video/" + Exstension;
-            case MediaType.Voice:
-                goto case MediaType.Audio;
-            case MediaType.None:
-                return "none";
-            default:
-                return "none";
-        }
+        return MediaType == MediaType.TelegramSticker
+            ? "video/lottie+json"
+            : MediaPath.GetContentType(FileName);
     }
 
     public override bool Equals(object? obj)

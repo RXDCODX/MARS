@@ -236,4 +236,93 @@ public sealed class MemoryStorageTests : IDisposable
 
         Assert.Equal(StatusCodes.Status400BadRequest, controller.HttpContext.Response.StatusCode);
     }
+
+    [Fact]
+    public async Task OverlayEndpointServesFileWhenRouteStripsLeadingSlash()
+    {
+        // Регрессия: catch-all маршрут отдаёт имя без ведущего «/», а файл
+        // сохранён как «/pyroalerts/...». Раньше это давало 400.
+        await MemoryStorage.AddFileAsync("/pyroalerts/123-456.mp4", Content);
+        var body = new MemoryStream();
+        var httpContext = new DefaultHttpContext { RequestServices = MvcServices };
+        httpContext.Response.Body = body;
+        var controller = new MemoryController
+        {
+            ControllerContext = new ControllerContext { HttpContext = httpContext },
+        };
+
+        await controller.Index("pyroalerts/123-456.mp4");
+
+        Assert.Equal(StatusCodes.Status200OK, httpContext.Response.StatusCode);
+        Assert.Equal("video/mp4", httpContext.Response.ContentType);
+        Assert.Equal(Content, body.ToArray());
+    }
+
+    [Fact]
+    public async Task FileNameNormalizesLeadingSlashAcrossOperations()
+    {
+        var clock = new FakeTimeProvider(DateTimeOffset.UnixEpoch);
+        MemoryStorage.Clock = clock;
+        await MemoryStorage.AddFileAsync("/alerts/alert.png", Content);
+
+        Assert.True(MemoryStorage.FileExists("alerts/alert.png"));
+        var (stream, _) = await MemoryStorage.GetFileStreamWithContentTypeAsync("alerts/alert.png");
+        Assert.Equal(Content, stream.ToArray());
+
+        await MemoryStorage.MarkServedAsync("alerts/alert.png");
+        Assert.Equal(
+            1,
+            await MemoryStorage.SweepExpiredAsync(
+                clock.GetUtcNow() + TimeSpan.FromSeconds(30),
+                TimeSpan.FromSeconds(30),
+                TimeSpan.FromMinutes(10)
+            )
+        );
+
+        await MemoryStorage.AddFileAsync("alerts/second.png", Content);
+        Assert.True(MemoryStorage.FileExists("/alerts/second.png"));
+        await MemoryStorage.DeleteFileAsync("/alerts/second.png");
+        Assert.False(MemoryStorage.FileExists("alerts/second.png"));
+        Assert.Equal(
+            0,
+            await MemoryStorage.SweepExpiredAsync(
+                clock.GetUtcNow() + TimeSpan.FromHours(1),
+                TimeSpan.FromSeconds(30),
+                TimeSpan.FromMinutes(10)
+            )
+        );
+    }
+
+    [Fact]
+    public async Task RepeatedAddWithDifferentLeadingSlashKeepsSingleEntry()
+    {
+        await MemoryStorage.AddFileAsync("/alerts/x.png", Content);
+        var second = await MemoryStorage.AddFileAsync("alerts/x.png", Content);
+
+        Assert.Equal(1, MemoryStorage.FileCount);
+        Assert.Equal("/memory/alerts/x.png", second);
+    }
+
+    [Fact]
+    public async Task AddWithoutLeadingSlashReturnsMemoryUrlWithSeparator()
+    {
+        var url = await MemoryStorage.AddFileAsync("pyroalerts/x.mp4", Content);
+
+        Assert.Equal("/memory/pyroalerts/x.mp4", url);
+    }
+
+    [Theory]
+    [InlineData("clip.mp4", "video/mp4")]
+    [InlineData("image.png", "image/png")]
+    [InlineData("sound.mp3", "audio/mpeg")]
+    [InlineData("anim.gif", "image/gif")]
+    [InlineData("sticker.tgs", "video/lottie+json")]
+    public async Task StreamContentTypeIsValidMime(string fileName, string expected)
+    {
+        await MemoryStorage.AddFileAsync("/" + fileName, [1]);
+
+        var (_, contentType) = await MemoryStorage.GetFileStreamWithContentTypeAsync(fileName);
+
+        Assert.Equal(expected, contentType);
+    }
 }
