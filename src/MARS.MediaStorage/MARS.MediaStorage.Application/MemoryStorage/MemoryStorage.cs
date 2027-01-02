@@ -36,20 +36,21 @@ public static class MemoryStorage
             throw new ArgumentNullException(nameof(fileName), "Имя файла не может быть пустым");
         }
 
-        var extension = Path.GetExtension(fileName);
+        var key = NormalizeFileName(fileName);
+        var extension = Path.GetExtension(key);
         var mediaType = await extension.GetFileMediaTypeAsync();
         var now = Clock.GetUtcNow();
 
         lock (SyncRoot)
         {
-            if (FileStorage.TryGetValue(fileName, out var existing))
+            if (FileStorage.TryGetValue(key, out var existing))
             {
                 existing.UseCount =
                     existing.UseCount == ushort.MaxValue
                         ? ushort.MaxValue
                         : (ushort)(existing.UseCount + 1);
                 existing.LastAccessUtc = now;
-                return "/memory" + fileName;
+                return "/memory" + key;
             }
 
             var content = new MemoryFile
@@ -57,15 +58,15 @@ public static class MemoryStorage
                 Exstension = extension,
                 MediaType = mediaType,
                 FileContent = fileContent,
-                FileName = fileName,
+                FileName = key,
                 UseCount = 1,
                 CreatedUtc = now,
             };
 
-            FileStorage[fileName] = content;
+            FileStorage[key] = content;
         }
 
-        return "/memory" + fileName;
+        return "/memory" + key;
     }
 
     /// <summary>
@@ -79,9 +80,11 @@ public static class MemoryStorage
             throw new ArgumentNullException(nameof(fileName), "Имя файла не может быть пустым");
         }
 
+        var key = NormalizeFileName(fileName);
+
         lock (SyncRoot)
         {
-            if (FileStorage.TryGetValue(fileName, out var description))
+            if (FileStorage.TryGetValue(key, out var description))
             {
                 description.UseCount =
                     description.UseCount > 0 ? (ushort)(description.UseCount - 1) : (ushort)0;
@@ -130,9 +133,11 @@ public static class MemoryStorage
             throw new ArgumentNullException(nameof(fileName), "Имя файла не может быть пустым");
         }
 
+        var key = NormalizeFileName(fileName);
+
         lock (SyncRoot)
         {
-            if (!FileStorage.TryGetValue(fileName, out var description))
+            if (!FileStorage.TryGetValue(key, out var description))
             {
                 throw new FileNotFoundException(
                     $"Файл с именем '{fileName}' не найден в хранилище"
@@ -151,9 +156,11 @@ public static class MemoryStorage
             return false;
         }
 
+        var key = NormalizeFileName(fileName);
+
         lock (SyncRoot)
         {
-            return FileStorage.ContainsKey(fileName);
+            return FileStorage.ContainsKey(key);
         }
     }
 
@@ -165,9 +172,11 @@ public static class MemoryStorage
             throw new ArgumentNullException(nameof(fileName), "Имя файла не может быть пустым");
         }
 
+        var key = NormalizeFileName(fileName);
+
         lock (SyncRoot)
         {
-            if (FileStorage.TryRemove(fileName, out var description))
+            if (FileStorage.TryRemove(key, out var description))
             {
                 Array.Clear(description.FileContent);
             }
@@ -219,6 +228,8 @@ public static class MemoryStorage
             }
         }
     }
+
+    private static string NormalizeFileName(string fileName) => "/" + fileName.TrimStart('/');
 
     private static bool ShouldExpire(
         MemoryFile file,
