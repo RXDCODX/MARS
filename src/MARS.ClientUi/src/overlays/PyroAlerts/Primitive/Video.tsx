@@ -17,6 +17,10 @@ import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
 import { reportAlertFailed } from "../ack/alertAck";
+import {
+  type PeelBackMask,
+  snapshotVisualMask,
+} from "../Animations/StickerPeel/peelBackMask";
 import { StickerPeelSurface } from "../Animations/StickerPeel/StickerPeel";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
@@ -70,6 +74,7 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
   const containerReference = useRef<HTMLDivElement>(null);
   const [, setBackupTimer] = useState<NodeJS.Timeout>();
   const [videoProgress, setVideoProgress] = useState(0);
+  const [backMask, setBackMask] = useState<PeelBackMask>();
   const invoke = useOverlayHubInvoke();
   const audioContextReference = useRef<AudioContext | null>(null);
   const gainNodeReference = useRef<GainNode | null>(null);
@@ -231,9 +236,12 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
       return;
     }
 
-    player.current?.pause();
-    if (player.current) {
-      player.current.muted = true;
+    const video = player.current;
+
+    if (video) {
+      video.pause();
+      video.muted = true;
+      setBackMask(snapshotVisualMask(video));
     }
     unmuteAll();
   }, [startExit, unmuteAll]);
@@ -401,7 +409,7 @@ export function Video({ MediaInfo, callback, isHighPrior }: Properties) {
       style={baseStyles}
       data-testid="pyro-alert-video"
     >
-      <StickerPeelSurface isExiting={isExiting}>
+      <StickerPeelSurface backMask={backMask} isExiting={isExiting}>
         <video
           ref={player}
           src={memoizedMediaInfo.filePath}

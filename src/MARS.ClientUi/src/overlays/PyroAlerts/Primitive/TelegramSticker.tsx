@@ -10,6 +10,10 @@ import { MediaDto, Obs } from "@/shared/api";
 import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
+import {
+  type PeelBackMask,
+  snapshotSvgMask,
+} from "../Animations/StickerPeel/peelBackMask";
 import { StickerPeelSurface } from "../Animations/StickerPeel/StickerPeel";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
@@ -50,6 +54,7 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
           maxHeight: "max-content",
         }
   );
+  const [backMask, setBackMask] = useState<PeelBackMask>();
 
   const elementReference = useRef<HTMLDivElement>(null);
 
@@ -76,10 +81,22 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
 
   const { isExiting, startExit } = usePeelExit(handleExitComplete);
 
+  const beginExit = useCallback(() => {
+    if (!startExit()) {
+      return;
+    }
+
+    const player = elementReference.current?.querySelector("tgs-player");
+
+    if (player instanceof HTMLElement) {
+      setBackMask(snapshotSvgMask(player));
+    }
+  }, [startExit]);
+
   useEffect(() => {
-    const timer = setTimeout(startExit, metaInfo.duration * 1000);
+    const timer = setTimeout(beginExit, metaInfo.duration * 1000);
     return () => clearTimeout(timer);
-  }, [metaInfo.duration, startExit]);
+  }, [beginExit, metaInfo.duration]);
 
   useEffect(() => {
     if (!elementReference.current) {
@@ -110,7 +127,7 @@ export default function TelegramSticker({ mediaInfo, callBack }: Properties) {
       ref={elementReference}
       data-testid="pyro-alert-sticker"
     >
-      <StickerPeelSurface isExiting={isExiting}>
+      <StickerPeelSurface backMask={backMask} isExiting={isExiting}>
         <Player
           autoplay
           loop

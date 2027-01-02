@@ -7,6 +7,10 @@ import { getCoordinates, getRandomRotation } from "@/shared/utils";
 
 import common from "../../OBSCommon.module.scss";
 import { reportAlertFailed } from "../ack/alertAck";
+import {
+  type PeelBackMask,
+  snapshotVisualMask,
+} from "../Animations/StickerPeel/peelBackMask";
 import { StickerPeelSurface } from "../Animations/StickerPeel/StickerPeel";
 import styles from "./Media.module.scss";
 import { getMediaFrameStyle } from "./mediaFrameStyle";
@@ -25,6 +29,7 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
   const metaInfo = mediaInfo.metaInfo;
   const textInfo = mediaInfo.textInfo;
   const positionInfo = mediaInfo.positionInfo;
+  const imageReference = useRef<HTMLImageElement>(null);
 
   const isFreezeRequired = mediaInfo.metaInfo.isFreezeRequired;
 
@@ -46,11 +51,19 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
   }, [callBack, unfreeze]);
 
   const { isExiting, startExit } = usePeelExit(handleExitComplete);
+  const [backMask, setBackMask] = useState<PeelBackMask>();
+
+  const beginExit = useCallback(() => {
+    if (!startExit()) {
+      return;
+    }
+    setBackMask(snapshotVisualMask(imageReference.current ?? undefined));
+  }, [startExit]);
 
   useEffect(() => {
-    const timer = setTimeout(startExit, metaInfo.duration * 1000);
+    const timer = setTimeout(beginExit, metaInfo.duration * 1000);
     return () => clearTimeout(timer);
-  }, [metaInfo.duration, startExit]);
+  }, [beginExit, metaInfo.duration]);
 
   const reference = useRef<HTMLDivElement>(null);
 
@@ -102,11 +115,13 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
       data-testid="pyro-alert-image"
     >
       <StickerPeelSurface
+        backMask={backMask}
         frontClassName={styles.imageStack}
         isExiting={isExiting}
       >
         {positionInfo.isProportion ? (
           <img
+            ref={imageReference}
             id={id}
             src={fileInfo.filePath}
             key={id}
@@ -143,6 +158,7 @@ export function Image({ mediaInfo: MediaInfo, callBack }: Properties) {
           />
         ) : (
           <img
+            ref={imageReference}
             id={id}
             src={fileInfo.filePath}
             key={id}
